@@ -13,24 +13,26 @@ usage() {
 case "$1" in
 	on)
 		[ -x "$INIT" ] || exit 1
-		"$INIT" start || exit $?
-		ubus call lvgl wake '{}' >/dev/null 2>&1 || true
+		"$INIT" running || "$INIT" start || exit $?
+		# A cold start needs time to register the display on ubus.
+		ubus -t 4 wait_for lvgl || exit $?
+		ubus call lvgl wake '{}' >/dev/null || exit $?
 		;;
 	off)
 		[ -x "$INIT" ] || exit 1
-		"$INIT" stop
+		"$INIT" stop || exit $?
 		;;
 	idle)
 		# Lock now; a configured PIN is still required to leave the lock screen.
-		ubus call lvgl idle '{}' >/dev/null
+		ubus call lvgl idle '{}' >/dev/null || exit $?
 		;;
 	reload)
 		[ -x "$INIT" ] || exit 1
-		"$INIT" restart
+		"$INIT" restart || exit $?
 		;;
 	status)
 		[ -x "$INIT" ] || { echo "controller=missing"; exit 1; }
-		"$INIT" status
+		"$INIT" status || exit $?
 		;;
 	*)
 		usage

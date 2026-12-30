@@ -77,6 +77,16 @@ ifdef CONFIG_CLEAN_IPKG
   endef
 endif
 
+# The same policy controls both root filesystem builders.
+ifeq ($(CONFIG_PACKAGE_milkflint-ui),y)
+  LINKWRT_BOARD ?= gl-be14000
+  LINKWRT_BOOT_POLICY := $(TOPDIR)/targets/$(LINKWRT_BOARD)/boot-policy.txt
+  ifeq ($(wildcard $(LINKWRT_BOOT_POLICY)),)
+    $(error Missing $(LINKWRT_BOOT_POLICY))
+  endif
+  MILKFLINT_DISABLED_SERVICES := $(shell awk '$$1 !~ /^[#]/ && $$2 == "off" {print $$1}' $(LINKWRT_BOOT_POLICY))
+endif
+
 define prepare_rootfs
 	$(if $(2),@if [ -d '$(2)' ]; then \
 		$(call file_copy,$(2)/.,$(1)); \

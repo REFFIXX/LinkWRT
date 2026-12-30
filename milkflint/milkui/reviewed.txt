@@ -37,7 +37,7 @@ mesh/init                                                      24dcc105ff52  lea
 mesh/uci-defaults                                              6414e7e7e0ca  not packed; it turns mesh11sd off
 mesh/uci-defaults-migrate                                      1acde91d6466  not packed; for older images
 modem/uci-defaults                                             6a13b6f637b1  not packed; the page turns usbmuxd on and off
-mwan3/uci-defaults                                             53a6bb437df5  not packed; it changes mwan3
+mwan3/uci-defaults                                             5b9ac65d4614  Preserves a previously initialized multi-WAN service and keeps the IPv6 migration.
 network-quality/init                                           802ab9f0ea87  off until it is turned on (first-start)
 network-quality/uci-defaults                                   134155cda690  not packed
 notifications/hotplug.d/dhcp/95-milkflint-notifications        97dbbaaf5906  leaves a note for watch, nothing else
@@ -48,8 +48,8 @@ packages/upgrade.sh                                            55ec425851cd  sav
 packages/apk-hook                                              565fac0d5970  keeps a copy of a package that was installed from a file; reads only, and never stops apk
 schedules/uci-defaults                                         870c05b6e1f7  not packed
 sqm/uci-defaults                                               0d6c7750b002  not packed; it changes SQM
-startup/init                                                   e4743fc32043  not packed
-startup/uci-defaults-upgrade                                   ec804ee0e402  not packed
+startup/init                                                   ed147992978c  Runs only known, enabled services from the one-shot post-upgrade list.
+startup/uci-defaults-upgrade                                   74a1d6d40ef3  Restores only installed services with saved settings. Skips automatic NFS shares.
 tailscale/uci-defaults                                         5c2da29840cd  not packed; it turns Tailscale off, and sets the firewall mode that Multi-WAN needs
 tailscale/hotplug.d/iface/16-milkflint-tailscale               fd13f4e9444e  in the background; does nothing without a running Tailscale
 tuning/init                                                    bff8c1855d41  writes nothing until something is chosen; the fan is not ours

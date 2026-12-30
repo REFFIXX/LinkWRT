@@ -10,28 +10,33 @@ START="${2:-/tmp/milkflint-start-services}"
 
 [ -f "$LIST" ] || exit 0
 
-# Up to 3.2.5 the Startup page could switch these off, and the router then started without
-# DNS or network. They stay on, whatever the list says.
-sed -i '/init\.d\/\(boot\|done\|network\|rpcd\) disable/d' "$LIST"
-
-was_on() {
-	[ -x "/etc/init.d/$1" ] && ! grep -q "/etc/init.d/$1 disable" "$LIST"
-}
+# Older releases let users disable services the router needs at boot.
+sed -i '/^\/etc\/init\.d\/\(boot\|done\|network\|rpcd\) disable$/d' "$LIST" || exit 1
 
 restore() {
-	was_on "$1" || return 0
-	"/etc/init.d/$1" enable
-	echo "$1" >> "$START"
+	[ -x "/etc/init.d/$1" ] || return 0
+	grep -Fqx "/etc/init.d/$1 disable" "$LIST" && return 0
+	"/etc/init.d/$1" enable && echo "$1" >> "$START" || exit 1
 }
 
-# A service the old firmware did not have is not on its list either. So each
-# one also needs a setting that shows the old firmware had it.
-[ -z "$(uci -q get milkflint.defaults.mwan3_off)" ] || restore mwan3
+# A new service will also be absent from the disabled list. Only restore
+# services that the saved settings show were installed on the old router.
+if uci -q get milkflint.defaults.mwan3 >/dev/null ||
+   uci -q get milkflint.defaults.mwan3_off >/dev/null ||
+   [ -f /etc/milkflint/mwan3.initialized ]; then
+	restore mwan3
+fi
 [ -z "$(uci -q get milkflint.defaults.tailscale_off)" ] || restore tailscale
-[ -z "$(uci -q get milkflint.defaults.usb_share_off)" ] || {
+if [ -n "$(uci -q get milkflint.defaults.usb_share_off)" ]; then
 	restore samba4
-	restore nfsd
-}
+	# Older USB sharing versions exported every folder over NFS.
+	# Leave those exports disabled until the migration removes them.
+	if [ -s /etc/exports ] && grep -q '^[[:space:]]*/' /etc/exports &&
+	   [ "$(head -n 1 /etc/exports 2>/dev/null)" != '# MilkFlint USB shares. Rewritten when sharing is saved.' ]; then
+		restore rpcbind
+		restore nfsd
+	fi
+fi
 [ "$(uci -q get milkflint.usb.sharing)" != 1 ] || restore wsdd2
 [ "$(uci -q get adguardhome.config.enabled)" != 1 ] || restore adguardhome
 [ "$(uci -q get minidlna.config.enabled)" != 1 ] || restore minidlna

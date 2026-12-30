@@ -45,6 +45,7 @@ minidlna off
 miniupnpd off
 mwan3 off
 nfsd off
+rpcbind off
 nlbwmon on
 samba4 off
 sqm off

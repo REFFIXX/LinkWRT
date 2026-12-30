@@ -149,9 +149,7 @@ define apk_install_rootfs
 		$$(cat $(TMP_DIR)/apk_install_list)
 	rm -rf $(TARGET_DIR)/run
 	$(CP) $(TARGET_DIR) $(TARGET_DIR_ORIG)
-	# This is the rootfs the image packs when per-device rootfs is off.
-	# include/image.mk repeats the same exclusion for the per-device copy.
-	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history minidlna miniupnpd mwan3 nfsd samba4 sqm tailscale usbmuxd wsdd2)
+	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,$(MILKFLINT_DISABLED_SERVICES))
 	rm -rf $(ROOTFS_CACHE)
 	mkdir -p $(ROOTFS_CACHE)
 	cp -a $(TARGET_DIR) $(ROOTFS_CACHE)/root
@@ -178,9 +176,7 @@ else
 		done; \
 	done || true
 	$(CP) $(TARGET_DIR) $(TARGET_DIR_ORIG)
-	# This is the rootfs the image packs when per-device rootfs is off.
-	# include/image.mk repeats the same exclusion for the per-device copy.
-	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,adguardhome banip dnsproxy infra-port-watch log-viewer-history minidlna miniupnpd mwan3 nfsd samba4 sqm tailscale usbmuxd wsdd2)
+	$(call prepare_rootfs,$(TARGET_DIR),$(TOPDIR)/files,$(MILKFLINT_DISABLED_SERVICES))
 endif
 
 $(curdir)/index: FORCE

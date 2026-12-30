@@ -807,19 +807,17 @@ def enabled_packages() -> set[str]:
 
 
 def boot_disabled() -> set[str]:
-    """Names left disabled by every prepare_rootfs call that builds an image.
-
-    include/image.mk runs for a per-device rootfs. package/Makefile runs for
-    the shared rootfs this firmware actually packs. A call that omits the
-    exclusion list enables every init script, so it counts as disabling none.
-    """
-    disabled: set[str] | None = None
-    call = re.compile(r"\$\(call prepare_rootfs,([^,\n]*),([^,\n]*)(?:,([^)\n]*))?\)")
+    """Both image builders must pass the selected board's exclusions."""
     for path in (ROOT / "include" / "image.mk", ROOT / "package" / "Makefile"):
-        for match in call.finditer(path.read_text()):
-            names = set(match.group(3).split()) if match.group(3) else set()
-            disabled = names if disabled is None else disabled & names
-    return disabled or set()
+        calls = [line.strip() for line in path.read_text().splitlines() if "$(call prepare_rootfs," in line and not line.lstrip().startswith("#")]
+        if not calls or not all(call.endswith(",$(MILKFLINT_DISABLED_SERVICES))") for call in calls):
+            fail(f"{path.relative_to(ROOT)} must pass the boot policy to every prepare_rootfs call")
+            return set()
+    rules = (ROOT / "include/rootfs.mk").read_text()
+    if "targets/$(LINKWRT_BOARD)/boot-policy.txt" not in rules or "MILKFLINT_DISABLED_SERVICES :=" not in rules:
+        fail("include/rootfs.mk must derive startup exclusions from the selected board")
+        return set()
+    return {name for name, mode in boot_policy().items() if mode == "off"}
 
 
 def boot_policy() -> dict[str, str]:
@@ -836,7 +834,11 @@ def boot_policy() -> dict[str, str]:
         if len(parts) != 2 or parts[1] not in {"on", "off"}:
             fail(f"targets/{BOARD}/boot-policy.txt:{lineno}: expected `name on` or `name off`")
             continue
+        if parts[0] in policy:
+            fail(f"targets/{BOARD}/boot-policy.txt:{lineno}: duplicate entry for {parts[0]}")
         policy[parts[0]] = parts[1]
+    if not policy:
+        fail(f"No services listed in targets/{BOARD}/boot-policy.txt")
     return policy
 
 
