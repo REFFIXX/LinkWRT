@@ -33,9 +33,9 @@ logs/init                                                      c50b0051ea5b  sav
 logs/uci-defaults                                              0cafed4d6d80  not packed; it turns logs on
 luci-access/init                                               08f95a07095e  goes through start-page
 luci-access/uci-defaults                                       b07c80d5e505  not packed
-mesh/init                                                      24dcc105ff52  leaves a mesh11sd alone that was here first, and an odhcpd that is off
-mesh/uci-defaults                                              6414e7e7e0ca  not packed; it turns mesh11sd off
-mesh/uci-defaults-migrate                                      1acde91d6466  not packed; for older images
+mesh/init                                                      13a1c1fff204  Keeps LinkUI mesh ownership and disabled IPv6 services intact. Checks before starting and only stops registered instances.
+mesh/uci-defaults                                              9bb36cf7e441  Image only. Seeds missing fields, preserves manually provisioned choices and keeps fresh installs off.
+mesh/uci-defaults-migrate                                      5299768bde51  Image only. Checks the boot registration on upgrade, including a restored automatic mesh.
 modem/uci-defaults                                             6a13b6f637b1  not packed; the page turns usbmuxd on and off
 mwan3/uci-defaults                                             53a6bb437df5  not packed; it changes mwan3
 network-quality/init                                           802ab9f0ea87  off until it is turned on (first-start)

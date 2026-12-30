@@ -1,0 +1,53 @@
+#!/bin/sh
+# mesh11sd's UCI enabled bit does not control its procd registration.
+# On boot, let S90mesh11sd start it at the normal point in the sequence.
+service=/etc/init.d/mesh11sd
+[ -x "$service" ] || exit 1
+
+enabled=$(uci -q get mesh11sd.setup.enabled)
+action=${1:-save}
+# A pre-existing LinkUI installation may use the daemon without our switch.
+if [ "$action" != save ] && [ -e /usr/share/milkflint/addon ] && [ "$enabled" != 0 ]; then
+	exit 0
+fi
+if [ "$enabled" = 1 ]; then
+	auto=$(uci -q get mesh11sd.setup.auto_config)
+	if [ "$auto" != 1 ] && [ "$auto" != 2 ] &&
+		! uci -q show wireless | grep -q "\.mode='mesh'"; then
+		enabled=0
+		uci set mesh11sd.setup.enabled=0 && uci commit mesh11sd || exit 1
+	fi
+fi
+
+if [ "$enabled" = 1 ]; then
+	"$service" enabled || "$service" enable || exit 1
+	[ "$action" = boot ] && exit 0
+	if "$service" running; then
+		[ "$action" = ensure ] || "$service" restart || exit 1
+	else
+		"$service" start || exit 1
+	fi
+else
+	# stop_service reverts pending network settings. Never call it on
+	# a fresh install with no registered instance.
+	"$service" disable || exit 1
+	instances=$(ubus call service list '{"name":"mesh11sd"}') || exit 1
+	if printf '%s' "$instances" | tr -d '\n' | grep -Eq '"instances"[[:space:]]*:[[:space:]]*\{[[:space:]]*"'; then
+		"$service" stop || exit 1
+	fi
+fi
+
+[ "$action" = boot ] && exit 0
+# At boot LinkUI must leave a deliberately disabled service off.
+if [ "$action" = ensure ] && [ -e /usr/share/milkflint/addon ] && ! /etc/init.d/odhcpd enabled; then
+	exit 0
+fi
+# Older mesh11sd versions can leave the LAN without IPv6 service.
+if [ -x /etc/init.d/odhcpd ]; then
+	case "$(uci -q get dhcp.lan.ra):$(uci -q get dhcp.lan.dhcpv6)" in
+		server:*|relay:*|*:server|*:relay)
+			/etc/init.d/odhcpd enabled || /etc/init.d/odhcpd enable || exit 1
+			/etc/init.d/odhcpd running || /etc/init.d/odhcpd start || exit 1
+			;;
+	esac
+fi

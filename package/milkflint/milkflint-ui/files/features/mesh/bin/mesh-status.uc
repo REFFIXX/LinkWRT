@@ -29,7 +29,8 @@ export function read() {
 	if (!p)
 		return null;
 	const text = trim(p.read('all') ?? '');
-	p.close();
+	if (p.close() != 0)
+		return null;
 	try {
 		const st = json(text);
 		return type(st) == 'object' ? st : null;
@@ -61,7 +62,8 @@ const NO_METRIC = 4294967295;
 
 function metric(p) {
 	const airtime = number(p?.airtime_metric);
-	return airtime == null || airtime == NO_METRIC ? number(p?.mpath_metric) : airtime;
+	const cost = airtime == null || airtime == NO_METRIC ? number(p?.mpath_metric) : airtime;
+	return cost == NO_METRIC ? null : cost;
 }
 
 /** The other mesh routers, up to 24: those of mesh11sd, then those only the kernel lists. */
@@ -82,6 +84,34 @@ export function peers(st, heard) {
 				hops: number(p?.hop_count)
 			});
 		}
+	// Older mesh11sd releases report explicit arrays. Never use stations:
+	// a phone associated with the access point is not a mesh peer.
+	if (!length(out) && st?.mesh_interfaces == null) {
+		let groups = [ st?.peers, st?.nodes, st?.mesh_nodes ];
+		for (let _, iface in st?.interfaces ?? {})
+			push(groups, iface?.peers ?? iface?.mesh_paths);
+		for (let group in groups) {
+			if (type(group) != 'array')
+				continue;
+			for (let n in group) {
+				if (length(out) >= 24)
+					return out;
+				const id = n?.id ?? n?.node_id ?? n?.mac ?? n?.dst ?? n?.hostname;
+				if (id == null || number(n.hop_count) == 0)
+					continue;
+				listed[lc(n.mac ?? n.node_mac ?? '')] = true;
+				push(out, {
+					id: sprintf('%s', id), hostname: n.hostname ?? n.name ?? null,
+					mac: n.mac ?? n.node_mac ?? null,
+					signal: heard?.[lc(n.mac ?? n.node_mac ?? '')] ?? number(n.signal ?? n.rssi),
+					metric: number(n.metric) == NO_METRIC ? null : number(n.metric) ?? metric(n),
+					hops: number(n.hop_count)
+				});
+			}
+			if (length(out))
+				break;
+		}
+	}
 	for (let mac, signal in heard ?? {})
 		if (!listed[mac])
 			push(out, { id: mac, hostname: null, mac, signal, metric: null, hops: 1 });

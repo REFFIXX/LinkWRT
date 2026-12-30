@@ -29,11 +29,12 @@ import { href } from '@/lib/router';
 import { call } from '@/lib/ubus';
 import { cn } from '@/lib/utils';
 import { bandLabel } from '../wifi/model';
-import { getMeshStatus, reloadMesh } from './api';
+import { getMeshStatus } from './api';
 import { NetworkCard } from './network-card';
 import { supports25RoamingMesh } from './compat';
 import {
   encryptionLabel,
+  gateEncryptions,
   firstBootScript,
   type GateEncryption,
   type MeshBand,
@@ -97,9 +98,7 @@ export function MeshPage(): ReactElement {
   const current = form ?? data?.form;
   const { state, apply, reset } = useApply(() => {
     setForm(undefined);
-    void reloadMesh().finally(() => {
-      reload();
-    });
+    reload();
   });
   const status = usePoll(getMeshStatus, 8000, data !== undefined ? 'on' : 'off').data;
   const [ask, setAsk] = useState(false);
@@ -129,7 +128,12 @@ export function MeshPage(): ReactElement {
 
   const hasMeshInterface =
     data?.wireless.some((section) => section['.type'] === 'wifi-iface' && section['mode'] === 'mesh') ?? false;
-  const formError = current === undefined ? undefined : validateForm(current, hasMeshInterface);
+  const gates = gateEncryptions(data?.wireless ?? []);
+  const turningOff =
+    data?.form.enabled === true &&
+    current?.enabled === false &&
+    JSON.stringify({ ...data.form, enabled: false }) === JSON.stringify(current);
+  const formError = current === undefined || turningOff ? undefined : validateForm(current, hasMeshInterface, gates);
   const script = current === undefined ? '' : firstBootScript(current);
 
   if (error !== undefined && data === undefined) {
@@ -164,7 +168,8 @@ export function MeshPage(): ReactElement {
           {},
           z.object({ enabled: z.boolean(), running: z.boolean(), ok: z.boolean() }),
         );
-        if (!res.ok) throw new Error('Could not start or stop mesh11sd.');
+        if (!res.ok) throw new Error('Could not apply the mesh settings or restore LAN IPv6 service.');
+        if (res.enabled !== current.enabled) throw new Error('Mesh needs an interface in mesh mode or Auto-config.');
       },
     });
   };
@@ -345,7 +350,7 @@ export function MeshPage(): ReactElement {
                 <SelectContent>
                   {meshBands(data.wireless, data.form.band).map((band) => (
                     <SelectItem key={band} value={band}>
-                      {bandLabel(band)}
+                      {band === '2g40' ? '2.4 GHz (40 MHz)' : bandLabel(band)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -355,7 +360,7 @@ export function MeshPage(): ReactElement {
               id={`${id}-ssid`}
               label="Gate SSID base"
               {...explain(
-                'The Wi-Fi name your phones see on the access points. At most 22 characters if the MAC suffix is on. Spaces are removed.',
+                'The Wi-Fi name your phones see on the access points. At most 22 bytes if the MAC suffix is on. Spaces are removed.',
                 ['mesh11sd.setup.mesh_gate_base_ssid'],
               )}
             >
@@ -388,10 +393,9 @@ export function MeshPage(): ReactElement {
             <Field
               id={`${id}-enc`}
               label="Gate encryption"
-              {...explain(
-                'How devices join the gate Wi-Fi. OWE, the default of mesh11sd, encrypts without a password. Choose WPA2/WPA3 for a network with a password.',
-                ['mesh11sd.setup.mesh_gate_encryption'],
-              )}
+              {...explain('OWE encrypts without a password. Use WPA3 SAE for a password on a 6 GHz or Multi-Link network.', [
+                'mesh11sd.setup.mesh_gate_encryption',
+              ])}
             >
               <Select
                 value={current.gateEncryption}
@@ -403,7 +407,12 @@ export function MeshPage(): ReactElement {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(['4', '1', '2', '3', '0'] as const).map((v) => (
+                  {!gates.includes(current.gateEncryption) && (
+                    <SelectItem disabled value={current.gateEncryption}>
+                      {encryptionLabel(current.gateEncryption)}
+                    </SelectItem>
+                  )}
+                  {gates.map((v) => (
                     <SelectItem key={v} value={v}>
                       {encryptionLabel(v)}
                     </SelectItem>
@@ -416,7 +425,7 @@ export function MeshPage(): ReactElement {
                 id={`${id}-gkey`}
                 label="Gate key"
                 {...explain(
-                  'The password for the gate Wi-Fi. At least 8 characters, and the same on every router with this security.',
+                  'The password for the gate Wi-Fi. Use 8 to 63 bytes and the same password on every router with this security.',
                   ['mesh11sd.setup.mesh_gate_key'],
                 )}
               >

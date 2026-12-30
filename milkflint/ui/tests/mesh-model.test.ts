@@ -4,8 +4,10 @@ import { test } from 'node:test';
 import {
   firstBootScript,
   meshBands,
+  gateEncryptions,
   portalDetectFor,
   readForm,
+  toChanges,
   takesOver,
   type MeshForm,
   validateForm,
@@ -51,7 +53,7 @@ test('mesh daemon defaults off and requires a configured mesh or auto-config', (
 
 test('encrypted gate requires a key', () => {
   assert.equal(validateForm({ ...base, gateKey: '' }, true), 'Gate key is required for this encryption mode.');
-  assert.equal(validateForm({ ...base, gateKey: 'short' }, true), 'Gate key must be at least 8 characters.');
+  assert.equal(validateForm({ ...base, gateKey: 'short' }, true), 'Gate key must be at least 8 bytes.');
   assert.equal(validateForm(base, true), undefined);
   assert.equal(validateForm({ ...base, gateEncryption: '4', gateKey: '' }, true), undefined);
 });
@@ -84,4 +86,56 @@ test('the script for another access point ends well on plain OpenWrt, and never 
   // uci on plain OpenWrt: every call about the missing config "milkflint" fails
   const uci = 'uci() { case "$*" in *milkflint*) case "$*" in *mesh11sd*) return 0 ;; esac; return 1 ;; esac; return 0; }\n';
   execFileSync('sh', ['-c', `${uci}( ${script}\n)`]);
+});
+
+test('switching off preserves manual mesh and gate settings', () => {
+  const mesh = [section('mesh11sd', 'setup', { enabled: '1', portal_detect: '5', mesh_gate_enable: '0' })];
+  assert.deepEqual(toChanges({ ...readForm(mesh), enabled: false }, mesh), [
+    { op: 'set', config: 'mesh11sd', section: 'setup', values: { enabled: '0' } },
+  ]);
+});
+
+test('a gateway rename preserves existing modes and a disabled gate', () => {
+  const mesh = [
+    section('mesh11sd', 'setup', { mesh_gate_enable: '0', auto_config: '2', portal_detect: '5', auto_mesh_band: '2g40' }),
+  ];
+  const saved = readForm(mesh);
+  assert.ok(saved.autoConfig);
+  assert.equal(saved.band, '2g40');
+  const changes = toChanges({ ...saved, gateSsid: 'Test' }, mesh);
+  for (const c of changes)
+    if (c.op === 'set') {
+      assert.equal(c.values['portal_detect'], undefined);
+      assert.equal(c.values['auto_mesh_band'], undefined);
+      assert.equal(c.values['mesh_gate_enable'], undefined);
+      assert.equal(c.values['auto_config'], undefined);
+    }
+});
+
+test('gate security follows the APs that mesh11sd configures, independent of the backhaul band', () => {
+  const radio = section('wifi-device', 'radio2', { band: '6g' });
+  const lower = section('wifi-iface', 'home', { device: 'radio1', mode: 'ap' });
+  const legacy: MeshForm = { ...base, band: '5g', gateEncryption: '3', autoConfig: true };
+  assert.equal(validateForm(legacy, false, gateEncryptions([radio, lower])), undefined);
+  for (const ap of [
+    section('wifi-iface', 'six', { device: 'radio2', mode: 'ap', disabled: '1' }),
+    section('wifi-iface', 'links', { device: ['radio0', 'radio1'], mode: 'ap', mlo: '1' }),
+  ]) {
+    const gates = gateEncryptions([radio, lower, ap]);
+    assert.deepEqual(gates, ['4', '1']);
+    assert.match(validateForm(legacy, false, gates) ?? '', /WPA3/);
+    assert.equal(validateForm({ ...legacy, gateEncryption: '4', gateKey: '' }, false, gates), undefined);
+  }
+});
+
+test('mesh settings respect the daemon’s byte limits, identity and hand-set modes', () => {
+  assert.match(validateForm({ ...base, gateSsid: '   ' }, true) ?? '', /Wi-Fi name/);
+  assert.match(validateForm({ ...base, gateSsid: 'é'.repeat(12) }, true) ?? '', /22 bytes/);
+  assert.match(validateForm({ ...base, gateKey: 'é'.repeat(32) }, true) ?? '', /63 bytes/);
+  assert.match(validateForm({ ...base, autoMeshKey: 'two words' }, true) ?? '', /spaces/);
+  for (const key of ["can't work", 'line\nbreak', 'line\rbreak'])
+    assert.match(validateForm({ ...base, gateKey: key }, true) ?? '', /apostrophes/);
+  assert.match(validateForm({ ...base, autoMeshId: 'two words' }, true) ?? '', /spaces/);
+  assert.equal(validateForm({ ...base, gateSsid: 'é'.repeat(11) }, true), undefined);
+  assert.equal(validateForm({ ...base, gateKey: 'é'.repeat(31) + 'x' }, true), undefined);
 });

@@ -40,6 +40,15 @@ same('the router itself is no other router', mesh.peers({ mesh_interfaces: { mes
 same('no mesh', mesh.peers(null, null), []);
 same('no mesh interface', mesh.peers({ mesh_interfaces: {} }, {}), []);
 
+const alt = { mac: '52:00:00:00:03:00', mpath_metric: '4294967295', hop_count: '1' };
+same('an unavailable fallback cost', mesh.peers({ peers: [ alt ] }, {})[0].metric, null);
+same('a direct sentinel is not a path cost', mesh.peers({ mesh_nodes: [{ id:'x', metric:4294967295 }] }, {})[0].metric, null);
+same('an earlier peer list keeps kernel signal', map(mesh.peers({ interfaces: { a: { peers:[alt] } } },
+	{ '52:00:00:00:03:00': -56 }), p => p.signal), [ -56 ]);
+same('stations are not peers', mesh.peers({ stations: [alt] }, {}), []);
+same('current format wins', mesh.peers({ mesh_interfaces: {}, nodes:[alt] }, {}), []);
+same('old format omits self', mesh.peers({ nodes: [{ id:'me', hop_count:0 }] }, {}), []);
+
 // the map: a mesh router, one behind it, a wired access point, and one whose cable is not known
 const A = '52:54:00:00:02:02', B = '52:54:00:00:03:03', WIRED = '10:00:00:00:00:01';
 const seen = {
@@ -81,5 +90,8 @@ program(sprintf('%J', STATUS));
 same('reads the program', mesh.read()?.setup?.node_type, 'MRP');
 program('{ "setup":{');
 same('broken output', mesh.read(), null);
+writefile(`${bin}/mesh11sd`, '#!/bin/sh\necho "{}"\nexit 1\n');
+chmod(`${bin}/mesh11sd`, 0755);
+same('nonzero exit overrides valid JSON', mesh.read(), null);
 
 exit(failed ? 1 : 0);
