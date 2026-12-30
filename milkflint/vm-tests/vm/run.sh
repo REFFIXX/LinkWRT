@@ -5,8 +5,11 @@ cd /tmp/vm || exit 1
 
 each() {
 	for file in features/*.sh; do
+		feature=$(basename "$file" .sh)
+		if [ -f skip ] && grep -Fqx "$feature" skip; then continue; fi
+		if [ -f only ] && ! grep -Fqx "$feature" only; then continue; fi
 		(
-			feature=$(basename "$file" .sh)
+			failed=0
 			on() { :; }
 			check() { :; }
 			. "./$file"

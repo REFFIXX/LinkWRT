@@ -1,42 +1,35 @@
 #!/usr/bin/env bash
 # Builds the images for the VM test into OUT: new.img.gz of this checkout, and
 # old.img.gz of the release before it, for the upgrade test. For the
-# self-hosted runner (.github/workflows/vm-test.yml), which keeps the tree.
+# self-hosted runner (.github/workflows/vm-test.yml), which keeps the build caches.
 #   milkflint/vm-tests/build-images.sh OUT
 set -euo pipefail
 
 src=$(git rev-parse --show-toplevel)
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 board=${LINKWRT_BOARD:-gl-be14000}
-tree=$HOME/linkwrt-build/vm
 cache=$HOME/linkwrt-cache
 kept=$cache/vm
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$tree" "$cache/dl" "$cache/ccache-vm" "$kept"
+for path in new.img.gz old.img.gz old.txt; do
+	if [ -e "$out/$path" ] || [ -L "$out/$path" ]; then
+		echo "VM output already exists: $out/$path" >&2
+		exit 1
+	fi
+done
+mkdir -p "$cache/dl" "$cache/ccache-vm" "$kept"
 
 # build COMMIT IMAGE
 build() {
+	local tree
+	tree=$(mktemp -d "$work/tree.XXXXXX")
+	git clone -q --no-checkout --local "$src" "$tree"
 	cd "$tree"
-	[ -d .git ] || git init -q
-	git fetch -q --no-tags "$src" "$1"
-	git checkout -q -f --detach FETCH_HEAD
-	git clean -q -fd
+	git checkout -q --detach "$1"
 	ln -sfn "$cache/dl" dl
 	ln -sfn "$cache/ccache-vm" .ccache
 	CCACHE_DIR=$cache/ccache-vm ccache -M 10G >/dev/null
-	rm -rf files bin/targets
-	# the feed step patches and moves these; put them back as they were
-	for feed in feeds/*/; do
-		[ -d "$feed/.git" ] || continue
-		pin=$(sed -n "s|^src-git $(basename "$feed") .*^||p" feeds.conf.default)
-		if [ "$pin" = "$(git -C "$feed" rev-parse HEAD)" ]; then
-			git -C "$feed" reset -q --hard
-			git -C "$feed" clean -q -fdx
-		else
-			rm -rf "$feed"
-		fi
-	done
 	for step in "Feeds (packages / luci / …)" "Bundle offline GeoIP + ASN (DB-IP Lite, CC BY 4.0)"; do
 		echo "::group::$step"
 		python3 scripts/workflow-step.py build-firmware.yml "$step" >"$work/step.sh"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests a firmware in virtual machines. Needs QEMU with KVM, ssh, and Node.
+"""Tests a firmware in virtual machines. Needs QEMU, ssh, and Node.
 
     run.py IMAGES [--out FOLDER] [--only upgrade|fresh] [--no-pages]
 
@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 import time
 import traceback
@@ -37,6 +38,15 @@ TOP = HERE.parents[1]
 QEMU = os.environ.get("QEMU", "qemu-system-x86_64")
 PASSWORD = "vm-test-password"
 say_lock = threading.Lock()
+
+
+def accelerator() -> list[str]:
+    if os.access("/dev/kvm", os.R_OK | os.W_OK):
+        return ["-accel", "kvm", "-cpu", "host"]
+    if sys.platform == "win32":
+        # QEMU tries TCG if the Windows hypervisor is unavailable.
+        return ["-machine", "q35", "-accel", "whpx,kernel-irqchip=off", "-accel", "tcg"]
+    return ["-accel", "tcg", "-cpu", "max"]
 
 
 class Broken(Exception):
@@ -71,7 +81,7 @@ class Router:
         lan = f"user,id=lan,net=192.168.1.0/24,host=192.168.1.2,restrict=on,hostfwd=tcp:127.0.0.1:{self.ssh_port}-192.168.1.1:22,hostfwd=tcp:127.0.0.1:{self.web_port}-192.168.1.1:80"
         serial = self.out / f"{self.name}-serial.log"
         command = [
-            QEMU, "-accel", "kvm", "-cpu", "host", "-smp", "2", "-m", "1536", "-display", "none", "-monitor", "none",
+            QEMU, *accelerator(), "-smp", "2", "-m", "1536", "-display", "none", "-monitor", "none",
             "-serial", f"file:{serial}",
             "-drive", f"file={self.disk},format=raw,if=virtio",
             "-device", "qemu-xhci,id=xhci",
@@ -80,20 +90,33 @@ class Router:
             "-netdev", lan, "-device", "virtio-net-pci,netdev=lan,romfile=",
             "-netdev", "user,id=wan,restrict=on", "-device", "virtio-net-pci,netdev=wan,romfile=",
         ]  # fmt: skip
+        # On WHPX a warm reset can hang in GRUB after sysupgrade. Let QEMU
+        # exit on a guest reboot and boot the same disks in a new process.
+        if sys.platform == "win32":
+            command.append("-no-reboot")
         if serial.exists():
             with (self.out / f"{self.name}-serial-all.log").open("ab") as old:
                 old.write(serial.read_bytes())
-        self.process = subprocess.Popen(command, stdout=(self.out / f"{self.name}-qemu.log").open("ab"), stderr=subprocess.STDOUT)
+        with (self.out / f"{self.name}-qemu.log").open("ab") as log:
+            self.process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
 
     def cut_power(self) -> None:
         if self.process:
             self.process.kill()
             self.process.wait()
+            self.process = None
+
+    def close(self) -> None:
+        try:
+            self.cut_power()
+        finally:
+            self.key.unlink(missing_ok=True)
+            self.key.with_suffix(".pub").unlink(missing_ok=True)
 
     def ssh_command(self, command: str) -> list[str]:
         return [
-            "ssh", "-q", "-p", str(self.ssh_port), "-i", str(self.key), "-o", "StrictHostKeyChecking=no",
-            "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=10",
+            "ssh", "-q", "-F", os.devnull, "-p", str(self.ssh_port), "-i", str(self.key), "-o", "IdentitiesOnly=yes",
+            "-o", "StrictHostKeyChecking=no", "-o", f"UserKnownHostsFile={os.devnull}", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=10",
             "-o", "BatchMode=yes", "root@127.0.0.1", command,
         ]  # fmt: skip
 
@@ -112,9 +135,16 @@ class Router:
     def wait(self, not_boot: str = "", seconds: int = 240) -> str:
         """Until this start of the router is complete. Returns the id of the start."""
         until = time.monotonic() + seconds
-        ready = "cat /proc/sys/kernel/random/boot_id; [ $(ubus list | grep -cxE 'milkflint.(dns|usb)') = 2 ] && [ -z \"$(ls /etc/uci-defaults)\" ] && [ -e /etc/rc.d/S95done ] && ! pgrep -f '^/bin/sh /etc/rc.common /etc/rc.d/S' >/dev/null && echo READY"
+        ready = "cat /proc/sys/kernel/random/boot_id; [ $(ubus list | grep -cxE 'milkflint[.](dns|upgrade)') = 2 ] && [ -z \"$(ls /etc/uci-defaults)\" ] && [ -e /etc/rc.d/S95done ] && ! pgrep -f '^/bin/sh /etc/rc.common /etc/rc.d/S' >/dev/null && echo READY"
+        answer = []
+        expect_restart = sys.platform == "win32" and bool(not_boot)
         while time.monotonic() < until:
             if self.process and self.process.poll() is not None:
+                if expect_restart and self.process.returncode == 0:
+                    expect_restart = False
+                    self.say("Booting the VM again after the router requested a restart")
+                    self.start()
+                    continue
                 raise Broken(f"QEMU stopped: {(self.out / f'{self.name}-qemu.log').read_text()[-500:]}")
             answer = self.text(ready).splitlines()
             if answer and answer[-1] == "READY" and answer[0] != not_boot:
@@ -140,11 +170,11 @@ class Router:
         bad: list[str] = []
         command = f"sh /tmp/vm/run.sh {what} 2>&1"
         if alone:
-            self.text(f"rm -f /tmp/alone*; ({command.removesuffix(' 2>&1')} >/tmp/alone.txt 2>&1; touch /tmp/alone.done) >/dev/null 2>&1 </dev/null &")
+            self.text(f"rm -f /tmp/alone.txt /tmp/alone.done; ({command.removesuffix(' 2>&1')} >/tmp/alone.txt 2>&1; echo $? > /tmp/alone.done) >/dev/null 2>&1 </dev/null &")
             until = time.monotonic() + 300
             while self.text("ls /tmp/alone.done") != "/tmp/alone.done" and time.monotonic() < until:
                 time.sleep(3)
-            command = "[ -e /tmp/alone.done ] || echo 'not ok - it did not finish'; cat /tmp/alone.txt"
+            command = 'cat /tmp/alone.txt; test "$(cat /tmp/alone.done)" = 0'
         process = subprocess.Popen(
             self.ssh_command(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
         )
@@ -163,10 +193,11 @@ class Router:
         if stop.finished.is_set():
             bad.append(f"not ok - {what} did not finish")
         stop.cancel()
-        process.wait()
-        self.say(f"{good} ok, {len(bad)} not ok ({time.monotonic() - began:.0f} s)")
-        if not good:
+        if process.wait() and not bad:
+            bad.append(f"not ok - {what} exited with status {process.returncode}")
+        if not good and not bad:
             bad.append(f"not ok - {what} tested nothing")
+        self.say(f"{good} ok, {len(bad)} not ok ({time.monotonic() - began:.0f} s)")
         if counts:
             self.failures += bad
         elif bad:
@@ -176,11 +207,14 @@ class Router:
         self.start()
         boot = self.wait()
         public = self.key.with_suffix(".pub").read_text().strip()
-        self.ssh(f"mkdir -p /etc/dropbear; echo '{public}' >>/etc/dropbear/authorized_keys; chmod 600 /etc/dropbear/authorized_keys")
+        installed = self.ssh(f"mkdir -p /etc/dropbear && echo '{public}' >>/etc/dropbear/authorized_keys && chmod 600 /etc/dropbear/authorized_keys")
+        if installed.returncode:
+            raise Broken("Could not install the VM test key")
         return boot
 
     def pages(self) -> None:
-        self.ssh(f"printf '{PASSWORD}\\n{PASSWORD}\\n' | passwd root")
+        if self.ssh("passwd root", f"{PASSWORD}\n{PASSWORD}\n".encode()).returncode:
+            raise Broken("Could not set the test login")
         self.say("--- pages")
         result = subprocess.run(
             ["node", str(HERE / "pages.mjs"), f"http://127.0.0.1:{self.web_port}", str(self.out / f"{self.name}-pages")],
@@ -195,21 +229,43 @@ class Router:
 
     def logs(self) -> None:
         for name, command in {"syslog": "logread", "dmesg": "dmesg", "services": "ls /etc/rc.d; ps w"}.items():
-            (self.out / f"{self.name}-{name}.txt").write_text(self.text(command))
+            (self.out / f"{self.name}-{name}.txt").write_text(self.text(command), encoding="utf-8")
 
 
 def upgrade(router: Router, new: Path, pages: bool) -> None:
     boot = router.first_start()
     router.run("setup")
+    # Some releases shipped without these services. A new feature
+    # should start with its defaults and only run after the upgrade test
+    # enables it. Existing features must keep the previous settings.
+    plugins = set(router.text("ubus list 'milkflint.*'").splitlines())
+    if not plugins:
+        raise Broken("The previous firmware did not load the LinkWRT plugins")
+    optional = {"usb-share": "usb", "tailscale": "tailscale", "firewall-log": "firewalllog",
+                "luci-access": "luci", "tuning": "tuning"}
+    added = [name for name, plugin in optional.items() if f"milkflint.{plugin}" not in plugins]
+    if '"limits"' not in router.text("ubus -v list milkflint.sqm"):
+        added.append("clients")
+    if added:
+        if router.ssh("cat > /tmp/vm/skip", ("\n".join(added) + "\n").encode()).returncode:
+            raise Broken("Could not select the VM tests")
     router.run("on", counts=False)
     router.run("check old", counts=False)
     router.say("--- upgrade with Keep settings")
-    router.ssh("cat >/tmp/firmware.bin", new.read_bytes(), timeout=300)
+    if router.ssh("cat >/tmp/firmware.bin", new.read_bytes(), timeout=300).returncode:
+        raise Broken("Could not upload the firmware to the VM")
     # as the Firmware page does it
     if router.text("ubus -t 60 call milkflint.upgrade check | jsonfilter -e @.test_ok") != "true":
         raise Broken("the last release does not accept the new image")
     router.text("ubus call milkflint.upgrade start '{\"keep\":true}'")
     router.wait(not_boot=boot, seconds=300)
+    if added:
+        router.say("New in this image: " + ", ".join(added))
+        if router.ssh("cat > /tmp/vm/only", ("\n".join(added) + "\n").encode()).returncode:
+            raise Broken("Could not select the VM tests")
+        router.run("on")
+        if router.ssh("rm -f /tmp/vm/only").returncode:
+            raise Broken("Could not restore the full set of VM checks")
     router.run("check")
     if pages:
         router.pages()
@@ -256,18 +312,25 @@ def one(what: str, images: Path, out: Path, port: int, pages: bool, results: dic
         results[what] = [*(router.failures if router else []), f"not ok - {what}: {error}"]
     finally:
         if router:
-            router.logs()
-            router.cut_power()
+            try:
+                router.logs()
+            except OSError as error:
+                results[what].append(f"not ok - could not save VM logs: {error}")
+            finally:
+                router.close()
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Tests a firmware in virtual machines.")
     parser.add_argument("images", type=Path)
-    parser.add_argument("--out", type=Path, default=Path("vm-test-results"))
+    parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--only", choices=("upgrade", "fresh"))
     parser.add_argument("--no-pages", action="store_true")
     options = parser.parse_args()
+    if options.out is None:
+        options.out = Path(tempfile.mkdtemp(prefix="linkwrt-vm-"))
     options.out.mkdir(parents=True, exist_ok=True)
+    print(f"VM test results: {options.out}")
     out = options.out.resolve()
     if any(out.iterdir()):
         parser.error(f"{out} is not empty")

@@ -6,8 +6,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 features=$here/../../package/milkflint/milkflint-ui/files/features
 
 docker build -t milkflint-router-tests --target fast - <"$here/Dockerfile"
+. "$here/fixtures.sh"
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+disk_fixtures "$fixture"
 docker run --rm --network none \
-	-v "$here/sys-block:/sys/block:ro" \
+	-v "$fixture/block:/sys/block:ro" \
 	-v "$features/usb-share/bin/usb-disk.uc:/usr/libexec/milkflint/usb-disk.uc:ro" \
 	-v "$features/usb-share/bin/usb-folders.uc:/usr/libexec/milkflint/usb-folders.uc:ro" \
 	-v "$features/usb-share/bin/usb-samba.uc:/usr/libexec/milkflint/usb-samba.uc:ro" \

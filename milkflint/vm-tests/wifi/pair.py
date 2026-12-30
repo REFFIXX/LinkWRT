@@ -102,12 +102,14 @@ class Air:
         self.locks: dict[str, threading.Lock] = {}
         self.again: dict[str, list[str]] = {}
 
-    def signal(self, a: str, b: str) -> int:
+    def signals(self) -> dict[str, int]:
         try:
-            table = json.loads(self.table.read_text())
+            table = json.loads(self.table.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            table = {}
-        return table.get(f"{a}>{b}", table.get(f"{b}>{a}", DEFAULT))
+            return {}
+        if not isinstance(table, dict):
+            return {}
+        return {key: value for key, value in table.items() if type(value) is int and 0 <= value <= 255}
 
     def join(self, router: str, command: list[str], radios: int) -> None:
         # its extra radios are there already the next time
@@ -124,13 +126,20 @@ class Air:
                     end.stdin.close()  # type: ignore[union-attr]
                 self.join(router, self.again[router], self.radios[router])
         names = [(r, i) for r, n in self.radios.items() for i in range(n)]
-        self.levels = {(a, b): self.signal(f"{a[0]}{a[1]}", f"{b[0]}{b[1]}") for a in names for b in names if a != b}
+        table = self.signals()
+        self.levels = {
+            (a, b): table.get(f"{a[0]}{a[1]}>{b[0]}{b[1]}", table.get(f"{b[0]}{b[1]}>{a[0]}{a[1]}", DEFAULT))
+            for a in names for b in names if a != b
+        }
 
     def carry(self, router: str) -> None:
         source = self.ends[router].stdout
         assert source
         while len(head := source.read(2)) == 2 and self.ends[router].stdout is source:
-            body = source.read(int.from_bytes(head, "little"))
+            size = int.from_bytes(head, "little")
+            body = source.read(size)
+            if len(body) != size or size < 6:
+                return
             sender = (router, body[0])
             self.seen[f"{router}{body[0]}"] = self.seen.get(f"{router}{body[0]}", 0) + 1
             for (a, b), level in list(self.levels.items()):

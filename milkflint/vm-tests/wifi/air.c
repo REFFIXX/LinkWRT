@@ -29,7 +29,7 @@ enum { NO_ACK = 2, STAT_ACK = 4 };
 
 static int sock;
 static uint16_t family;
-static char out[16384];
+static _Alignas(struct nlmsghdr) char out[16384];
 
 static void begin(uint16_t type, uint8_t cmd)
 {
@@ -83,6 +83,11 @@ static void parse(struct nlmsghdr *n, struct nlattr **t, int max)
 
 #define DATA(a) ((void *)((char *)(a) + NLA_HDRLEN))
 
+static int has_bytes(const struct nlattr *a, size_t count)
+{
+	return a && a->nla_len >= NLA_HDRLEN + count;
+}
+
 static void full(int fd, void *data, int len, int writing)
 {
 	for (int done = 0, r; done < len; done += r) {
@@ -101,14 +106,16 @@ static void sent(struct nlmsghdr *n)
 	static uint8_t msg[2 + HEAD + 8192];
 
 	parse(n, t, A_FREQ);
-	if (!t[A_TRANSMITTER] || !t[A_FRAME] || !t[A_FLAGS] || !t[A_COOKIE] || !t[A_TX_INFO])
+	if (!has_bytes(t[A_TRANSMITTER], 6) || !has_bytes(t[A_FRAME], 10) ||
+	    !has_bytes(t[A_FLAGS], 4) || !has_bytes(t[A_COOKIE], 8) ||
+	    !has_bytes(t[A_TX_INFO], 1) || (t[A_FREQ] && !has_bytes(t[A_FREQ], 4)))
 		return;
 
 	uint8_t *from = DATA(t[A_TRANSMITTER]), *frame = DATA(t[A_FRAME]), *rates = DATA(t[A_TX_INFO]);
 	uint16_t len = t[A_FRAME]->nla_len - NLA_HDRLEN, freq = t[A_FREQ] ? *(uint32_t *)DATA(t[A_FREQ]) : 0;
 	uint32_t flags = *(uint32_t *)DATA(t[A_FLAGS]);
 
-	if (len > 8192 || len < 10)
+	if (len > 8192)
 		return;
 	msg[0] = (len + HEAD - 2) & 255, msg[1] = (len + HEAD - 2) >> 8;
 	msg[2] = from[4], msg[3] = 0, msg[4] = 0, msg[5] = 0;
@@ -154,21 +161,28 @@ static void received(void)
 int main(int argc, char **argv)
 {
 	struct sockaddr_nl me = { .nl_family = AF_NETLINK };
-	static char in[65536];
+	static _Alignas(struct nlmsghdr) char in[65536];
 	int big = 8 << 20;
 
 	sock = socket(AF_NETLINK, SOCK_RAW, NETLINK_GENERIC);
-	bind(sock, (void *)&me, sizeof(me));
+	if (sock < 0 || bind(sock, (void *)&me, sizeof(me)) < 0) {
+		perror("hwsim netlink socket");
+		return 1;
+	}
 	setsockopt(sock, SOL_SOCKET, SO_RCVBUFFORCE, &big, sizeof(big));
 
 	begin(GENL_ID_CTRL, CTRL_CMD_GETFAMILY);
 	put(CTRL_ATTR_FAMILY_NAME, "MAC80211_HWSIM", 15);
 	flush();
-	if (recv(sock, in, sizeof(in), 0) > 0 && ((struct nlmsghdr *)in)->nlmsg_type == GENL_ID_CTRL) {
+	int bytes = recv(sock, in, sizeof(in), 0);
+	struct nlmsghdr *reply = (void *)in;
+	if (bytes > 0 && NLMSG_OK(reply, bytes) &&
+	    reply->nlmsg_len >= NLMSG_LENGTH(GENL_HDRLEN) && reply->nlmsg_type == GENL_ID_CTRL) {
 		struct nlattr *t[CTRL_ATTR_FAMILY_ID + 1];
 
 		parse((void *)in, t, CTRL_ATTR_FAMILY_ID);
-		family = *(uint16_t *)DATA(t[CTRL_ATTR_FAMILY_ID]);
+		if (has_bytes(t[CTRL_ATTR_FAMILY_ID], sizeof(family)))
+			memcpy(&family, DATA(t[CTRL_ATTR_FAMILY_ID]), sizeof(family));
 	}
 	if (!family) {
 		fprintf(stderr, "no simulated radios\n");
@@ -184,13 +198,17 @@ int main(int argc, char **argv)
 	struct pollfd fds[2] = { { .fd = sock, .events = POLLIN }, { .fd = 0, .events = POLLIN } };
 
 	for (;;) {
-		if (poll(fds, 2, -1) < 0)
-			continue;
+		if (poll(fds, 2, -1) < 0) {
+			if (errno == EINTR)
+				continue;
+			perror("poll");
+			return 1;
+		}
 		if (fds[0].revents) {
 			int len = recv(sock, in, sizeof(in), 0);
 
 			for (struct nlmsghdr *n = (void *)in; len > 0 && NLMSG_OK(n, len); n = NLMSG_NEXT(n, len))
-				if (n->nlmsg_type == family && ((struct genlmsghdr *)NLMSG_DATA(n))->cmd == FRAME)
+				if (n->nlmsg_len >= NLMSG_LENGTH(GENL_HDRLEN) && n->nlmsg_type == family && ((struct genlmsghdr *)NLMSG_DATA(n))->cmd == FRAME)
 					sent(n);
 		}
 		if (fds[1].revents)

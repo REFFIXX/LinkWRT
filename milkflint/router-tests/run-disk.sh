@@ -21,7 +21,10 @@ docker build -t $name --target disk - <"$here/Dockerfile" || {
 	docker build -t $name --build-arg OPENWRT=SNAPSHOT --target disk - <"$here/Dockerfile"
 }
 box=
-trap '[ -z "$box" ] || docker rm -f $box >/dev/null 2>&1' EXIT
+. "$here/fixtures.sh"
+fixture=$(mktemp -d)
+trap '[ -z "$box" ] || docker rm -f "$box" >/dev/null 2>&1; rm -rf "$fixture"' EXIT
+disk_fixtures "$fixture"
 failed=0
 for set in ${*:-format folders shares people eject media}; do
 	echo "== $set"
@@ -30,7 +33,7 @@ for set in ${*:-format folders shares people eject media}; do
 	docker run -d --name $box --network none --cap-add SYS_ADMIN --cap-add NET_ADMIN \
 		--security-opt apparmor=unconfined --security-opt seccomp=unconfined \
 		--device /dev/loop-control --device-cgroup-rule 'b 7:* rwm' --tmpfs /tmp \
-		-v "$here/sys-block:/sys/block:ro" \
+		-v "$fixture/block:/sys/block:ro" \
 		-v "$features/usb-share/bin/usb-disk.uc:/usr/libexec/milkflint/usb-disk.uc:ro" \
 		-v "$features/usb-share/bin/usb-folders.uc:/usr/libexec/milkflint/usb-folders.uc:ro" \
 		-v "$features/usb-share/bin/usb-samba.uc:/usr/libexec/milkflint/usb-samba.uc:ro" \
