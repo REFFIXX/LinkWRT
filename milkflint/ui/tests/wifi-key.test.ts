@@ -55,3 +55,22 @@ test('OWE needs no password, and 6 GHz offers WPA3 and OWE', () => {
     securityOptions.map((o) => o.value),
   );
 });
+
+test('personal Wi-Fi passphrases use their UTF-8 byte length and fit on one line', () => {
+  for (const mode of [...sae, ...wpa2]) {
+    assert.equal(keyError(mode, 'é'.repeat(4)), undefined);
+    assert.equal(keyError(mode, 'é'.repeat(31) + 'x'), undefined);
+    assert.notEqual(keyError(mode, 'é'.repeat(32)), undefined);
+    assert.notEqual(keyError(mode, 'é'.repeat(3) + 'x'), undefined);
+    for (const invalid of ['first\nsecond', 'first\rsecond', 'first\0second']) {
+      assert.notEqual(keyError(mode, invalid), undefined);
+    }
+  }
+});
+
+test('enterprise and passwordless networks have no personal key field', () => {
+  for (const mode of ['wpa2', 'wpa3', 'wpa3-192', 'owe']) {
+    assert.equal(needsPassword(mode), false, mode);
+    assert.equal(keyError(mode, ''), undefined, mode);
+  }
+});

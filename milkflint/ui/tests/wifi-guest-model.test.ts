@@ -21,6 +21,9 @@ import {
   overlaps,
   removal,
   saveWarnings,
+  setsGuestLimit,
+  guestOffloadChange,
+  guestBands,
   toChanges,
   validate,
 } from '../src/features/wifi-guest/model.ts';
@@ -671,4 +674,77 @@ test('isIotNetwork distinguishes smart-home and IoT labels from guest networks',
   assert.equal(isIotNetwork('Guests'), false);
   assert.equal(isIotNetwork('Guest network 2'), false);
   assert.equal(isIotNetwork(undefined), false);
+});
+
+test('guest security follows the selected bands, including per-band settings', () => {
+  const d = data({ radios: [...data().radios, { name: 'radio2', band: '6g', on: true }] });
+  const f = newForm('guest', 'visitors', d, []);
+  const net = blankNet(f, d);
+  assert.equal(f.shared.encryption, 'sae');
+  const legacy = { ...f.shared, encryption: 'psk2' };
+  assert.ok(validate({ ...f, shared: legacy }, net, d, [])['guest-security'] !== undefined);
+  const separate = { ...f, same: false, own: { ...f.own, radio0: legacy, radio1: legacy } };
+  assert.deepEqual(validate(separate, net, d, []), {});
+  assert.ok(
+    validate({ ...separate, own: { ...separate.own, radio2: legacy } }, net, d, [])['guest-radio2-security'] !== undefined,
+  );
+  const owe = { ...f, shared: { ...f.shared, encryption: 'owe', key: '' } };
+  assert.deepEqual(validate(owe, net, d, []), {});
+  assert.ok(validate(owe, net, d, [], { owe: false })['guest-security'] !== undefined);
+  assert.ok(validate(separate, net, d, [], { sae: false })['guest-radio2-security'] !== undefined);
+  assert.equal(newForm('guest', 'visitors', data(), [], { sae: false }).shared.encryption, 'psk2');
+  assert.equal(add(toChanges(owe, net, d), 'guest_radio2')['key'], undefined);
+});
+
+test('guest BSSIDs must be unique on a band and can be reset independently', () => {
+  const d = data();
+  const saved = form({ bssid: { radio0: '02:11:22:33:44:55', radio1: '06:11:22:33:44:55' } });
+  const net = existing(saved);
+  const sibling = form({ id: 'guest2', ipaddr: '192.168.44.1', bssid: { radio0: '02-11-22-33-44-55' } });
+  assert.notEqual(validate(saved, net, d, [sibling])['guest-radio0-bssid'], undefined);
+  const cleared = { ...saved, bssid: { ...saved.bssid, radio0: '' } };
+  const changes = toChanges(cleared, net, d).filter((c) => c.config === 'wireless');
+  const aps = applied({ wireless: Object.values(net.aps) }, changes)['wireless'] ?? [];
+  assert.deepEqual(
+    aps.map((s) => s['macaddr']),
+    [undefined, '06:11:22:33:44:55'],
+  );
+  assert.equal(saveWarnings([cleared], [saved], d.radios).length, 1);
+});
+
+test('switching a guest network off preserves the choice of bands and clears legacy random addresses', () => {
+  const net = existing(form());
+  const first = net.aps['radio0'];
+  assert.ok(first !== undefined);
+  first['macaddr'] = 'random';
+  const f = { ...net.form, enabled: false, bands: { radio0: true, radio1: false } };
+  const changes = toChanges(f, net, data());
+  assert.deepEqual(add(changes, 'guest')['excluded_bands'], ['radio1']);
+  assert.ok(changes.some((c) => c.op === 'unset' && c.section === 'guest_radio0' && c.options.includes('macaddr')));
+  net.meta = section('guest_network', 'guest', { excluded_bands: ['radio1'] });
+  assert.deepEqual(guestBands(data().radios, net.aps, false, net.meta), f.bands);
+  assert.deepEqual(guestBands(data().radios, net.aps, false, undefined), { radio0: true, radio1: true });
+  const enable = toChanges({ ...f, enabled: true }, net, data());
+  assert.ok(enable.some((c) => c.op === 'unset' && c.options.includes('excluded_bands')));
+});
+
+test('only adding, changing or reactivating a guest limit needs an offloading decision', () => {
+  const limited = form({ downMbit: '50' });
+  const off = { ...limited, enabled: false };
+  assert.equal(setsGuestLimit(limited, undefined), true);
+  assert.equal(setsGuestLimit(off, undefined), false);
+  assert.equal(setsGuestLimit(limited, off), true);
+  assert.equal(setsGuestLimit(off, limited), false);
+  assert.equal(setsGuestLimit({ ...off, upMbit: '10' }, off), true);
+  assert.equal(setsGuestLimit(form(), limited), false);
+  assert.equal(setsGuestLimit({ ...limited, shared: { ...limited.shared, key: 'changed-password' } }, limited), false);
+});
+
+test('guest shaping needs explicit consent before changing hardware offloading', () => {
+  assert.deepEqual(guestOffloadChange('cfg1', true, false), []);
+  assert.deepEqual(guestOffloadChange('cfg1', false, true), []);
+  assert.deepEqual(guestOffloadChange(undefined, true, true), []);
+  assert.deepEqual(guestOffloadChange('cfg1', true, true), [
+    { op: 'set', config: 'firewall', section: 'cfg1', values: { flow_offloading_hw: '0' } },
+  ]);
 });

@@ -2,6 +2,7 @@
 // guest network's parts, LinkWRT's for their labels, and the access
 // points' connected devices.
 import { twinOf } from '@/lib/twins';
+import { personalKey } from '../wifi/security';
 import { getInterfaces, getLeases, ipToInt, type NetworkInterface, prefixLength } from '@/lib/api/network';
 import { bool, getConfig, list, type Section, str } from '@/lib/api/uci';
 import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
@@ -24,6 +25,7 @@ import {
   type Creds,
   credsOf,
   freeAddress,
+  guestBands,
   generateKey,
   type GuestData,
   type NetData,
@@ -62,7 +64,7 @@ function accessOf(id: GuestId, cfg: FirewallConfig): Access {
 
 function sameCreds(a: Creds, b: Creds): boolean {
   return (
-    a.ssid === b.ssid && a.encryption === b.encryption && a.cipher === b.cipher && (a.encryption === 'none' || a.key === b.key)
+    a.ssid === b.ssid && a.encryption === b.encryption && a.cipher === b.cipher && (!personalKey(a.encryption) || a.key === b.key)
   );
 }
 
@@ -119,11 +121,15 @@ export async function loadGuest(): Promise<GuestData> {
       return limited && kbit > 0 ? String(kbit / 1000) : '';
     };
     const fresh: Creds = { ssid: 'Guest', encryption: 'sae-mixed', cipher: '', key: generateKey() };
-    const first = guestAps[0];
+    const enabled = guestAps.some((s) => !bool(s, 'disabled'));
+    const bands = guestBands(radios, aps, enabled, meta);
+    const selected = Object.entries(aps)
+      .filter(([name]) => bands[name] === true)
+      .map(([, ap]) => ap);
+    const first = selected[0] ?? guestAps[0];
     const shared = credsOf(first, fresh);
     // a band with no access point yet starts from the others' settings
     const own = Object.fromEntries(radios.map((r) => [r.name, credsOf(aps[r.name], shared)]));
-    const enabled = guestAps.some((s) => !bool(s, 'disabled'));
     const touches = (s: Section): boolean => str(s, 'src') === id || str(s, 'dest') === id;
     return [
       {
@@ -147,11 +153,8 @@ export async function loadGuest(): Promise<GuestData> {
             ? { kind: str(meta, 'kind') as 'devices' | 'visitors' }
             : {}),
           enabled,
-          // while it's off every access point is, so it goes back on the bands it has one on
-          bands: Object.fromEntries(
-            radios.map((r) => [r.name, aps[r.name] !== undefined && (!enabled || !bool(aps[r.name], 'disabled'))]),
-          ),
-          same: Object.values(aps).every((s) => sameCreds(credsOf(s, shared), shared)),
+          bands,
+          same: selected.every((s) => sameCreds(credsOf(s, shared), shared)),
           shared,
           own,
           isolate: first === undefined || bool(first, 'isolate'),
@@ -171,7 +174,9 @@ export async function loadGuest(): Promise<GuestData> {
     ];
   });
 
+  const defaults = firewall.find((s) => s['.type'] === 'defaults');
   const data: GuestData = {
+    hardwareOffload: bool(defaults, 'flow_offloading_hw') ? defaults?.['.name'] : undefined,
     radios,
     nets,
     wanZone: str(wanZone, 'name') ?? 'wan',

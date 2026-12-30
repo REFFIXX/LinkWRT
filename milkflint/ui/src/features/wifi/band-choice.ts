@@ -2,8 +2,11 @@
 // have: which bands it may be set to, and what else changes with the band.
 import { type Section, str, bool } from '@/lib/api/uci';
 import type { Device } from '@/lib/device';
+import type { RegRule } from '@/lib/api/wireless';
+import { radioChoices } from './radio-limits';
 import { ifaceOnRadio, isMloIface } from '@/lib/wifi-iface';
-import { cipherFits, inBand, modesFor, type RadioForm, type RadioOptions } from './model';
+import { cipherFits, inBand, modesFor, type RadioForm, usable, type RadioOptions } from './model';
+import { passwordless, personalKey, sixGhzSecurity } from './security';
 
 export interface BandAbility {
   band: string;
@@ -51,7 +54,10 @@ export function holds(radio: string, sections: readonly Section[], own: string |
     : others.some((s) => (str(s, 'mode') ?? 'ap') !== 'ap')
       ? 'A link to another router or mesh runs on this radio, and it needs this band.'
       : undefined;
-  const old = others.find((s) => !/^(sae|owe|psk3)(\+|$)/.test(str(s, 'encryption') ?? 'none'));
+  const old = others.find((s) => {
+    const [mode, ...ciphers] = (str(s, 'encryption') ?? 'none').split('+');
+    return !sixGhzSecurity(mode ?? 'none', ciphers.join('+'));
+  });
   return { held, not6g: old === undefined ? undefined : (str(old, 'ssid') ?? old['.name']) };
 }
 
@@ -71,35 +77,37 @@ export function optionsOn(o: RadioOptions | undefined, band: string): RadioOptio
 
 const USUAL_WIDTH: Record<string, number> = { '2g': 20, '5g': 80, '6g': 160 };
 
-/**
- * The radio on another band. Name and password stay; channel, width, mode and power start again as
- * they should be there. 6 GHz takes only WPA3, and what 6 GHz alone has is not kept elsewhere.
- */
-export function moveToBand(f: RadioForm, band: string, options: RadioOptions | undefined): RadioForm {
-  const modes = modesFor(band, optionsOn(options, band)?.htmodes);
+/** Preserve the name and password. Pick a mode and channel the target band supports. */
+export function moveToBand(f: RadioForm, band: string, options: RadioOptions | undefined, rules?: readonly RegRule[]): RadioForm {
+  const target = optionsOn(options, band);
+  const modes = modesFor(band, target?.htmodes?.length === 0 ? undefined : target?.htmodes);
+  const channels = target?.channels.filter((c) => inBand(c.mhz, band) && usable(c, rules)) ?? [];
+  const preferred = channels.find((c) => c.channel === 37) ?? channels.find((c) => (c.channel - 5) % 16 === 0) ?? channels[0];
   const mode = modes.find((m) => m.prefix === f.modePrefix) ?? modes[0];
-  const widths = mode?.widths ?? [];
+  const channel = band === '6g' ? String(preferred?.channel ?? 37) : 'auto';
+  const widths = radioChoices({ ...f, band, channel, modePrefix: mode?.prefix ?? 'NOHT' }, target, rules).modeWidths;
   const usual = widths.filter((w) => Number(w) <= (USUAL_WIDTH[band] ?? 20));
-  const encryption =
-    band === '6g'
-      ? f.encryption === 'none' || f.encryption === 'owe'
-        ? 'owe'
-        : 'sae'
-      : // an open network of 6 GHz becomes one with a password, so nothing opens up by itself
-        f.encryption === 'owe'
-        ? 'sae-mixed'
-        : f.encryption;
+  // Leave enterprise credentials to the RADIUS configuration. Validation
+  // will flag any existing mode that cannot be used on the new band.
+  const external = !passwordless(f.encryption) && !personalKey(f.encryption);
+  let encryption = f.encryption;
+  if (band === '6g' && !external) {
+    if (passwordless(encryption)) encryption = 'owe';
+    else if (!sixGhzSecurity(encryption, f.cipher)) encryption = 'sae';
+  } else if (encryption === 'owe') {
+    // Moving to a lower band must never silently remove encryption.
+    encryption = 'sae-mixed';
+  }
   return {
     ...f,
     band,
     modePrefix: mode?.prefix ?? 'NOHT',
     width: usual.at(-1) ?? widths[0] ?? '',
     requireMode: '',
-    // phones look for a 6 GHz network on certain channels only, and 37 is one
-    channel: band === '6g' ? '37' : 'auto',
+    channel,
     txpower: '',
     encryption,
-    cipher: f.cipher !== '' && cipherFits(f.cipher, encryption) ? f.cipher : '',
+    cipher: external || cipherFits(f.cipher, encryption) ? f.cipher : '',
   };
 }
 

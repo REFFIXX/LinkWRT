@@ -11,7 +11,7 @@ import { bool, type Change, type Section, str } from '@/lib/api/uci';
 import { ifaceRadios, isMloIface } from '@/lib/wifi-iface';
 import type { LiveBand } from './live';
 import { bandOrder, type Impact, MLO_BAND, networkChanged, radarCheckSeconds, type RadioForm, type RadioOptions } from './model';
-import { keyError } from './security';
+import { keyError, sixGhzSecurity } from './security';
 
 /** The wifi-iface section LinkWRT creates for its MLO network. */
 export const MLO_SECTION = 'milkflint_mlo';
@@ -45,15 +45,13 @@ export interface MloForm {
 }
 
 /** What validateMlo finds wrong, by field. */
-export type MloErrors = Partial<Record<'ssid' | 'key' | 'radios', string>>;
+export type MloErrors = Partial<Record<'ssid' | 'key' | 'radios' | 'security', string>>;
 
 /**
  * The MLO network's security, from its `encryption` (as wifi-scripts'
  * iface.uc reads it, with or without a '+cipher'):
  * - wpa3: WPA3 only (LinkWRT's own, and a new one);
- * - mixed: WPA2 and WPA3, set up by hand: WPA2-only devices join too;
- * - wpa2: a WPA2 password, set up by hand, which MLO can't use: it becomes
- *   WPA3 only once a save needs it (a new password, or turned on);
+ * - mixed and wpa2: personal networks that move to WPA3 when edited while enabled;
  * - other: no password of this kind (open, OWE, enterprise): kept as it is.
  */
 export type MloSecurity = 'wpa3' | 'mixed' | 'wpa2' | 'other';
@@ -126,10 +124,15 @@ export function validateMlo(m: MloForm, forms: readonly RadioForm[]): MloErrors 
   const errors: MloErrors = {};
   const bytes = new TextEncoder().encode(m.ssid).length;
   if (bytes < 1 || bytes > 32) errors.ssid = 'Use 1 to 32 characters.';
-  // one with security set up by hand (open, OWE, enterprise) has no password here
+  const [mode = '', ...cipher] = (m.encryption ?? 'sae').split('+');
+  if ((!mloHasKey(m) || mloSecurity(m) === 'wpa3') && !sixGhzSecurity(mode, cipher.join('+')))
+    errors.security = 'Set this Multi-Link network to WPA3 or Enhanced Open (OWE) in LuCI before enabling it.';
   const keyBad = mloHasKey(m) ? keyError('sae', m.key) : undefined;
   if (keyBad !== undefined) errors.key = keyBad;
-  if (linked(m.radios, forms).length < MLO_MIN_LINKS) errors.radios = `Pick at least ${String(MLO_MIN_LINKS)} bands.`;
+  const links = linked(m.radios, forms);
+  if (links.length < MLO_MIN_LINKS) errors.radios = `Pick at least ${String(MLO_MIN_LINKS)} bands.`;
+  else if (forms.some((f) => links.includes(f.radio) && f.modePrefix !== 'EHT'))
+    errors.radios = 'Use Wi-Fi 7 on each linked band or remove that link.';
   return errors;
 }
 
@@ -138,13 +141,25 @@ export function mloChanged(m: MloForm, before: MloForm): boolean {
 }
 
 /**
- * What holds up a save of the page, and shows on the card: validateMlo's
- * errors once the MLO network was edited, else none. One set up by hand
- * that OpenWrt runs as it is (a single link, a radio this page doesn't
- * show) isn't written unless changed, so it never blocks saving the bands (M5).
+ * Validate edits to the network and changes that remove Wi-Fi 7 from an active link.
  */
-export function mloSaveErrors(m: MloForm, before: MloForm, forms: readonly RadioForm[]): MloErrors {
-  return mloChanged(m, before) ? validateMlo(m, forms) : {};
+export function mloSaveErrors(
+  m: MloForm,
+  before: MloForm,
+  forms: readonly RadioForm[],
+  saved: readonly RadioForm[] = [],
+): MloErrors {
+  if (mloChanged(m, before)) return validateMlo(m, forms);
+  // A change on a radio card can break an active link without changing the MLO card.
+  if (
+    m.enabled &&
+    forms.some(
+      (f) =>
+        m.radios.includes(f.radio) && f.modePrefix !== 'EHT' && saved.some((s) => s.radio === f.radio && s.modePrefix === 'EHT'),
+    )
+  )
+    return { radios: 'Use Wi-Fi 7 on each linked band or remove that link.' };
+  return {};
 }
 
 /** The radios a save of `m` needs turned on: those it links while it's on. */
@@ -186,12 +201,10 @@ export function mloChanges(m: MloForm, before: MloForm, forms: readonly RadioFor
       },
     });
   } else {
-    // only what changed: a section set up by hand keeps the rest. Its
-    // security too, unless a WPA2 password must become WPA3 for MLO: when a
-    // new password is saved, or it's turned on. Security without a password
-    // here (open, OWE, enterprise) is never touched, nor is its key.
+    // An enabled personal Multi-Link network requires WPA3. A saved
+    // enterprise or OWE network keeps its credentials and security mode.
     const security = mloSecurity(before);
-    const toWpa3 = m.enabled && security === 'wpa2' && (m.key !== before.key || !before.enabled);
+    const toWpa3 = m.enabled && (security === 'wpa2' || security === 'mixed');
     const options: Record<string, string | string[] | undefined> = {
       disabled: m.enabled === before.enabled ? undefined : m.enabled ? '0' : '1',
       ssid: m.ssid === before.ssid ? undefined : m.ssid,
@@ -292,6 +305,7 @@ export function mloImpacts(
   const changed: Impact['changed'] = [];
   if (m.ssid !== before.ssid) changed.push('name');
   if (m.key !== before.key) changed.push('password');
+  if (written && ['mixed', 'wpa2'].includes(mloSecurity(before))) changed.push('security');
   return [...impacts, { band: MLO_BAND, kind: changed.length > 0 ? 'rejoin' : 'restart', changed, radarS: 0 }];
 }
 
