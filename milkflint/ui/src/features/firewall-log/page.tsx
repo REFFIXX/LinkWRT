@@ -210,9 +210,19 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
         </div>
         {status !== undefined && (
           <Note tone="info" icon={<GlobeIcon />}>
-            {status.geoip
-              ? 'Country names come from the database on this router.'
-              : 'Country stays blank until a country database is downloaded.'}{' '}
+            {status.geo_dbip === true ? (
+              <>
+                IP locations by{' '}
+                <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="link">
+                  DB-IP
+                </a>{' '}
+                (CC BY 4.0).
+              </>
+            ) : status.geoip ? (
+              'Country names come from the database on this router.'
+            ) : (
+              'Country stays blank until a country database is downloaded.'
+            )}{' '}
             Opening a lookup shares that one address with AbuseIPDB. Nothing is sent until you press Look up.{' '}
             {status.own
               ? 'Live Traffic, under Top countries, keeps the country database up to date.'

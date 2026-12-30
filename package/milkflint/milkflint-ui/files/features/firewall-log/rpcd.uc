@@ -203,7 +203,7 @@ return {
 					const at = stat(OWN_GEO)?.mtime;
 					return {
 						installed: true, own: true, rules: s.enabled && own.active(), zone_found: own.wan_zone() != null,
-						port_count: own.PORT_COUNT, geoip: at != null, geo_reason: '',
+						port_count: own.PORT_COUNT, geoip: at != null, geo_dbip: at != null, geo_reason: '',
 						geo_stale: at != null && time() - at > 45 * 86400,
 						update_state: 'idle', update_message: '', has_key: has_key(), account: saved_account(), zones: zones_ready()
 					};
@@ -212,9 +212,10 @@ return {
 				let watch = null;
 				if (installed)
 					watch = read_json(trim(sh('/usr/sbin/infra-port-watch get')));
+				const source = geo_env();
 				let geo = null;
 				if (access('/usr/bin/flint4-geoip', 'x') == true)
-					geo = read_json(trim(sh(geo_env() + '/usr/bin/flint4-geoip --status')));
+					geo = read_json(trim(sh(source + '/usr/bin/flint4-geoip --status')));
 				const upd = read_json(trim(readfile(UPDATE_STATUS) ?? ''));
 				const w = type(watch) == 'object' ? watch : {};
 				const g = type(geo) == 'object' ? geo : {};
@@ -229,6 +230,7 @@ return {
 					zone_found: w.zone_found != false || w.mode == 'probe',
 					port_count: ports,
 					geoip: g.available == true,
+					geo_dbip: g.available == true && source != '',
 					geo_reason: type(g.reason) == 'string' ? g.reason : '',
 					geo_stale: g.stale == true,
 					update_state: type(u.state) == 'string' ? u.state : 'idle',

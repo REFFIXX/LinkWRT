@@ -19,8 +19,9 @@
 // It only reads and measures.
 'use strict';
 
+import { save_snapshot } from '/usr/libexec/milkflint/statistics-snapshot.uc';
 import { cursor } from 'uci';
-import { readfile, writefile, rename, mkdir, popen, open, lsdir, unlink, chmod } from 'fs';
+import { readfile, mkdir, popen, open, lsdir, unlink, chmod } from 'fs';
 import * as dnspath from '/usr/libexec/milkflint/dns-path.uc';
 
 let resolv = null;
@@ -301,13 +302,13 @@ let gw_addr = null, gw_answers = false;
 let route_at = 0;	// when the routes were last pinged
 let saved_at = time();	// when the live buffer was last copied to flash
 try {
-	const raw = readfile(STATE) ?? readfile(SAVED_STATE) ?? 'null';
+	const raw = readfile(STATE) ?? (settings().history_days > 0 ? readfile(SAVED_STATE) : null) ?? 'null';
 	const prev = json(raw);
 	if (type(prev?.samples) == 'array') {
-		const cutoff = time() - 3600;
-		samples = filter(prev.samples, (x) => (x?.t ?? 0) >= cutoff);
+		const now = time();
+		samples = filter(prev.samples, (x) => (x?.t ?? 0) > now - 3600 && x.t <= now);
 	}
-	if (prev?.targets?.gateway != null && prev?.gateway_answers == true) {
+	if (length(samples) && prev?.targets?.gateway != null && prev?.gateway_answers == true) {
 		gw_addr = prev.targets.gateway;
 		gw_answers = true;
 	}
@@ -348,6 +349,14 @@ while (true) {
 		route_at = sample.t;
 		sample.routes = route_round(s.routes);
 	}
+	// A clock correction during sampling can leave future data in RAM.
+	if (length(samples) && samples[-1].t > sample.t) {
+		samples = filter(samples, (x) => x.t <= sample.t);
+		minute = null;
+		minute_rounds = [];
+		route_at = 0;
+		gw_answers = gw_ms != null;
+	}
 	push(samples, sample);
 	const m = sample.t - sample.t % 60;
 	if (minute != null && m != minute && s.history_days > 0)
@@ -356,6 +365,8 @@ while (true) {
 		minute_rounds = [];
 	minute = m;
 	push(minute_rounds, sample);
+	while (length(samples) && samples[0].t <= sample.t - 3600)
+		shift(samples);
 	if (length(samples) > keep)
 		samples = slice(samples, length(samples) - keep);
 
@@ -370,15 +381,11 @@ while (true) {
 		gateway_answers: (gw != null) ? gw_answers : null,
 		samples
 	});
-	writefile(STATE + '.tmp', payload);
-	rename(STATE + '.tmp', STATE);
-	if (sample.t - saved_at >= SAVE_EVERY || sample.t < saved_at) {
+	save_snapshot(STATE, payload);
+	if (s.history_days > 0 && (sample.t - saved_at >= SAVE_EVERY || sample.t < saved_at)) {
 		mkdir('/etc/milkflint', 0o700);
 		chmod('/etc/milkflint', 0o700);
-		if (writefile(SAVED_STATE + '.tmp', payload))
-			rename(SAVED_STATE + '.tmp', SAVED_STATE);
-		else
-			unlink(SAVED_STATE + '.tmp');
+		save_snapshot(SAVED_STATE, payload);
 		saved_at = sample.t;
 	}
 

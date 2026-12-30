@@ -15,7 +15,7 @@ import {
   ShieldOffIcon,
   WifiOffIcon,
 } from 'lucide-react';
-import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Note } from '@/components/note';
 import { PageHeader } from '@/components/layout/page-header';
 import { LoadError } from '@/components/page-states';
@@ -150,16 +150,14 @@ function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | u
 
 function FirewallEventsTab(): ReactElement {
   const { data, error, refresh } = usePoll(async () => {
-    const [status, settings, events] = await Promise.all([
-      loadLogStatus().catch(() => undefined),
-      loadLogSettings().catch(() => null),
-      loadLogEvents({ verdict: 'all', protocol: 'all', search: '' }),
-    ]);
-    return { status, settings, events };
+    const status = await loadLogStatus();
+    const settings = status.installed ? await loadLogSettings() : null;
+    const rows = settings?.enabled === true ? (await loadLogEvents({ verdict: 'all', protocol: 'all', search: '' })).rows : [];
+    return { status, active: settings?.enabled === true, rows };
   }, 10_000);
-  const rows = data?.events.rows ?? [];
-  const uninstalled = data?.status?.installed === false;
-  const disabled = data?.settings !== null && data?.settings !== undefined && !data.settings.enabled;
+  const rows = data?.rows ?? [];
+  const uninstalled = data?.status.installed === false;
+  const disabled = data?.active === false;
   return (
     <CardContent className="flex flex-col gap-4 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -266,12 +264,13 @@ export function LogsPage(): ReactElement {
   const [query, setQuery] = useState('');
   const [follow, setFollow] = useState(true);
   const box = useRef<HTMLPreElement>(null);
+  const atBottom = useRef(true);
 
   const { data, error, refresh } = usePoll(
     () => (tab === 'firewall' ? Promise.resolve({ lines: [], truncated: false }) : readLog(kind, Number(lines))),
     5000,
     `${tab}:${lines}`,
-    tab !== 'firewall' && follow,
+    tab === 'firewall' ? false : follow ? true : 'once',
   );
   const { data: status, refresh: refreshStatus } = usePoll(getLogStatus, 15_000);
   const parsedLines = useMemo(
@@ -293,8 +292,17 @@ export function LogsPage(): ReactElement {
     return q === '' ? parsedLines : parsedLines.filter((item) => item.text.toLowerCase().includes(q));
   }, [parsedLines, query]);
 
-  useEffect(() => {
-    if (follow && box.current !== null) box.current.scrollTop = box.current.scrollHeight;
+  // Remember the position before a poll grows the log. A different log
+  // opens at its newest line, even if we were reading back in the last one.
+  useLayoutEffect(() => {
+    atBottom.current = true;
+  }, [tab]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el === null) return;
+    if (follow && atBottom.current) el.scrollTop = el.scrollHeight;
+    if (el.scrollHeight <= el.clientHeight) atBottom.current = true;
   }, [shown, follow]);
 
   const download = (): void => {
@@ -407,8 +415,11 @@ export function LogsPage(): ReactElement {
                 ) : (
                   <pre
                     ref={box}
+                    onScroll={({ currentTarget: el }) => {
+                      atBottom.current = el.scrollHeight - el.clientHeight - el.scrollTop <= 1;
+                    }}
                     aria-label={`${title}, ${String(shown.length)} lines`}
-                    className="h-[60vh] overflow-auto rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed"
+                    className="h-[60vh] overflow-auto rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed [overflow-anchor:none]"
                   >
                     {shown.map((item, i) => (
                       <div key={i} className={item.cls}>
@@ -426,7 +437,7 @@ export function LogsPage(): ReactElement {
             </TabPanel>
           )}
         </Card>
-        <LogSettingsCard onApplied={onApplied} />
+        <LogSettingsCard onApplied={onApplied} kfenceAvailable={typeof status?.kfence_active === 'boolean'} />
       </div>
     </>
   );

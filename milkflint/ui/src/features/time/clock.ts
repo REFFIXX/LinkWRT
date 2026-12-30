@@ -1,8 +1,9 @@
 import { LOCALE } from '@/lib/locale';
 
-/** Hold the displayed router time through a rounded poll that arrives behind it. */
-export function monotonicTime(previous: number | undefined, candidate: number): number {
-  return previous === undefined ? candidate : Math.max(previous, candidate);
+/** Ignore up to one second of poll rounding. Follow larger clock corrections in either direction. */
+export function displayTime(previous: number | undefined, candidate: number): number {
+  if (previous === undefined || previous - candidate > 1000) return candidate;
+  return Math.max(previous, candidate);
 }
 
 /** Old configs may contain POSIX timezone strings, which Intl does not accept. */

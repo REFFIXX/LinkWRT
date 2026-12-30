@@ -21,6 +21,7 @@ const statusSchema = z.object({
   zone_found: z.boolean(),
   port_count: z.number(),
   geoip: z.boolean(),
+  geo_dbip: z.boolean().optional(),
   geo_reason: z.string(),
   geo_stale: z.boolean(),
   update_state: z.string(),

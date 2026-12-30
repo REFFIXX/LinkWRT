@@ -75,6 +75,8 @@ vi.mock('@/features/firewall-log/api', async () => {
 afterEach(async () => {
   await cleanup();
   apiMocks.own = false;
+  status.geoip = false;
+  delete status.geo_dbip;
   vi.clearAllMocks();
 });
 
@@ -110,4 +112,18 @@ test('LinkUI has its own log: no Probe mode, and its country list is on Live Tra
   await screen.getByRole('combobox', { name: 'Verdict' }).click();
   await expect.element(screen.getByRole('option', { name: 'Blocked' })).toBeVisible();
   await expect.element(screen.getByRole('option', { name: 'Probe' })).not.toBeInTheDocument();
+});
+
+test.each([true, false])('The country source link follows the active database (DB-IP %s)', async (dbip) => {
+  status.geoip = true;
+  status.geo_dbip = dbip;
+  const screen = await render(
+    <TooltipProvider>
+      <FirewallLogPage />
+    </TooltipProvider>,
+  );
+  await expect.element(screen.getByText(/Opening a lookup/)).toBeVisible();
+  const link = screen.getByRole('link', { name: 'DB-IP' });
+  if (dbip) await expect.element(link).toHaveAttribute('href', 'https://db-ip.com');
+  else await expect.element(link).not.toBeInTheDocument();
 });

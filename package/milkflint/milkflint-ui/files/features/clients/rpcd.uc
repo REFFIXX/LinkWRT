@@ -77,9 +77,9 @@ function sync(req) {
 		if (held == null) {
 			devices[key] = { first_seen: now, last_seen: now };
 			dirty = true;
-		}
-		else if (held.hidden || now - held.last_seen >= 60) {
-			devices[key] = { first_seen: held.first_seen, last_seen: now };
+		} else if (held.hidden || now < held.last_seen || now - held.last_seen >= 60) {
+			// Limit flash writes and handle a clock correction after boot.
+			devices[key] = { first_seen: held.first_seen > now ? now : held.first_seen, last_seen: now };
 			dirty = true;
 		}
 	}

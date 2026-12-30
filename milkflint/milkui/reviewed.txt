@@ -16,7 +16,7 @@ controls/init                                                  37c25ca81207  reb
 controls/uci-defaults                                          998eb33ccf59  turns on our init script, which asks for the switch position even without a job
 dashboard/init                                                 4bb99a8e7c1a  reads only
 dashboard/uci-defaults                                         d13303ad2d72  not packed
-data-statistics/init                                           5713aefd1710  first-start sets it off when nlbwmon was off
+data-statistics/init                                           43f12f6d32d5  Checks history preferences before saving. Only manages its own snapshots and uses separate shutdown copies.
 data-statistics/uci-defaults                                   2697d3452411  not packed; it changes nlbwmon's config
 device-control/init                                            e4c160414d1b  does nothing without a rule of the page
 device-control/uci-defaults                                    5e699f0a9286  not packed
@@ -38,7 +38,7 @@ mesh/uci-defaults                                              6414e7e7e0ca  not
 mesh/uci-defaults-migrate                                      1acde91d6466  not packed; for older images
 modem/uci-defaults                                             6a13b6f637b1  not packed; the page turns usbmuxd on and off
 mwan3/uci-defaults                                             53a6bb437df5  not packed; it changes mwan3
-network-quality/init                                           802ab9f0ea87  off until it is turned on (first-start)
+network-quality/init                                           388ea945c64a  Checks history preferences before saving. Only manages its own snapshots and uses separate shutdown copies.
 network-quality/uci-defaults                                   134155cda690  not packed
 notifications/hotplug.d/dhcp/95-milkflint-notifications        97dbbaaf5906  leaves a note for watch, nothing else
 notifications/hotplug.d/iface/95-milkflint-notifications       e775f4924c68  leaves a note for watch, nothing else

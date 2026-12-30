@@ -6,8 +6,9 @@
 // deletes the state file. Samples are absolute counters; the UI diffs them.
 'use strict';
 
+import { save_snapshot } from '/usr/libexec/milkflint/statistics-snapshot.uc';
 import { cursor } from 'uci';
-import { readfile, writefile, rename, mkdir, popen, unlink, access, chmod } from 'fs';
+import { readfile, mkdir, popen, unlink, access, chmod } from 'fs';
 
 const DIR = '/tmp/milkflint';
 const STATE = DIR + '/usage-history.json';
@@ -17,7 +18,8 @@ const SAVE_EVERY = 1800;	// 30 minutes between flash checkpoints
 const KEEP = 24 * 3600;
 
 function history_on() {
-	return cursor().get('milkflint', 'datastats', 'history') == '1';
+	const cfg = cursor().get_all('milkflint', 'datastats');
+	return cfg?.history == '1' && cfg.enabled != '0';
 }
 
 function now_ms() {
@@ -76,21 +78,17 @@ function load_samples() {
 function save(samples, persist) {
 	mkdir(DIR);
 	const payload = sprintf('%J', { interval: INTERVAL, samples });
-	writefile(STATE + '.tmp', payload);
-	rename(STATE + '.tmp', STATE);
+	save_snapshot(STATE, payload);
 	if (persist) {
 		mkdir('/etc/milkflint', 0o700);
 		chmod('/etc/milkflint', 0o700);
-		if (writefile(SAVED_STATE + '.tmp', payload))
-			rename(SAVED_STATE + '.tmp', SAVED_STATE);
-		else
-			unlink(SAVED_STATE + '.tmp');
+		save_snapshot(SAVED_STATE, payload);
 	}
 }
 
 function prune(samples, now) {
 	const cut = now - KEEP;
-	return filter(samples, (s) => (s?.t ?? 0) > cut);
+	return filter(samples, (s) => (s?.t ?? 0) > cut && s.t <= now);
 }
 
 if (!history_on()) {

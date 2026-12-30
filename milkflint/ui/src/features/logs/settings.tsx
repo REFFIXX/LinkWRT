@@ -50,7 +50,13 @@ const wifiParts: { key: 'channel' | 'mu' | 'rrm' | 'net'; option: string; title:
 
 const uci = (option: string): string => `milkflint.logs.${option}`;
 
-export function LogSettingsCard({ onApplied }: { onApplied: () => void }): ReactElement | null {
+export function LogSettingsCard({
+  onApplied,
+  kfenceAvailable,
+}: {
+  onApplied: () => void;
+  kfenceAvailable: boolean;
+}): ReactElement | null {
   const { data, error, loading, reload } = useLoad(getLogSettings);
   const [edit, setEdit] = useState<LogSettings>();
   const applied = useCallback(() => {
@@ -163,22 +169,24 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                     }}
                   />
                 </Field>
-                <Field
-                  id="logs-kfence"
-                  label="Memory error checker"
-                  {...explain(
-                    'Reports memory the kernel misuses on the Crashes tab, with the code that did it (KFENCE). Leave this off unless you are chasing a crash.',
-                    [uci('kfence')],
-                  )}
-                >
-                  <Switch
+                {kfenceAvailable && (
+                  <Field
                     id="logs-kfence"
-                    checked={form.kfence}
-                    onCheckedChange={(v) => {
-                      set('kfence', v);
-                    }}
-                  />
-                </Field>
+                    label="Memory error checker"
+                    {...explain(
+                      'Reports memory the kernel misuses on the Crashes tab, with the code that did it (KFENCE). Leave this off unless you are chasing a crash.',
+                      [uci('kfence')],
+                    )}
+                  >
+                    <Switch
+                      id="logs-kfence"
+                      checked={form.kfence}
+                      onCheckedChange={(v) => {
+                        set('kfence', v);
+                      }}
+                    />
+                  </Field>
+                )}
               </div>
             </section>
             <section aria-labelledby="logs-where" className="flex min-w-0 flex-col max-xl:mt-4">
@@ -288,7 +296,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
         busy={state.phase === 'applying'}
         invalid={false}
         onSave={() => {
-          if (data !== undefined) void apply(logSettingsChanges(form, data));
+          if (data !== undefined) void apply(logSettingsChanges(form, data, kfenceAvailable));
         }}
         onRevert={() => {
           setEdit(undefined);

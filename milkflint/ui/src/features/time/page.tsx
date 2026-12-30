@@ -25,7 +25,7 @@ import { href } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { explain } from '@/components/explain';
 import { withUtc, zoneChosen } from './zone';
-import { monotonicTime, supportedTimeZone } from './clock';
+import { displayTime, supportedTimeZone } from './clock';
 
 interface TimeForm {
   section: string;
@@ -117,7 +117,7 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
       setClock((prev) => {
         const sample = sampleRef.current;
         const candidate = sample === undefined ? undefined : sample.epoch + (now - sample.sampledAt);
-        const floor = candidate === undefined ? prev.floor : monotonicTime(prev.floor, candidate);
+        const floor = candidate === undefined ? prev.floor : displayTime(prev.floor, candidate);
         return { now, floor };
       });
     }, 250);
@@ -142,10 +142,9 @@ function RouterClock({ saved }: { saved: TimeForm | undefined }): ReactElement {
   // zone. system.info and getUnixtime each round to seconds; subtracting those
   // independent replies made the calculated timezone wobble by a second.
   const candidate = polled.data === undefined ? undefined : polled.data.epoch + (clock.now - polled.data.sampledAt);
-  // Keep the display monotonic across second-rounded router samples. The
-  // timezone now comes from its IANA zone directly, avoiding the old wobble.
-  const monotonicMs = candidate === undefined ? clock.floor : monotonicTime(clock.floor, candidate);
-  const shown = monotonicMs === undefined ? undefined : new Date(monotonicMs);
+  // Only ignore small steps caused by the router reporting whole seconds.
+  const shownMs = candidate === undefined ? clock.floor : displayTime(clock.floor, candidate);
+  const shown = shownMs === undefined ? undefined : new Date(shownMs);
   const timeZone = supportedTimeZone(saved?.zonename);
   const off = drift !== undefined && Math.abs(drift) > 60_000;
   return (

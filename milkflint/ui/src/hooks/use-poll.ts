@@ -1,7 +1,8 @@
 // Fetch now and then every `intervalMs`, pausing while the tab is hidden.
 // Keeps showing the last good data when a refresh fails. When `key` changes
 // (what the fetcher asks for), it fetches straight away, and data fetched
-// for another key is never returned.
+// for another key is never returned. Use false to disable all requests or
+// 'once' for a single fetch per key and explicit refresh.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface Poll<T> {
@@ -12,12 +13,13 @@ export interface Poll<T> {
   refresh: () => void;
 }
 
-export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = '', enabled = true): Poll<T> {
+export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = '', enabled: boolean | 'once' = true): Poll<T> {
   const [result, setResult] = useState<{ key: string; data: T }>();
   const [errorState, setErrorState] = useState<{ key: string; error: unknown }>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const fetcherRef = useRef(fetcher);
+  const lastFetch = useRef<{ key: string; tick: number } | undefined>(undefined);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -25,13 +27,15 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (enabled === false) return;
     let cancelled = false;
+    let fetched = enabled === 'once' && lastFetch.current?.key === key && lastFetch.current.tick === tick;
     let inFlight = false;
     let timer: number | undefined;
 
     const run = async (manual = false): Promise<void> => {
-      if (inFlight) return;
+      if (inFlight || (enabled === 'once' && fetched)) return;
+      fetched = true;
       inFlight = true;
       if (manual) setRefreshing(true);
       try {
@@ -47,7 +51,8 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
         if (!cancelled) {
           setLoading(false);
           setRefreshing(false);
-          if (!document.hidden && timer === undefined)
+          lastFetch.current = { key, tick };
+          if (enabled === true && !document.hidden && timer === undefined)
             timer = window.setTimeout(() => {
               timer = undefined;
               void run();
@@ -82,8 +87,8 @@ export function usePoll<T>(fetcher: () => Promise<T>, intervalMs: number, key = 
   return {
     data: current,
     error,
-    loading: enabled && (loading || (current === undefined && error === undefined)),
-    refreshing: enabled && refreshing,
+    loading: enabled !== false && (loading || (current === undefined && error === undefined)),
+    refreshing: enabled !== false && refreshing,
     refresh,
   };
 }
