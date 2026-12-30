@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { getBoard } from '@/lib/api/system';
 import { call, exec, getSessionId, routerHealth } from '@/lib/ubus';
+import { confirmedSize } from '@/lib/upload';
 import { backupName } from './name';
 
 const RESTORE_PATH = '/tmp/milkflint-restore.tar.gz';
@@ -50,6 +51,10 @@ export function uploadBackup(file: File): Promise<void> {
           const message =
             'message' in reply && typeof reply.message === 'string' ? reply.message : 'The router rejected the backup upload.';
           reject(new Error(message));
+          return;
+        }
+        if (!confirmedSize(reply, file.size)) {
+          reject(new Error('The router did not confirm the full backup upload. Try again.'));
           return;
         }
       } catch {

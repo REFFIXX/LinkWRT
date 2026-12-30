@@ -6,7 +6,7 @@ export const IMAGE_PATH = '/tmp/firmware.bin';
 
 /** Upload the image to the router's RAM, reporting progress 0..1. */
 export function uploadImage(file: File, onProgress: (fraction: number) => void): Promise<void> {
-  return uploadFile(IMAGE_PATH, file, onProgress);
+  return uploadFile(IMAGE_PATH, file, onProgress, { requireSize: true });
 }
 
 const validationSchema = z
@@ -40,6 +40,7 @@ export function startUpgrade(keep: boolean, force: boolean): Promise<void> {
   return exec('milkflint.upgrade', 'start', { keep, force });
 }
 
-export function discardImage(): Promise<void> {
-  return exec('milkflint.upgrade', 'discard');
+export async function discardImage(): Promise<void> {
+  const reply = await call('milkflint.upgrade', 'discard', {}, z.object({ discarded: z.boolean() }));
+  if (!reply.discarded) throw new Error('Could not remove the staged firmware image. Try again.');
 }

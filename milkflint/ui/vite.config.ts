@@ -25,48 +25,55 @@ function stableEntry(): Plugin {
       const css = [...html.source.matchAll(/<link rel="stylesheet" crossorigin href="([^"]+)">/g)].map((m) => m[1]);
       const preloads = [...html.source.matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1]);
       if (js?.[1] === undefined) throw new Error('stableEntry: no entry script in index.html');
+      if (css.length === 0) throw new Error('stableEntry: no stylesheet in index.html');
       this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({ js: js[1], css, preloads }) });
-      const prefetch = `<script>var __mfm = fetch('/linkwrt/manifest.json', { cache: 'no-store' });</script>`;
+      const prefetch = `<script>var __mfm = fetch('/linkwrt/manifest.json', { cache: 'no-store' }).catch(function () { return null; });</script>`;
       const loader = `<script>
-      (__mfm || fetch('/linkwrt/manifest.json', { cache: 'no-store' }))
-        .then(function (r) { return r.json(); })
-        .then(function (m) {
-          (m.preloads || []).forEach(function (href) {
+      (function () {
+        var message = document.getElementById('load-error');
+        function failed() {
+          message.hidden = false;
+        }
+        var slow = setTimeout(failed, 15000);
+        __mfm.then(function (r) {
+          if (!r || !r.ok) throw new Error('manifest');
+          return r.json();
+        }).then(function (m) {
+          if (!m.js || !Array.isArray(m.css) || !m.css.length) throw new Error('manifest');
+          // Download JavaScript in parallel, and wait for CSS before mounting the app.
+          [m.js].concat(m.preloads || []).forEach(function (href) {
             var p = document.createElement('link');
             p.rel = 'modulepreload';
             p.crossOrigin = '';
             p.href = href;
             document.head.appendChild(p);
           });
-          var left = m.css.length;
-          var doneCss = function () {
-            if (--left <= 0) {
-              var b = document.getElementById('mf-boot-paint');
-              if (b) b.remove();
-            }
-          };
-          m.css.forEach(function (href) {
-            var l = document.createElement('link');
-            l.rel = 'stylesheet';
-            l.crossOrigin = '';
-            l.href = href;
-            l.onload = doneCss;
-            l.onerror = doneCss;
-            document.head.appendChild(l);
-          });
-          var s = document.createElement('script');
-          s.type = 'module';
-          s.crossOrigin = '';
-          s.src = m.js;
-          document.head.appendChild(s);
+          return Promise.all(m.css.map(function (href) {
+            return new Promise(function (resolve, reject) {
+              var l = document.createElement('link');
+              l.rel = 'stylesheet';
+              l.crossOrigin = '';
+              l.href = href;
+              l.onload = resolve;
+              l.onerror = reject;
+              document.head.appendChild(l);
+            });
+          })).then(function () { return import(m.js); });
+        }).then(function () {
+          clearTimeout(slow);
+          message.hidden = true;
+        }).catch(function () {
+          clearTimeout(slow);
+          failed();
         });
+      })();
     </script>`;
       html.source = html.source
         .replace('<head>', `<head>\n    ${prefetch}`)
         .replace(js[0], '')
         .replace(/<link rel="stylesheet" crossorigin href="[^"]+">/g, '')
         .replace(/<link rel="modulepreload"[^>]*>/g, '')
-        .replace('</head>', `${loader}\n  </head>`);
+        .replace('</body>', `${loader}\n  </body>`);
     },
   };
 }

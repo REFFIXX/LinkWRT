@@ -21,6 +21,7 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
   const { data, refresh } = usePoll(getRestoreStatus, 10_000);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [startFailed, setStartFailed] = useState(false);
 
   useEffect(() => {
     if (changed !== undefined) refresh();
@@ -30,7 +31,10 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
     setBusy(true);
     setError('');
     try {
-      await call('milkflint.packages', method, args, statusSchema);
+      const result = await call('milkflint.packages', method, args, statusSchema);
+      if (method === 'restore' && args['again'] === true) setStartFailed(result.error === 'start');
+      if (result.error === 'start') setError('Could not start package installation. Try again.');
+      else if (result.error !== undefined) setError('Could not save package settings. Check the router’s free space.');
       refresh();
     } catch (e) {
       setError(errorMessage(e));
@@ -92,10 +96,18 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
         </Field>
         {data.pending.length > 0 && (
           <Alert>
-            <LoaderCircleIcon className="animate-spin" />
-            <AlertTitle>Putting your packages back</AlertTitle>
+            {!startFailed && <LoaderCircleIcon className="animate-spin" />}
+            <AlertTitle>{startFailed ? 'Package installation did not start' : 'Putting your packages back'}</AlertTitle>
             <AlertDescription>
-              <p>Still to do: {data.pending.join(', ')}. You can leave this page. Without internet, the router keeps trying.</p>
+              <p>
+                Still to do: {data.pending.join(', ')}.{' '}
+                {!startFailed && 'You can leave this page. Without internet, the router keeps trying.'}
+              </p>
+              {startFailed && (
+                <Button size="sm" disabled={busy} onClick={() => void act('restore', { again: true })}>
+                  Try again
+                </Button>
+              )}
             </AlertDescription>
           </Alert>
         )}
@@ -111,7 +123,7 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
                 ))}
               </ul>
               <div className="mt-2 flex flex-wrap gap-2">
-                {data.failed.some((f) => f.reason !== 'file') && (
+                {data.pending.length === 0 && data.failed.some((f) => f.reason !== 'file' && f.reason !== 'kernel') && (
                   <Button size="sm" disabled={busy} onClick={() => void act('restore', { again: true })}>
                     <RotateCcwIcon />
                     Try again

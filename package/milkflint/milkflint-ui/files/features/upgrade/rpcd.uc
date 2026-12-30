@@ -247,8 +247,7 @@ return {
 		discard: {
 			call: function() {
 				stop_fetch();
-				unlink(IMAGE);
-				return { discarded: true };
+				return { discarded: unlink(IMAGE) == true || stat(IMAGE) == null };
 			}
 		}
 	}

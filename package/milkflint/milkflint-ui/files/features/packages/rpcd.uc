@@ -270,8 +270,9 @@ function install_file() {
 }
 
 // What an upgrade does with the packages someone added.
-function restore_status() {
+function restore_status(error) {
 	return {
+		...(error ? { error } : {}),
 		enabled: cursor().get('milkflint', 'packages', 'restore') != '0',
 		added: map(kept.added(), (p) => ({ name: p.name, file: p.file, copy: p.print != null })),
 		pending: kept.pending(),
@@ -282,27 +283,30 @@ function restore_status() {
 return {
 	'milkflint.packages': {
 		restore_status: {
-			call: restore_status
+			call: function() { return restore_status(); }
 		},
 		set_restore: {
 			args: { enabled: true },
 			call: function(req) {
 				const uci = cursor();
-				uci.set('milkflint', 'packages', 'packages');
-				uci.set('milkflint', 'packages', 'restore', req.args.enabled === false ? '0' : '1');
-				uci.commit('milkflint');
+				const kind = uci.get('milkflint', 'packages');
+				const value = req.args.enabled === false ? '0' : '1';
+				if ((kind == null ? !uci.set('milkflint', 'packages', 'packages') : kind != 'packages') ||
+				    !uci.set('milkflint', 'packages', 'restore', value) || !uci.commit('milkflint'))
+					return restore_status('save');
 				return restore_status();
 			}
 		},
-		// again: try the ones that failed once more; otherwise forget them
+		// Dismiss errors without changing the pending list or stopping its worker.
 		restore: {
 			args: { again: true },
 			call: function(req) {
-				if (req.args.again === false) {
-					system('/etc/init.d/milkflint-packages stop >/dev/null 2>&1');
-					kept.forget();
-				} else if (kept.retry())
-					system('/etc/init.d/milkflint-packages restart >/dev/null 2>&1');
+				if (req.args.again === false)
+					return restore_status(kept.dismiss() ? null : 'save');
+				if (!kept.retry())
+					return restore_status('save');
+				if (length(kept.pending()) && system('/etc/init.d/milkflint-packages start >/dev/null 2>&1') != 0)
+					return restore_status('start');
 				return restore_status();
 			}
 		},

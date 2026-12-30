@@ -2,34 +2,30 @@ import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
 
 const RELOADED = 'milkflint.reloaded-for-update';
 
-/**
- * A page component loaded on first visit (its own bundle chunk). If the chunk
- * is gone because the router was updated while this tab was open, reload once
- * to pick up the new version instead of failing.
- */
+// A firmware update can remove a page's file while the tab is open.
+// Reload once to get the current manifest. If that fails, let the user retry.
 export function lazyPage<M>(load: () => Promise<M>, pick: (module: M) => ComponentType): LazyExoticComponent<ComponentType> {
   return lazy(async () => {
+    let module: M;
     try {
-      const page = pick(await load());
-      try {
-        sessionStorage.removeItem(RELOADED);
-      } catch {
-        // storage unavailable: nothing to clear
-      }
-      return { default: page };
+      module = await load();
     } catch (err) {
-      let reloadedAlready = true;
       try {
-        reloadedAlready = sessionStorage.getItem(RELOADED) !== null;
-        sessionStorage.setItem(RELOADED, '1');
+        if (sessionStorage.getItem(RELOADED) === null) {
+          sessionStorage.setItem(RELOADED, '1');
+          window.location.reload();
+          return await new Promise<never>(() => undefined);
+        }
       } catch {
-        // storage unavailable: don't risk a reload loop
+        // If we can't save the attempt, an automatic reload could loop.
       }
-      if (!reloadedAlready) {
-        window.location.reload();
-        return new Promise<never>(() => undefined);
-      }
-      throw err;
+      throw new Error('Check the connection to the router and reload the page.', { cause: err });
     }
+    try {
+      sessionStorage.removeItem(RELOADED);
+    } catch {
+      // Storage is unavailable.
+    }
+    return { default: pick(module) };
   });
 }

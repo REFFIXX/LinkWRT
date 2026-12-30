@@ -10,6 +10,7 @@ import { lostByUpgrade } from '@/features/packages/status';
 
 const router = vi.hoisted(() => ({
   calls: [] as string[],
+  failure: '',
   packages: {
     enabled: true,
     added: [
@@ -35,9 +36,15 @@ vi.mock('@/lib/upload', () => ({
 vi.mock('@/lib/ubus', () => ({
   call: (object: string, method: string, args: Record<string, unknown>) => {
     if (method !== 'restore_status' && method !== 'language') router.calls.push(`${method} ${JSON.stringify(args)}`);
+    if (method === 'set_restore' && router.failure === 'save') return Promise.resolve({ ...router.packages, error: 'save' });
     if (method === 'set_restore') router.packages = { ...router.packages, enabled: args['enabled'] === true };
     if (method === 'restore')
-      router.packages = { ...router.packages, failed: [], pending: args['again'] === true ? ['oldtool'] : [] };
+      router.packages = {
+        ...router.packages,
+        failed: args['again'] === true ? router.packages.failed.filter((f) => f.reason === 'file' || f.reason === 'kernel') : [],
+        pending: args['again'] === true ? ['oldtool'] : router.packages.pending,
+      };
+    if (method === 'restore' && router.failure === 'start') return Promise.resolve({ ...router.packages, error: 'start' });
     if (method === 'set_language') router.language = { code: String(args['code']), busy: false, error: '' };
     if (method === 'install_file')
       return Promise.resolve({ ok: true, output: 'OK', name: 'tachyon', version: '2.0.4', copy: true });
@@ -45,8 +52,11 @@ vi.mock('@/lib/ubus', () => ({
   },
 }));
 
+const original = structuredClone(router.packages);
 beforeEach(() => {
+  router.packages = structuredClone(original);
   router.calls = [];
+  router.failure = '';
 });
 afterEach(async () => {
   await cleanup();
@@ -104,4 +114,62 @@ test('a package from a file is installed after a yes', async () => {
 test('what an upgrade takes away for good', () => {
   expect(lostByUpgrade({ ...router.packages, enabled: true } as never)).toEqual(['tachyon']);
   expect(lostByUpgrade({ ...router.packages, enabled: false } as never)).toEqual(['htop', 'tachyon', 'mine']);
+});
+
+test('local files and kernel modules have instructions instead of a download retry', async () => {
+  router.packages.failed = [
+    { name: 'tachyon', reason: 'file' },
+    { name: 'kmod-usb', reason: 'kernel' },
+  ];
+  const screen = await render(
+    <TooltipProvider>
+      <AfterUpgradeCard changed={undefined} />
+    </TooltipProvider>,
+  );
+  await expect.element(screen.getByText(/Kernel modules only work/)).toBeVisible();
+  await expect.element(screen.getByText(/It was installed from a file/)).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+});
+
+test('dismiss leaves pending installs running', async () => {
+  router.packages.pending = ['waiting'];
+  const screen = await render(
+    <TooltipProvider>
+      <AfterUpgradeCard changed={undefined} />
+    </TooltipProvider>,
+  );
+  await expect.element(screen.getByText(/Still to do: waiting/)).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  await screen.getByRole('button', { name: 'Dismiss' }).click();
+  await expect.element(screen.getByText('Not back after the upgrade')).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/Still to do: waiting/)).toBeVisible();
+  expect(router.calls).toEqual(['restore {"again":false}']);
+});
+test('a refused preference leaves the original switch visible', async () => {
+  router.failure = 'save';
+  const screen = await render(
+    <TooltipProvider>
+      <AfterUpgradeCard changed={undefined} />
+    </TooltipProvider>,
+  );
+  const toggle = screen.getByRole('switch', { name: 'Put my packages back' });
+  await toggle.click();
+  await expect.element(screen.getByText(/Could not save package settings/)).toBeVisible();
+  await expect.element(toggle).toBeChecked();
+});
+test('after a failed start the same pending queue can be started again', async () => {
+  router.failure = 'start';
+  const screen = await render(
+    <TooltipProvider>
+      <AfterUpgradeCard changed={undefined} />
+    </TooltipProvider>,
+  );
+  const retry = screen.getByRole('button', { name: 'Try again' });
+  await retry.click();
+  await expect.element(screen.getByText('Package installation did not start')).toBeVisible();
+  router.failure = '';
+  await retry.click();
+  await expect.element(screen.getByText('Putting your packages back')).toBeVisible();
+  await expect.element(screen.getByText(/It was installed from a file/)).toBeVisible();
+  expect(router.calls).toEqual(['restore {"again":true}', 'restore {"again":true}']);
 });

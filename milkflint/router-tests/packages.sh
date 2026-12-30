@@ -53,7 +53,7 @@ case "$1" in
 update) echo >>/tmp/state/updates; [ "$(wc -l </tmp/state/updates)" -gt 1 ] ;;
 info) [ -f "/tmp/state/has-$3" ] ;;
 add) case "$3" in
-	gone) echo "ERROR: gone (no such package)"; exit 1 ;;
+	gone@vantage) echo "ERROR: gone (no such package)"; exit 1 ;;
 	slow) [ "$(wc -l </tmp/state/updates)" -gt 1 ] || { echo "ERROR: no answer"; exit 1; } ;;
 	esac
 	# add [--allow-untrusted] [--no-network] -- <name or file>
@@ -76,8 +76,12 @@ cat >/tmp/state/pending <<'P'
 package here
 package theme@vantage
 package slow
-package gone
+package gone@vantage
 package kmod-extra
+package kmod-present
+package miss@
+package extra@tags@twice
+package reject@tag;extra
 package bad;reboot
 file fromfile
 copy copied 1111111111111111111111111111111111111111
@@ -87,13 +91,14 @@ copy bad ../../../tmp/x
 off quiet
 P
 : >/tmp/state/has-here
+: >/tmp/state/has-kmod-present
 mkdir -p /tmp/state/copies
 : >/tmp/state/copies/copied-1111111111111111111111111111111111111111.apk
 : >/tmp/state/copies/needy-2222222222222222222222222222222222222222.apk
 COPIES=/tmp/state/copies PATH=$bin:$PATH PENDING=/tmp/state/pending FAILED=/tmp/state/failed PAUSE=1 timeout=20 sh $tools/packages-restore
 same "they are installed, one that is here is not" "$(tr '\n' ' ' </tmp/state/added)" "theme@vantage slow "
 same "the reasons for the others" "$(tr '\t\n' '= ' </tmp/state/failed)" \
-	"fromfile=file nofile=file kmod-extra=kernel gone=ERROR: gone (no such package) "
+	"fromfile=file nofile=file kmod-extra=kernel gone@vantage=ERROR: gone (no such package) "
 same "a copy is installed without the internet, or with it when it needs more" "$(cat /tmp/state/copied)" \
 	"add --allow-untrusted --no-network -- /tmp/state/copies/copied-1111111111111111111111111111111111111111.apk
 needy"
@@ -102,13 +107,20 @@ same "a service that was off stays off" "$(ls /tmp/state/quiet-off)" /tmp/state/
 rm -f /etc/init.d/quiet
 
 mkdir -p /etc/milkflint
-printf 'gone\tERROR: gone\nfromfile\tfile\n' >/etc/milkflint/packages-failed
+printf 'gone@vantage\tERROR: gone\nfromfile\tfile\nkmod-extra\tkernel\n' >/etc/milkflint/packages-failed
 same "status says what is missing" "$(ubus call milkflint.packages restore_status | tr -d ' \n\t' | grep -o '"failed":.*')" \
-	'"failed":[{"name":"gone","reason":"ERROR:gone"},{"name":"fromfile","reason":"file"}]}'
+	'"failed":[{"name":"gone","reason":"ERROR:gone"},{"name":"fromfile","reason":"file"},{"name":"kmod-extra","reason":"kernel"}]}'
 ubus call milkflint.packages restore '{"again":true}' >/dev/null
-same "try again puts it back on the list" "$(cat /etc/milkflint/packages-pending; ls /etc/milkflint/packages-failed 2>/dev/null)" "package gone"
+same "retry keeps the tag" "$(cat /etc/milkflint/packages-pending)" "package gone@vantage"
+same "manual steps survive retry" "$(tr '\t\n' '= ' </etc/milkflint/packages-failed)" "fromfile=file kmod-extra=kernel "
 ubus call milkflint.packages restore '{"again":false}' >/dev/null
-same "forget empties it" "$(ls /etc/milkflint/packages-* 2>/dev/null)" ""
+same "dismiss clears only failed rows" "$(ls /etc/milkflint/packages-failed 2>/dev/null)" ""
+same "dismiss leaves pending work" "$(cat /etc/milkflint/packages-pending)" "package gone@vantage"
+printf 'second\tERROR: missing\n' >/etc/milkflint/packages-failed
+ucode -e 'import { retry } from "/usr/libexec/milkflint/packages-keep.uc"; assert(retry());'
+same "an active list is not rewritten" "$(cat /etc/milkflint/packages-pending)" "package gone@vantage"
+same "other errors wait until the worker finishes" "$(cat /etc/milkflint/packages-failed | cut -f1)" "second"
+rm -f /etc/milkflint/packages-failed /etc/milkflint/packages-pending
 
 # From a file, with the real apk: a package of 255 bytes with one text file.
 ask() { ubus -t 120 call milkflint.packages "$@" | tr -d '\n\t'; }

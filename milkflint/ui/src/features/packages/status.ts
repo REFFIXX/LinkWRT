@@ -3,6 +3,7 @@ import { call } from '@/lib/ubus';
 
 export const statusSchema = z.object({
   enabled: z.boolean(),
+  error: z.enum(['save', 'start']).optional(),
   /** `file`: installed from a file; `copy`: the router keeps that file, to install it again. */
   added: z.array(z.object({ name: z.string(), file: z.boolean(), copy: z.boolean().default(false) })),
   pending: z.array(z.string()),

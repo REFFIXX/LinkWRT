@@ -238,7 +238,7 @@ export function UpgradePage(): ReactElement {
       try {
         setStage({ kind: 'uploading', name: file.name, progress: 0 });
         // a download that still runs would take the place of this file
-        await discardImage().catch(() => undefined);
+        await discardImage();
         await uploadImage(file, (progress) => {
           setStage({ kind: 'uploading', name: file.name, progress });
         });
@@ -297,8 +297,10 @@ export function UpgradePage(): ReactElement {
   const discard = async (): Promise<void> => {
     setDiscarding(true);
     try {
-      await discardImage().catch(() => undefined);
+      await discardImage();
       setStage({ kind: 'idle' });
+    } catch (err) {
+      setStage({ kind: 'error', message: errorMessage(err) });
     } finally {
       setDiscarding(false);
     }

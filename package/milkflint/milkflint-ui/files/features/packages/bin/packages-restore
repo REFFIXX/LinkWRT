@@ -17,12 +17,12 @@ online() {
 }
 
 finish() { # <line>
-	grep -vxF -- "$1" "$PENDING" > "$PENDING.new"
-	mv "$PENDING.new" "$PENDING"
+	grep -vxF -- "$1" "$PENDING" > "$PENDING.new" || [ "$?" = 1 ] || exit 1
+	mv "$PENDING.new" "$PENDING" || exit 1
 }
 
 give_up() { # <line> <name> <reason>
-	printf '%s\t%s\n' "$2" "$3" >> "$FAILED"
+	printf '%s\t%s\n' "$2" "$3" >> "$FAILED" || exit 1
 	finish "$1"
 }
 
@@ -41,19 +41,25 @@ add() { # <line>
 		name=${1#copy }
 		print=${name##* }
 		name=${name% *}
+		case "$name" in ''|-*|*[!A-Za-z0-9._+-]*) finish "$1"; return ;; esac
+		[ "${#print}" = 40 ] || { finish "$1"; return; }
 		case "$print" in *[!0-9a-f]*) finish "$1"; return ;; esac
 		copy=$COPIES/$name-$print.apk ;;
 	*) name=${1#package } ;;
 	esac
 	bare=${name%%@*}
+	case "$name" in
+	*@) finish "$1"; return ;;
+	*@*) case "${name#*@}" in *[!A-Za-z0-9._-]*) finish "$1"; return ;; esac ;;
+	esac
 	case "$bare" in
 	''|-*|*[!A-Za-z0-9._+-]*) finish "$1"; return ;;
-	kmod-*) give_up "$1" "$bare" kernel; return ;;
 	esac
 	if apk info -e "$bare" >/dev/null 2>&1; then
 		finish "$1"
 		return
 	fi
+	case "$bare" in kmod-*) give_up "$1" "$name" kernel; return ;; esac
 	if [ -n "$copy" ] && [ ! -f "$copy" ]; then
 		give_up "$1" "$bare" file
 		return
@@ -64,34 +70,44 @@ add() { # <line>
 		stay_off
 		finish "$1"
 	elif [ "$fresh" = 1 ] || [ "$round" -ge "$ROUNDS" ]; then
-		reason=$(printf '%s' "$out" | tr '\t\n' '  ' | sed 's/  */ /g' | tail -c 300)
+		reason=$(printf '%s' "$out" | tr '\t\n' '  ' | sed -E 's#(https?|ftp)://[^ ]+#<repository>#g; s/ +/ /g' | tail -c 300)
 		logger -t milkflint-packages "$bare is not back: $reason"
-		give_up "$1" "$bare" "$reason"
+		give_up "$1" "$name" "$reason"
 	fi
 }
 
 [ -s "$PENDING" ] || exit 0
 
-sed -n 's/^file //p' "$PENDING" | while read -r name; do
+# No rows is a normal result. A broken queue must not be discarded.
+queued() {
+	grep -E "$1" "$PENDING" || [ "$?" = 1 ]
+}
+files=$(sed -n 's/^file //p' "$PENDING") || exit 1
+while read -r name; do
+	[ -n "$name" ] || continue
+	case "$name" in -*|*[!A-Za-z0-9._+-]*) finish "file $name"; continue ;; esac
 	if apk info -e "$name" >/dev/null 2>&1; then
 		finish "file $name"
 	else
 		give_up "file $name" "$name" file
 	fi
-done
+done <<-FILES
+	$files
+FILES
 
 round=0
 fresh=0
 # a copy is here already, and needs the internet only for what it depends on
 offline=--no-network
-todo=$(grep '^copy ' "$PENDING")
+todo=$(queued '^copy ') || exit 1
 while read -r line; do
 	[ -z "$line" ] || add "$line"
 done <<-TODO
 	$todo
 TODO
 offline=
-while grep -qE '^(package|copy) ' "$PENDING" 2>/dev/null; do
+todo=$(queued '^(package|copy) ') || exit 1
+while [ -n "$todo" ]; do
 	if ! online; then
 		sleep "$PAUSE"
 		continue
@@ -100,15 +116,17 @@ while grep -qE '^(package|copy) ' "$PENDING" 2>/dev/null; do
 	fresh=0
 	# fails too when only one of the sources is away, and the others have the rest
 	apk --wait 300 update >/dev/null 2>&1 && fresh=1
-	todo=$(grep -E '^(package|copy) ' "$PENDING")
 	while read -r line; do
 		add "$line"
 	done <<-TODO
 		$todo
 	TODO
-	grep -qE '^(package|copy) ' "$PENDING" 2>/dev/null || break
+	todo=$(queued '^(package|copy) ') || exit 1
+	[ -n "$todo" ] || break
 	wait=$((PAUSE * round))
 	[ "$wait" -le 900 ] || wait=900
 	sleep "$wait"
 done
-rm -f "$PENDING"
+left=$(queued '^(package|copy|file) ') || exit 1
+[ -z "$left" ] || exit 1
+rm -f "$PENDING" || exit 1

@@ -7,6 +7,7 @@ import { RouterOnly } from '@/components/router-only';
 import { UnsupportedRouter } from '@/components/unsupported-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { featureById } from '@/features';
+import { lazyPage } from '@/features/lazy-page';
 import { LoginPage } from '@/pages/login';
 import { useRawRoute, useRoute, useSubPath } from '@/lib/router';
 import { fits, useDevice } from '@/lib/device';
@@ -14,8 +15,11 @@ import { noteChange } from '@/lib/history';
 import { useRouterMode } from '@/lib/router-mode';
 import { useSession } from '@/lib/session';
 
-// a test bench's page for the devices that join it: no admin sign-in
-const JoinPage = lazy(() => import('@/features/test-bench/join-page').then((m) => ({ default: m.JoinPage })));
+// Other devices can join a test without signing in as an administrator.
+const JoinPage = lazyPage(
+  () => import('@/features/test-bench/join-page'),
+  (m) => m.JoinPage,
+);
 
 // development only (#/specimen): every theme token and component; left out of production builds
 const Specimen = import.meta.env.DEV ? lazy(() => import('@/dev/specimen').then((m) => ({ default: m.SpecimenPage }))) : null;
@@ -52,9 +56,11 @@ export function App(): ReactElement {
 
   if (route === 'test-bench' && /^join(\/|$)/.test(sub)) {
     return (
-      <Suspense fallback={null}>
-        <JoinPage />
-      </Suspense>
+      <ErrorBoundary resetKey={raw}>
+        <Suspense fallback={null}>
+          <JoinPage />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   if (session.status === 'anonymous') return <LoginPage reason={session.reason} />;

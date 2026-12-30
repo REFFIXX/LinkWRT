@@ -17,6 +17,7 @@ export const COPIES = `${DIR}/packages`;
 export const MAX_FILE = 64 * 1024 * 1024;
 const COPY = /^([A-Za-z0-9][A-Za-z0-9._+-]*)-([0-9a-f]{40})\.apk$/s;
 
+const TARGET = /^[A-Za-z0-9][A-Za-z0-9._+-]*(@[A-Za-z0-9._-]+)?$/s;
 const NAME = /^([A-Za-z0-9][A-Za-z0-9._+-]*)(@[A-Za-z0-9._-]+)?(.*)$/s;
 
 function lines(path) {
@@ -88,25 +89,33 @@ export function pending() {
 	return map(filter(lines(PENDING), (l) => match(l, /^(package|copy) /s)), (l) => split(split(l, ' ')[1], '@')[0]);
 };
 
-export function failed() {
+function failures() {
 	const here = names('/lib/apk/db/installed');
 	const out = [];
 	for (let line in lines(FAILED)) {
 		const at = index(line, '\t');
-		const name = at < 0 ? line : substr(line, 0, at);
-		if (!here[name])
-			push(out, { name, reason: at < 0 ? '' : substr(line, at + 1) });
+		const target = at < 0 ? line : substr(line, 0, at);
+		const name = split(target, '@')[0];
+		if (match(target, TARGET) && !here[name])
+			push(out, { name, target, reason: at < 0 ? '' : substr(line, at + 1) });
 	}
 	return out;
 };
 
+export function failed() {
+	return map(failures(), (p) => ({ name: p.name, reason: p.reason }));
+};
+
 function save(path, rows) {
 	if (!length(rows)) {
-		unlink(path);
-		return true;
+		return stat(path) == null || unlink(path);
 	}
 	const tmp = `${path}.new`;
-	return writefile(tmp, join('\n', rows) + '\n') != null && rename(tmp, path) == true;
+	const text = join('\n', rows) + '\n';
+	if (writefile(tmp, text) === length(text) && rename(tmp, path))
+		return true;
+	unlink(tmp);
+	return false;
 }
 
 // Copies of packages that were removed, or that have a newer copy.
@@ -121,7 +130,7 @@ export function clean(root) {
 	// can be tried again
 	const missing = {};
 	for (let l in lines(`${root ?? ''}${FAILED}`))
-		missing[split(l, '\t')[0]] = true;
+		missing[split(split(l, '\t')[0], '@')[0]] = true;
 	for (let c in copies(root))
 		if (!wanted[`${c.name} ${c.print}`] && !missing[c.name])
 			unlink(c.path);
@@ -250,19 +259,28 @@ export function begin() {
 };
 
 export function retry() {
-	const rows = lines(PENDING);
+	// Never replace a live worker's queue, including the offline copy pass.
+	if (stat(PENDING)?.size > 0)
+		return true;
+	const rows = [];
 	const have = copies();
-	for (let f in failed()) {
-		const mine = filter(have, (c) => c.name == f.name)[0];
-		const row = mine ? `copy ${mine.name} ${mine.print}` : `package ${f.name}`;
-		if ((mine || f.reason != 'file') && index(rows, row) < 0)
+	const manual = [];
+	for (let f in failures()) {
+		const mine = f.name == f.target ? filter(have, (c) => c.name == f.name)[0] : null;
+		if (f.reason == 'kernel' || index(f.name, 'kmod-') == 0 || (f.reason == 'file' && !mine)) {
+			push(manual, f.target + '\t' + (index(f.name, 'kmod-') == 0 ? 'kernel' : f.reason));
+			continue;
+		}
+		const row = mine ? `copy ${mine.name} ${mine.print}` : `package ${f.target}`;
+		if (index(rows, row) < 0)
 			push(rows, row);
 	}
-	return save(PENDING, rows) && (unlink(FAILED), true);
+	return save(PENDING, rows) && save(FAILED, manual);
 };
 
-export function forget() {
-	unlink(PENDING);
-	unlink(FAILED);
+export function dismiss() {
+	if (!save(FAILED, []))
+		return false;
 	clean();
+	return true;
 };
