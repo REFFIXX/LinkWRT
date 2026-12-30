@@ -144,7 +144,7 @@ export function deviceKindLabel(kind: DeviceKind, devType?: string): string {
       return 'MACVLAN';
     case 'device':
     default:
-      if (devType === 'wifi') return 'Wi-Fi';
+      if (devType === 'wifi' || devType === 'wlan') return 'Wi-Fi';
       if (devType === 'wireguard') return 'WireGuard';
       if (devType === 'amneziawg') return 'AmneziaWG';
       return devType === 'dsa' ? 'Switch port' : 'Ethernet';

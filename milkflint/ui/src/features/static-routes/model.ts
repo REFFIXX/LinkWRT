@@ -1,4 +1,4 @@
-import { ipToInt } from '@/lib/api/network';
+import { ipToInt, isIpv6Address } from '@/lib/api/network';
 import { bool, type Change, type Section, str } from '@/lib/api/uci';
 
 export type RouteFamily = 'ipv4' | 'ipv6';
@@ -79,15 +79,17 @@ export function newRouteDraft(family: RouteFamily, defaultInterface = 'lan'): Ro
 }
 
 function validIpv4CidrOrIp(v: string): boolean {
-  const [ip, prefix] = v.split('/');
+  const [ip, prefix, extra] = v.split('/');
+  if (extra !== undefined) return false;
   if (ip === undefined || ipToInt(ip) === undefined) return false;
   if (prefix === undefined) return true;
   return /^\d{1,2}$/.test(prefix) && Number(prefix) >= 0 && Number(prefix) <= 32;
 }
 
 function validIpv6CidrOrIp(v: string): boolean {
-  const [ip, prefix] = v.split('/');
-  if (ip === undefined || ip === '' || !ip.includes(':') || !/^[0-9a-f:.]+$/i.test(ip)) return false;
+  const [ip, prefix, extra] = v.split('/');
+  if (extra !== undefined) return false;
+  if (ip === undefined || !isIpv6Address(ip)) return false;
   if (prefix === undefined) return true;
   return /^\d{1,3}$/.test(prefix) && Number(prefix) >= 0 && Number(prefix) <= 128;
 }
@@ -106,7 +108,7 @@ export function validateRoute(d: RouteDraft): Partial<Record<keyof RouteDraft, s
     if (d.source.trim() !== '' && !validIpv4CidrOrIp(d.source.trim())) e.source = 'Enter a valid source IPv4 address.';
   } else {
     if (!validIpv6CidrOrIp(target)) e.target = 'Enter an IPv6 prefix or address, e.g. fd00:10::/64.';
-    if (d.gateway.trim() !== '' && !validIpv6CidrOrIp(d.gateway.trim())) e.gateway = 'Enter a valid IPv6 gateway.';
+    if (d.gateway.trim() !== '' && !isIpv6Address(d.gateway.trim())) e.gateway = 'Enter a valid IPv6 gateway.';
     if (d.source.trim() !== '' && !validIpv6CidrOrIp(d.source.trim())) e.source = 'Enter a valid source IPv6 address.';
   }
   if (d.metric.trim() !== '' && (!/^\d+$/.test(d.metric.trim()) || Number(d.metric.trim()) > 65535)) {

@@ -518,7 +518,7 @@ export function VlansPage(): ReactElement {
                 (s) => (s['.type'] === 'route' || s['.type'] === 'route6') && str(s, 'interface') === deleteTarget.id,
               ).length
             : 0;
-        const deleteBlocked = deleteTarget?.kind === 'guest' || deleteSqm !== undefined;
+        const deleteBlocked = deleteTarget?.kind === 'guest' || deleteSqm !== undefined || deleteStaticRoutes > 0;
         return (
           <Dialog
             open={deleteTarget !== undefined}
@@ -565,8 +565,11 @@ export function VlansPage(): ReactElement {
                         <>
                           {' '}
                           <span className="font-medium text-warning">
-                            Warning: {deleteStaticRoutes} static route{deleteStaticRoutes === 1 ? '' : 's'} reference this VLAN —
-                            review Static Routes after deleting.
+                            Move or remove {deleteStaticRoutes === 1 ? 'the route' : 'the routes'} using this VLAN in{' '}
+                            <a href={href('static-routes')} className="underline">
+                              Static Routes
+                            </a>{' '}
+                            before deleting it.
                           </span>
                         </>
                       )}

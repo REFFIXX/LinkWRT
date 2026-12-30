@@ -197,3 +197,10 @@ test('only an offline device that you did not name or reserve can be cleared, un
   assert.equal(isCleared({ online: true, reservation: undefined }, true), false);
   assert.equal(isCleared({ online: false, reservation: undefined }, undefined), false);
 });
+
+test('a guest reservation must be a host address and cannot take the router address', () => {
+  const data = { devices: [], routerIp: '192.168.1.1', prefix: 24, subnets: [{ name: 'guest', address: '10.0.0.1', mask: 25 }] };
+  assert.equal(reserveError('10.0.0.2', 'aa:bb:cc:dd:ee:01', data), undefined);
+  assert.match(reserveError('10.0.0.1', 'aa:bb:cc:dd:ee:01', data) ?? '', /router/);
+  assert.match(reserveError('10.0.0.127', 'aa:bb:cc:dd:ee:01', data) ?? '', /10\.0\.0\.1\/25/);
+});

@@ -1,3 +1,5 @@
+import { isIpv6Address } from '@/lib/api/network';
+export { isIpv6Address };
 import type { Device } from '@/lib/device';
 export type DiagnosticTool = 'ping' | 'trace' | 'dns' | 'route';
 export type AddressFamily = 'auto' | 'ipv4' | 'ipv6';
@@ -32,12 +34,6 @@ export function isIpv4Address(value: string): boolean {
   const parts = value.split('.');
   if (parts.length !== 4) return false;
   return parts.every((p) => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) <= 255);
-}
-
-export function isIpv6Address(value: string): boolean {
-  if (!value.includes(':') || value.length > 45) return false;
-  if (!/^[0-9A-Fa-f:]+$/.test(value) || value.includes(':::')) return false;
-  return value.split('::').length <= 2;
 }
 
 export function isHostname(value: string): boolean {

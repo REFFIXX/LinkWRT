@@ -28,7 +28,7 @@ import {
   wanInterfaces,
   wanIpv6,
 } from '@/lib/api/network';
-import { bool, getConfig, list, str } from '@/lib/api/uci';
+import { bool, getConfig, str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
@@ -41,7 +41,7 @@ import { explain } from '@/components/explain';
 import { type ClientIdMode, hexToText, textToHex } from './client-id';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import {
-  clientIdForm,
+  internetForm,
   type InternetForm,
   portRoleChanges,
   sqmFollowPort,
@@ -63,40 +63,7 @@ async function loadInternet(): Promise<InternetForm> {
     getConfig('sqm').catch(() => undefined),
     getConfig('dhcp').catch(() => undefined),
   ]);
-  const wan = sections.find((s) => s['.name'] === 'wan');
-  const wan6 = sections.find((s) => s['.name'] === 'wan6');
-  const dns = list(wan, 'dns');
-  const device = str(wan, 'device') ?? factoryWan();
-  const portInfo = wanPort(sections, device);
-  const baseDev = sections.find((s) => s['.type'] === 'device' && str(s, 'name') === portInfo.port);
-  const activeDev =
-    portInfo.vlanSection !== undefined
-      ? sections.find((s) => s['.name'] === portInfo.vlanSection)
-      : sections.find((s) => s['.type'] === 'device' && str(s, 'name') === device);
-  const wanMac = str(wan, 'macaddr');
-  const devMac = str(activeDev, 'macaddr');
-  return {
-    proto: str(wan, 'proto') ?? 'dhcp',
-    username: str(wan, 'username') ?? '',
-    password: str(wan, 'password') ?? '',
-    ipaddr: str(wan, 'ipaddr') ?? '',
-    netmask: str(wan, 'netmask') ?? '255.255.255.0',
-    gateway: str(wan, 'gateway') ?? '',
-    staticDns: dns.join(', '),
-    ipv6: wan6 !== undefined && !bool(wan6, 'disabled'),
-    wan6Exists: wan6 !== undefined,
-    wan6Device: str(wan6, 'device') ?? device,
-    ...portInfo,
-    ...clientIdForm(str(wan, 'clientid') ?? ''),
-    macaddr: devMac ?? wanMac ?? '',
-    mtu: str(activeDev, 'mtu') ?? str(wan, 'mtu') ?? '',
-    dhcpHostname: str(wan, 'hostname') ?? '',
-    devSection: baseDev?.['.name'],
-    legacyWanMac: devMac === undefined && wanMac !== undefined,
-    legacyWanMtu: str(activeDev, 'mtu') === undefined && str(wan, 'mtu') !== undefined,
-    dhcp,
-    sqmQueue: internetQueue(sqm),
-  };
+  return { ...internetForm(sections, sqm), dhcp };
 }
 
 /** Why a PPPoE connection is down, from the code OpenWrt's ppp script reports. */
@@ -264,6 +231,7 @@ export function InternetPage(): ReactElement {
   }, [reload]);
   const { state, apply } = useApply(onApplied);
   const form = edit ?? data;
+  const mtuKey = form?.proto === 'pppoe' ? 'pppoeMtu' : 'mtu';
   const errors = form === undefined ? {} : validate(form);
   // Smart Queue's queue going to or from PPPoE's session with the change
   const queueTo = form === undefined || data === undefined ? undefined : sqmQueueTo(form, data);
@@ -608,7 +576,11 @@ export function InternetPage(): ReactElement {
                   label="MTU"
                   {...explain(
                     'Largest packet on the WAN link. Usually 1500 for Ethernet, 1492 for PPPoE, and up to 9000 for jumbo frames. Leave blank for the default.',
-                    [`network.${form.vlan !== '' ? (form.vlanSection ?? 'wan_vlan') : (form.devSection ?? 'wan_dev')}.mtu`],
+                    [
+                      form.proto === 'pppoe'
+                        ? 'network.wan.mtu'
+                        : `network.${form.vlan !== '' ? (form.vlanSection ?? 'wan_vlan') : (form.devSection ?? 'wan_dev')}.mtu`,
+                    ],
                   )}
                   error={errors.mtu}
                 >
@@ -617,10 +589,10 @@ export function InternetPage(): ReactElement {
                     className="max-w-32 tabular"
                     inputMode="numeric"
                     placeholder="Default"
-                    value={form.mtu ?? ''}
+                    value={form[mtuKey] ?? ''}
                     aria-invalid={errors.mtu !== undefined}
                     onChange={(e) => {
-                      set('mtu', e.target.value.trim());
+                      set(mtuKey, e.target.value.trim());
                     }}
                   />
                 </Field>

@@ -30,6 +30,7 @@ vi.mock('@/features/vlans/api', () => ({
             ipaddr: '192.168.44.1',
             netmask: '255.255.255.0',
           }),
+          section('route', 'lab_route', { interface: 'vlan44', target: '192.0.2.0/24' }),
         ],
         dhcp: [
           section('dhcp', 'lan', { interface: 'lan', start: '100', limit: '150', leasetime: '12h' }),
@@ -186,4 +187,17 @@ test('the link of a network’s own page opens its settings, once', async () => 
   } finally {
     window.location.hash = '';
   }
+});
+
+test('a static route must be moved before deleting its VLAN', async () => {
+  const screen = await render(
+    <TooltipProvider>
+      <VlansPage />
+    </TooltipProvider>,
+  );
+  await screen.getByRole('button', { name: 'Delete Homelab Network' }).click();
+  const dialog = screen.getByRole('dialog');
+  await expect.element(dialog.getByRole('link', { name: 'Static Routes' })).toHaveAttribute('href', '#/static-routes');
+  await expect.element(dialog.getByRole('button', { name: 'Delete VLAN' })).toBeDisabled();
+  expect(applied.batches).toHaveLength(0);
 });

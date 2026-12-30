@@ -1,6 +1,7 @@
 import 'virtual:milkflint-themes.css';
 import '@/styles.css';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type * as NetDevApi from '@/features/network-devices/api';
@@ -14,6 +15,7 @@ const router: {
   devices: Record<string, NetworkDevice>;
   interfaces: NetworkInterface[];
   staged: (readonly UciApi.Change[])[];
+  pending?: Promise<boolean>;
   actions: { name: string; op: string }[];
 } = vi.hoisted(() => ({
   sections: [],
@@ -49,7 +51,7 @@ vi.mock('@/lib/api/uci', async (importOriginal) => {
       router.staged.push(changes);
       return Promise.resolve();
     },
-    applyUnchecked: () => Promise.resolve(true),
+    applyUnchecked: () => router.pending ?? Promise.resolve(true),
   };
 });
 
@@ -74,6 +76,7 @@ beforeEach(() => {
     { interface: 'wan', up: true, proto: 'dhcp', device: 'eth1', 'ipv4-address': [{ address: '203.0.113.10', mask: 24 }] },
   ];
   router.staged = [];
+  delete router.pending;
   router.actions = [];
 });
 
@@ -145,4 +148,54 @@ test('a port without a cable has no link, also when it is up', async () => {
   await expect.element(panel.getByRole('row').filter({ hasText: 'wg_out' }).getByText('WireGuard')).toBeVisible();
   await expect.element(panel.getByRole('row').filter({ hasText: 'lan2' }).getByText('No link')).toBeVisible();
   await expect.element(panel.getByRole('row').filter({ hasText: 'eth1' }).getByText('10 Gbit/s')).toBeVisible();
+});
+
+test('Escape cannot close an editor while applying a device change', async () => {
+  let finish: (ok: boolean) => void = () => undefined;
+  router.pending = new Promise<boolean>((resolve) => {
+    finish = resolve;
+  });
+  try {
+    const screen = await render(
+      <TooltipProvider>
+        <NetworkDevicesPage />
+      </TooltipProvider>,
+    );
+
+    await expect.element(screen.getByRole('heading', { name: 'Interfaces & Devices', level: 1 })).toBeVisible();
+    const panel = screen.getByRole('tabpanel', { name: 'Devices' });
+    const ethRow = panel.getByRole('row').filter({ hasText: 'eth1' });
+    await expect.element(ethRow).toBeVisible();
+    await ethRow.getByRole('button', { name: 'Configure' }).click();
+
+    await expect.element(screen.getByRole('heading', { name: 'Configure eth1' })).toBeVisible();
+    await screen.getByLabelText('MAC address override').fill('02:11:22:33:44:55');
+    await screen.getByRole('button', { name: 'Save & apply' }).click();
+
+    await vi.waitFor(() => {
+      expect(router.staged).toHaveLength(1);
+    });
+    await userEvent.keyboard('{Escape}');
+    await expect.element(screen.getByRole('heading', { name: 'Configure eth1' })).toBeVisible();
+  } finally {
+    finish(true);
+  }
+});
+
+test('distinguishes Wi-Fi and switch ports from Ethernet devices', async () => {
+  router.devices['office-radio'] = { type: 'Network device', devtype: 'wlan' };
+  router.devices['lan2'] = { type: 'Network device', devtype: 'dsa' };
+  const screen = await render(
+    <TooltipProvider>
+      <NetworkDevicesPage />
+    </TooltipProvider>,
+  );
+  const panel = screen.getByRole('tabpanel', { name: 'Devices' });
+  await expect
+    .element(panel.getByRole('row').filter({ hasText: 'office-radio' }).getByText('Wi-Fi', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('row').filter({ hasText: 'lan2' }).getByText('Switch port', { exact: true }))
+    .toBeVisible();
+  await expect.element(panel.getByRole('row').filter({ hasText: 'eth1' }).getByText('Ethernet', { exact: true })).toBeVisible();
 });

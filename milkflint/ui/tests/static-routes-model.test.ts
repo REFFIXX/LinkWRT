@@ -78,3 +78,19 @@ test('validateRoute and routeToChanges support adding, editing, toggling, and de
   cidrWithMask.netmask = '255.255.0.0';
   assert.ok(validateRoute(cidrWithMask).netmask !== undefined);
 });
+
+test('a route accepts one prefix length or a separate netmask', () => {
+  const route = { ...newRouteDraft('ipv4', 'lan'), target: '10.20.0.0/16', netmask: '255.255.0.0' };
+  assert.notEqual(validateRoute(route).netmask, undefined);
+  assert.deepEqual(validateRoute({ ...route, target: '10.20.0.0' }), {});
+  assert.deepEqual(validateRoute({ ...route, netmask: '' }), {});
+  assert.notEqual(validateRoute({ ...route, target: '10.20.0.0/16/8', netmask: '' }).target, undefined);
+});
+
+test('IPv6 routes allow a network prefix on the destination but require an address for the gateway', () => {
+  const route = { ...newRouteDraft('ipv6', 'lan'), target: '2001:db8:1::/64', gateway: 'fe80::1' };
+  assert.deepEqual(validateRoute(route), {});
+  assert.notEqual(validateRoute({ ...route, gateway: 'fe80::1/64' }).gateway, undefined);
+  assert.notEqual(validateRoute({ ...route, target: '2001:db8:1/64' }).target, undefined);
+  assert.notEqual(validateRoute({ ...route, source: '1::2::3' }).source, undefined);
+});

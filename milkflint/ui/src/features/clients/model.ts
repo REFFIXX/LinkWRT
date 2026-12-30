@@ -159,7 +159,7 @@ export function reserveError(
   if (!inLocal) {
     return nets !== undefined && nets.length > 1
       ? 'Use an address inside one of your local networks (LAN, Guest, or VLAN).'
-      : `Use an address in your network (${data.routerIp}/${String(data.prefix)}).`;
+      : `Use an address in your network (${nets?.[0]?.address ?? data.routerIp}/${String(nets?.[0]?.mask ?? data.prefix)}).`;
   }
   const ownIp = nets?.find((s) => s.address === ip) ?? (ip === data.routerIp ? true : undefined);
   if (ownIp !== undefined) return 'That’s the router’s own address.';

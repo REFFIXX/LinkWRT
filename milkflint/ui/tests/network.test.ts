@@ -20,6 +20,7 @@ import {
   subnetOf,
   type NetworkInterface,
   prefixLength,
+  wan6Status,
   wanInterfaces,
   wanIpv6,
 } from '../src/lib/api/network.ts';
@@ -239,4 +240,15 @@ test('the internet line is wan, or while wan is down the preferred one that is u
   // a VPN is not a line, and neither is one without a way out
   assert.equal(pick(at('wan', false, 10), at('wg_out', true, 0), { ...at('wwan', true, 20), route: [] }), 'wan');
   assert.equal(pick(at('lan', true, 0)), undefined);
+});
+
+test('PPPoE shows the active IPv6 link when a configured wan6 is down', () => {
+  const manual = { interface: 'wan6', proto: 'dhcpv6', up: false };
+  const auto = { interface: 'wan_6', proto: 'dhcpv6', up: true };
+  assert.equal(wan6Status([manual, auto]), auto);
+  assert.equal(wan6Status([auto, { ...manual, up: true }])?.interface, 'wan6');
+  assert.equal(wan6Status([manual]), manual);
+  const stale = { ...manual, 'ipv6-prefix': [{ address: '2001:db8:1::', mask: 48 }] };
+  const live = { ...auto, 'ipv6-prefix': [{ address: '2001:db8:2::', mask: 48 }] };
+  assert.equal(wanIpv6(wanInterfaces([stale, live])).range, '2001:db8:2::/48');
 });

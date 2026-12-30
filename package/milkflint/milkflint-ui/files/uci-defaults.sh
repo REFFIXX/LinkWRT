@@ -279,14 +279,18 @@ fi
 # user choices survive keep-settings upgrades.
 if [ -z "$(uci -q get milkflint.defaults.ipv6_ra_default)" ]; then
 	if [ "$(uci -q get milkflint.mode.mode)" != "ap" ] && uci -q get dhcp.lan > /dev/null 2>&1; then
-		[ -n "$(uci -q get dhcp.lan.ra_default)" ] || uci set dhcp.lan.ra_default='1'
-		# Set interval options only as a pair when both are unset to avoid min > max
-		if [ -z "$(uci -q get dhcp.lan.ra_maxinterval)" ] && [ -z "$(uci -q get dhcp.lan.ra_mininterval)" ]; then
-			uci set dhcp.lan.ra_maxinterval='60'
-			uci set dhcp.lan.ra_mininterval='20'
+		if [ -z "$(uci -q get dhcp.lan.ra_default)" ]; then
+			uci set dhcp.lan.ra_default='1' || exit 1
 		fi
-		uci -q commit dhcp
-		uci -q batch <<-UCI
+		if [ "$(uci -q get dhcp.lan.ra)" = server ] &&
+		   [ -z "$(uci -q get dhcp.lan.ra_maxinterval)" ] &&
+		   [ -z "$(uci -q get dhcp.lan.ra_mininterval)" ] &&
+		   [ -z "$(uci -q get dhcp.lan.ra_lifetime)" ]; then
+			uci set dhcp.lan.ra_maxinterval='60' &&
+				uci set dhcp.lan.ra_mininterval='20' || exit 1
+		fi
+		uci -q commit dhcp || exit 1
+		uci -q batch <<-UCI || exit 1
 			set milkflint.defaults=defaults
 			set milkflint.defaults.ipv6_ra_default='1'
 			commit milkflint
