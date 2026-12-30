@@ -1,1 +1,0 @@
-function e(e){return new Promise((t,n)=>{let r=document.createElement(`script`);r.src=new URL(`/linkwrt/${e}`,window.location.origin).href,r.onload=()=>{t()},r.onerror=()=>{r.remove(),n(Error(`The browser could not load a part of the page. Reload it.`))},document.head.append(r)})}export{e as t};

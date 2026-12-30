@@ -1,0 +1,1 @@
+import{a as e}from"./i18n-eQrbxIZ5.js";function t(t){return new Promise((n,r)=>{let i=document.createElement(`script`);i.src=new URL(`/linkwrt/${t}`,window.location.origin).href,i.onload=()=>{n()},i.onerror=()=>{i.remove(),r(Error(e(`The browser could not load a part of the page. Reload it.`)))},document.head.append(i)})}export{t};
