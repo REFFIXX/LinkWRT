@@ -5,7 +5,16 @@ import { test } from 'node:test';
 import type { Section } from '@/lib/api/uci';
 import { bandsOf, holds, moveBack, moveToBand, optionsOn } from '@/features/wifi/band-choice';
 import { wirelessForms } from '@/features/wifi/load';
-import { impactLines, networkChanged, networkChanges, networkImpacts, type RadioOptions } from '@/features/wifi/model';
+import { radioChoices } from '@/features/wifi/radio-limits';
+import { securityOptionsFor } from '@/features/wifi/security';
+import {
+  validateNetwork,
+  impactLines,
+  networkChanged,
+  networkChanges,
+  networkImpacts,
+  type RadioOptions,
+} from '@/features/wifi/model';
 
 const section = (type: string, name: string, values: Record<string, unknown>): Section =>
   ({ '.type': type, '.name': name, '.anonymous': false, ...values }) as Section;
@@ -135,4 +144,58 @@ test('the warning names the band its devices are on now', () => {
   const lines = impactLines(networkImpacts([moveToBand(form, '2g', options)], [form], false, {}));
   assert.equal(lines.length, 1);
   assert.match(lines[0] ?? '', /^5 GHz moves to 2\.4 GHz: devices there drop/);
+});
+
+test('6 GHz accepts WPA3 Enterprise and rejects TKIP even on a second network', () => {
+  const guest = (encryption: string) => section('wifi-iface', 'guest', { device: 'radio0', ssid: 'Visitors', encryption });
+  for (const mode of ['sae', 'psk3', 'owe', 'wpa3', 'wpa3-192+gcmp256']) {
+    assert.equal(holds('radio0', [guest(mode)], undefined).not6g, undefined, mode);
+  }
+  for (const mode of ['sae+tkip', 'psk3+aes+tkip', 'wpa3+tkip', 'sae-mixed', 'wpa2']) {
+    assert.equal(holds('radio0', [guest(mode)], undefined).not6g, 'Visitors', mode);
+  }
+  const enterprise = { ...form, encryption: 'wpa3-192', cipher: 'gcmp256', key: '' };
+  const moved = moveToBand(enterprise, '6g', options);
+  assert.equal(moved.encryption, enterprise.encryption);
+  assert.equal(moved.cipher, enterprise.cipher);
+  assert.deepEqual(validateNetwork(moved, { sae: false, eap: true }), {});
+  assert.ok(validateNetwork(moved, { eap: false }).security !== undefined);
+  const old = moveToBand({ ...enterprise, encryption: 'wpa2' }, '6g', options);
+  assert.equal(old.encryption, 'wpa2');
+  assert.match(validateNetwork(old).security ?? '', /6 GHz/);
+});
+
+test('filter the security menu and check saved modes against wpad capabilities', () => {
+  assert.deepEqual(
+    securityOptionsFor('6g', { sae: false }).map((o) => o.value),
+    ['owe'],
+  );
+  assert.deepEqual(
+    securityOptionsFor('6g', { owe: false }).map((o) => o.value),
+    ['sae'],
+  );
+  assert.equal(securityOptionsFor('2g', { installed: false }).length, 0);
+  assert.ok(validateNetwork({ ...form, encryption: 'psk3' }, { sae: false }).security !== undefined);
+  assert.ok(validateNetwork({ ...form, encryption: 'owe' }, { owe: false }).security !== undefined);
+  assert.deepEqual(validateNetwork({ ...form, enabled: false }, { installed: false }), {});
+});
+
+test('6 GHz skips unavailable channel 37 and uses a legal channel width', () => {
+  const six: RadioOptions = {
+    ...options,
+    choice: {
+      bands: [...both, { band: '6g', generation: 6, width: 160 }],
+      channels: [ch(36, 5180), ch(37, 6135), ch(1, 5955), ch(5, 5975)],
+      held: undefined,
+      not6g: undefined,
+    },
+  };
+  const rules = [{ start: 5945, end: 5985, max_bw: 40, eirp: 23, indoor_only: true, dfs: false, no_ir: false, auto_bw: false }];
+  const moved = moveToBand(form, '6g', six, rules);
+  assert.equal(moved.channel, '5');
+  assert.equal(moved.width, '40');
+  const radio = optionsOn(six, '6g');
+  assert.deepEqual(radioChoices(moved, radio, rules).errors, {});
+  assert.ok(radioChoices({ ...moved, channel: '37' }, radio, rules).errors.channel !== undefined);
+  assert.ok(radioChoices({ ...moved, width: '80' }, radio, rules).errors.width !== undefined);
 });

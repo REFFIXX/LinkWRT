@@ -19,9 +19,9 @@ import {
 } from './airtime';
 import { blockOf } from './channels';
 import { type HoldBack, holdBackValues } from './hold-back';
-import { type MuruSetting, muruDriverOptions } from './muru';
+import { type MuruSetting, muruDriverOptions, muruOption } from './muru';
 import type { MloForm } from './mlo';
-import { keyError, needsPassword } from './security';
+import { keyError, passwordless, personalKey, securityError } from './security';
 import { type SprSetting, sprDriverMode, sprOption, sprRadioOptions } from './spatial-reuse';
 import { type TwtSetting, twtDriverOptions, twtRadioOptions, twtRestarts } from './twt';
 
@@ -126,7 +126,13 @@ export function modesFor(band: string, htmodes: readonly string[] | undefined): 
   return modes
     .filter((m) => (m.bands as readonly string[]).includes(band))
     .map((m) => {
-      const all = m.prefix === 'NOHT' ? [] : m.prefix === 'HT' ? ['20', '40'] : (bandWidths[band] ?? ['20']);
+      // Only Wi-Fi 7 can use 320 MHz, including while iwinfo is unavailable.
+      const all =
+        m.prefix === 'NOHT'
+          ? []
+          : m.prefix === 'HT'
+            ? ['20', '40']
+            : (bandWidths[band] ?? ['20']).filter((width) => width !== '320' || m.prefix === 'EHT');
       const widths = htmodes === undefined ? all : all.filter((w) => htmodes.includes(`${m.prefix}${w}`));
       return { prefix: m.prefix, widths };
     })
@@ -399,7 +405,7 @@ function ruleWidth(rules: readonly RegRule[], rule: RegRule): number {
 export function usable(c: Frequency, rules: readonly RegRule[] | undefined): boolean {
   if (rules === undefined) return c.restricted !== true;
   const rule = channelRule(rules, c.mhz);
-  return rule !== undefined && !rule.no_ir;
+  return rule !== undefined && !rule.no_ir && rule.no_ofdm !== true;
 }
 
 /**
@@ -417,7 +423,7 @@ export function widthAllowed(
   return blockOf(band, channel, width).every((ch) => {
     const c = all.find((f) => f.channel === ch);
     const rule = c === undefined ? undefined : channelRule(rules, c.mhz);
-    return c !== undefined && rule !== undefined && !rule.no_ir && ruleWidth(rules, rule) >= width;
+    return c !== undefined && rule !== undefined && !rule.no_ir && rule.no_ofdm !== true && ruleWidth(rules, rule) >= width;
   });
 }
 
@@ -467,16 +473,18 @@ export function bandOrder(band: string): number {
   return i === -1 ? 9 : i;
 }
 
-type NetworkErrors = Partial<Record<'ssid' | 'key' | 'customBssid', string>>;
+type NetworkErrors = Partial<Record<'ssid' | 'key' | 'security' | 'customBssid', string>>;
 type DriverErrors = Partial<Record<AirtimeBandKey, string>>;
 
-export function validateNetwork(f: RadioForm): NetworkErrors {
+export function validateNetwork(f: RadioForm, wpad?: Readonly<Record<string, boolean>>): NetworkErrors {
   const errors: NetworkErrors = {};
   // A band that is off is not broadcasting. Its generated 6 GHz OWE section
   // has no password, and that must not block saving the bands that are on.
   if (!f.enabled || f.iface === undefined) return errors;
   const bytes = new TextEncoder().encode(f.ssid).length;
   if (bytes < 1 || bytes > 32) errors.ssid = 'Use 1 to 32 characters.';
+  const problem = securityError(f.band, f.encryption, f.cipher, wpad);
+  if (problem !== undefined) errors.security = problem;
   const keyBad = keyError(f.encryption, f.key);
   if (keyBad !== undefined) errors.key = keyBad;
   const bssid = (f.customBssid ?? '').trim();
@@ -542,12 +550,9 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
         : { op: 'set', config: 'wireless', section: f.radio, values: { require_mode: f.requireMode } },
     );
   }
-  if (f.allowDfs !== before.allowDfs) {
-    changes.push(
-      f.allowDfs
-        ? { op: 'unset', config: 'wireless', section: f.radio, options: ['acs_exclude_dfs'] }
-        : { op: 'set', config: 'wireless', section: f.radio, values: { acs_exclude_dfs: '1' } },
-    );
+  if (f.band === '5g' && f.allowDfs !== before.allowDfs) {
+    // An explicit choice must survive the first-boot / upgrade defaults.
+    changes.push({ op: 'set', config: 'wireless', section: f.radio, values: { acs_exclude_dfs: f.allowDfs ? '0' : '1' } });
   }
   if (f.txpower === '') {
     if (before.txpower !== '') changes.push({ op: 'unset', config: 'wireless', section: f.radio, options: ['txpower'] });
@@ -586,12 +591,6 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
     if (f.muMimo) {
       changes.push({ op: 'set', config: 'wireless', section: f.radio, values: { eht_mu_beamformer: '1' } });
     }
-    changes.push({
-      op: 'set',
-      config: 'milkflint',
-      section: 'wifi',
-      values: { [`muru_${f.band}_mimo_dl`]: f.muMimo ? '1' : '0' },
-    });
   }
   if (f.iface !== undefined) {
     changes.push({
@@ -603,10 +602,10 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
         ssid: f.ssid,
         encryption: f.cipher === '' ? f.encryption : `${f.encryption}+${f.cipher}`,
         hidden: f.hidden ? '1' : '0',
-        ...(f.encryption === 'none' ? {} : { key: f.key }),
+        ...(personalKey(f.encryption) ? { key: f.key } : {}),
       },
     });
-    if (f.encryption === 'none' && before.key !== '') {
+    if (passwordless(f.encryption) && before.key !== '') {
       changes.push({ op: 'unset', config: 'wireless', section: f.iface, options: ['key'] });
     }
     const mac = (f.customBssid ?? '').trim();
@@ -738,7 +737,7 @@ export function networkImpacts(
     const changed: Impact['changed'] = [];
     if (f.iface !== undefined) {
       if (f.ssid !== before.ssid) changed.push('name');
-      if (needsPassword(f.encryption) && f.key !== before.key) changed.push('password');
+      if (personalKey(f.encryption) && f.key !== before.key) changed.push('password');
       if (f.encryption !== before.encryption || f.cipher !== before.cipher) changed.push('security');
     }
     if (!countryChanged && !networkChanged(f, before)) return [];
@@ -839,4 +838,20 @@ export function impactLines(impacts: readonly Impact[], allOff = false): string[
     }
   }
   return lines;
+}
+
+// The network switch also controls downlink MU-MIMO on supported radios.
+// Leave the other driver settings, including OFDMA, alone.
+export function networkDriverSection(
+  forms: readonly RadioForm[],
+  saved: readonly RadioForm[],
+  options: Readonly<Record<string, Pick<RadioOptions, 'muru'>>>,
+): Record<string, string | undefined> {
+  const values: Record<string, string | undefined> = {};
+  for (const f of forms) {
+    const before = saved.find((s) => s.radio === f.radio);
+    if (before === undefined || before.muMimo === f.muMimo || options[f.radio]?.muru?.supported !== true) continue;
+    values[muruOption(f.band, 'mimo_dl')] = f.muMimo ? undefined : '0';
+  }
+  return values;
 }

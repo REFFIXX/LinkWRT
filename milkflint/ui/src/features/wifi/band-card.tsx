@@ -316,10 +316,10 @@ export function BandCard({
   /** Another band for a radio that has more than one */
   onBand: (band: string) => void;
 }): ReactElement {
-  const errors = validateNetwork(form);
   const id = (field: string): string => `${form.radio}-${field}`;
   const band = radioLabel(form);
   const wpad = useDevice()?.wpad;
+  const errors = validateNetwork(form, wpad);
   const iface = form.iface;
   const choices = securityOptionsFor(form.band, wpad);
   const security = choices.find((o) => o.value === form.encryption);
@@ -406,6 +406,7 @@ export function BandCard({
                 <Field
                   id={id('security')}
                   label="Security"
+                  error={errors.security}
                   {...explain(
                     `${security?.hint ?? 'Set outside this page.'} ${security === undefined ? '' : `In OpenWrt’s terms: ${security.label} (${security.value}).`}`,
                     [`wireless.${iface}.encryption`],

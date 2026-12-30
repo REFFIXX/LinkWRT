@@ -7,6 +7,7 @@
 // band's card links to.
 import { twinOf } from '@/lib/twins';
 import { moveBack, moveToBand, optionsOn } from './band-choice';
+import { radioChoices } from './radio-limits';
 import { WifiIcon, WifiOffIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -18,6 +19,7 @@ import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
 import { getRegulatory } from '@/lib/api/wireless';
+import { sectionChanges } from '@/lib/api/uci';
 import { cn } from '@/lib/utils';
 import { BandCard } from './band-card';
 import { CountryCard } from './country';
@@ -32,6 +34,7 @@ import {
   impactLines,
   networkChanged,
   networkChanges,
+  networkDriverSection,
   networkImpacts,
   radarCheckSeconds,
   radarNote,
@@ -112,13 +115,21 @@ export function WifiPage(): ReactElement {
   const savedMlo = data?.mlo;
   const mlo = mloEdit ?? savedMlo;
   const mloDirty = mlo !== undefined && savedMlo !== undefined && mloChanged(mlo, savedMlo);
-  // only once edited (M5): it never holds up saving the bands, nor shows errors nobody made
+  // Also catch a change to the Wi-Fi generation on an active link.
   const mloErrors = useMemo(
-    () => (mlo === undefined || savedMlo === undefined ? {} : mloSaveErrors(mlo, savedMlo, forms)),
-    [mlo, savedMlo, forms],
+    () => (mlo === undefined || savedMlo === undefined ? {} : mloSaveErrors(mlo, savedMlo, forms, saved)),
+    [mlo, savedMlo, forms, saved],
   );
   const dirty = countryDirty || countryConfirmed || mloDirty || forms.some((f, i) => networkChanged(f, saved[i]));
-  const invalid = forms.some((f) => Object.keys(validateNetwork(f)).length > 0) || Object.keys(mloErrors).length > 0;
+  const invalid =
+    forms.some((f, i) => {
+      const linked = mlo?.enabled === true && mlo.radios.includes(f.radio);
+      if (!f.enabled && !linked) return false;
+      if (!countryDirty && !networkChanged(f, saved[i]) && !(linked && mloDirty)) return false;
+      return Object.keys(radioChoices(f, optionsOn(data?.options[f.radio], f.band), rules).errors).length > 0;
+    }) ||
+    forms.some((f, i) => networkChanged(f, saved[i]) && Object.keys(validateNetwork(f, router?.wpad)).length > 0) ||
+    Object.keys(mloErrors).length > 0;
 
   // what the save does to devices, said beside Save before it's pressed
   const bandImpacts = data === undefined ? [] : networkImpacts(forms, saved, countryDirty, data.options);
@@ -158,7 +169,7 @@ export function WifiPage(): ReactElement {
           };
 
   const save = (): void => {
-    if (data === undefined || mlo === undefined) return;
+    if (data === undefined || mlo === undefined || invalid) return;
     // a band the Multi-Link network links keeps its radio on while its own network is off
     const needed = mloRadiosNeeded(mlo, forms);
     const changes = forms.flatMap((f, i) => {
@@ -169,14 +180,11 @@ export function WifiPage(): ReactElement {
       for (const radio of data.radios) changes.push({ op: 'set', config: 'wireless', section: radio, values: { country } });
     }
     const turningWifiOn = forms.some((f) => f.enabled) || mlo.enabled;
+    const driver = networkDriverSection(forms, saved, data.options);
     if ((countryDirty || countryConfirmed || (turningWifiOn && !countryChosen)) && country !== '') {
-      const wifiMeta = data.milkflint.find((s) => s['.name'] === 'wifi');
-      changes.push(
-        wifiMeta === undefined
-          ? { op: 'add', config: 'milkflint', type: 'wifi', name: 'wifi', values: { country_chosen: '1' } }
-          : { op: 'set', config: 'milkflint', section: 'wifi', values: { country_chosen: '1' } },
-      );
+      driver['country_chosen'] = '1';
     }
+    changes.push(...sectionChanges('milkflint', data.milkflint, 'wifi', driver));
     const mloWrites = mloChanges(mlo, data.mlo, forms);
     changes.push(...mloWrites);
     // the radios a changed Multi-Link network is on, before or after, restart with it
@@ -272,7 +280,8 @@ export function WifiPage(): ReactElement {
                   onBand={(band) => {
                     setEdits((e) => ({
                       ...e,
-                      [f.radio]: band === saved[i]?.band ? moveBack(f, saved[i]) : moveToBand(f, band, data?.options[f.radio]),
+                      [f.radio]:
+                        band === saved[i]?.band ? moveBack(f, saved[i]) : moveToBand(f, band, data?.options[f.radio], rules),
                     }));
                   }}
                   rules={rules}

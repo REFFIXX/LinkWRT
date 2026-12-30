@@ -21,6 +21,7 @@ import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
 import { href } from '@/lib/router';
+import { useDevice } from '@/lib/device';
 import { withSqmSync } from '../sqm/sync';
 import { loadAllGuests, loadGuest } from './api';
 import { GUEST_IDS, type GuestId, isIotNetwork } from './guest';
@@ -35,6 +36,8 @@ import {
   newForm,
   removal,
   saveWarnings,
+  setsGuestLimit,
+  guestOffloadChange,
   toChanges,
   validate,
 } from './model';
@@ -44,14 +47,17 @@ import { ConnectedNow, WhatItGets } from './side';
 
 export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } = {}): ReactElement {
   const isIot = scope === 'iot';
+  const wpad = useDevice()?.wpad;
   const { data, error, loading, reload } = useLoad(loadGuest);
   const [edit, setEdit] = useState<NetForm[]>();
   const [selected, setSelected] = useState<GuestId>();
   // what each network added here and not saved yet is for: its kinds stay shown to switch
   const [kinds, setKinds] = useState<Partial<Record<GuestId, Kind>>>({});
   const [confirmRemove, setConfirmRemove] = useState<NetData>();
+  const [disableOffload, setDisableOffload] = useState(false);
   const onApplied = useCallback(() => {
     setEdit(undefined);
+    setDisableOffload(false);
     setKinds({});
     reload();
   }, [reload]);
@@ -81,11 +87,21 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
           net,
           data,
           forms.filter((o) => o.id !== f.id),
+          wpad,
         );
   };
   const changed = (f: NetForm): boolean => JSON.stringify(f) !== JSON.stringify(saved.find((s) => s.id === f.id));
   const dirty = edit !== undefined && (edit.length !== saved.length || edit.some(changed));
-  const invalid = forms.some((f) => Object.keys(errorsOf(f)).length > 0);
+  const limitAsked =
+    data?.sqm === true &&
+    forms.some((f) =>
+      setsGuestLimit(
+        f,
+        saved.find((s) => s.id === f.id),
+      ),
+    );
+  const conflict = limitAsked && data.hardwareOffload !== undefined;
+  const invalid = (conflict && !disableOffload) || forms.some((f) => changed(f) && Object.keys(errorsOf(f)).length > 0);
   const current = visibleForms.find((f) => f.id === selected) ?? visibleForms[0];
   const currentNet = current === undefined ? undefined : netOf(current);
   const errors = current === undefined ? {} : errorsOf(current);
@@ -97,7 +113,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
   };
   const add = (kind: Kind): void => {
     if (data === undefined || freeId === undefined) return;
-    const f = newForm(freeId, kind, data, forms);
+    const f = newForm(freeId, kind, data, forms, wpad);
     setEdit([...forms, f].sort((a, b) => GUEST_IDS.indexOf(a.id) - GUEST_IDS.indexOf(b.id)));
     setKinds((k) => ({ ...k, [f.id]: kind }));
     setSelected(f.id);
@@ -111,6 +127,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
         kind,
         data,
         forms.filter((o) => o.id !== f.id),
+        wpad,
       ),
     );
     setKinds((k) => ({ ...k, [f.id]: kind }));
@@ -158,6 +175,26 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
+        {conflict && (
+          <Alert>
+            <TriangleAlertIcon />
+            <AlertDescription>
+              {disableOffload
+                ? 'Saving will turn off hardware flow offloading for the whole router.'
+                : 'Hardware flow offloading can bypass guest speed limits. Software offloading can stay on.'}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDisableOffload(!disableOffload);
+                }}
+              >
+                {disableOffload ? 'Keep hardware offloading on' : 'Turn hardware offloading off when I save'}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || data === undefined ? (
@@ -243,7 +280,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
         })()}
         confirm={undefined}
         onSave={() => {
-          if (data === undefined) return;
+          if (data === undefined || invalid) return;
           const changes = forms.filter(changed).flatMap((f) => {
             const net = netOf(f);
             if (net === undefined) return [];
@@ -251,10 +288,12 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
             const resolvedKind: Kind = f.kind ?? kinds[f.id] ?? (isIotNetwork(labelOf(base)) ? 'devices' : 'visitors');
             return toChanges(net.meta === undefined && f.kind === undefined ? f : { ...f, kind: resolvedKind }, net, data);
           });
+          changes.unshift(...guestOffloadChange(data.hardwareOffload, limitAsked, disableOffload));
           void apply(changes, withSqmSync(changes));
         }}
         onRevert={() => {
           setEdit(undefined);
+          setDisableOffload(false);
           setKinds({});
         }}
       />

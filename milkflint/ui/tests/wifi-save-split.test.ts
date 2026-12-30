@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { airtimeBandDefaults } from '../src/features/wifi/airtime.ts';
 import { MURU_DEFAULTS } from '../src/features/wifi/muru.ts';
+import { radioChoices } from '../src/features/wifi/radio-limits.ts';
 import {
   driverChanged,
   driverChanges,
@@ -16,13 +17,16 @@ import {
   networkChanged,
   networkChanges,
   networkImpacts,
+  networkDriverSection,
   type RadioForm,
   radarNote,
+  radarCheckSeconds,
   validateDriver,
   validateNetwork,
 } from '../src/features/wifi/model.ts';
 import { twtOf } from '../src/features/wifi/twt.ts';
-import type { Change } from '../src/lib/api/uci.ts';
+import { type Change, sectionChanges } from '../src/lib/api/uci.ts';
+import { section } from './uci-fixture.ts';
 
 function band(radio: string, b: string, more: Partial<RadioForm> = {}): RadioForm {
   return {
@@ -313,4 +317,71 @@ test('custom BSSID validates unicast MACs and writes wireless.<iface>.macaddr', 
   assert.ok(set.some((c) => c.op === 'set' && c.section === before.iface && c.values['macaddr'] === '02:22:33:44:55:66'));
   const cleared = networkChanges({ ...before, customBssid: '' }, { ...before, customBssid: '02:22:33:44:55:66' });
   assert.ok(cleared.some((c) => c.op === 'unset' && c.section === before.iface && c.options.includes('macaddr')));
+});
+
+const limits = {
+  channels: [36, 40, 44, 48, 52, 56, 60, 64].map((channel) => ({ channel, mhz: 5000 + 5 * channel })),
+  htmodes: ['HE20', 'HE40', 'HE80', 'HE160'],
+  dfs: [5260, 5280, 5300, 5320],
+  txpowers: [5, 10, 15, 20, 25],
+};
+const lower = { start: 5150, end: 5250, max_bw: 80, eirp: 17, dfs: false, no_ir: false, indoor_only: true, auto_bw: true };
+const upper = { ...lower, start: 5250, end: 5350, eirp: 23, dfs: true };
+test('DFS auto exclusion leaves manual channels and their mandatory radar check intact', () => {
+  const form = band('radio1', '5g', { channel: '52', allowDfs: false });
+  const manual = radioChoices(form, limits, [lower, upper]);
+  assert.deepEqual(manual.errors, {});
+  assert.equal(manual.channels.length, 8);
+  assert.deepEqual(manual.powers, [5, 10, 15, 20]);
+  assert.equal(manual.limitFor('auto'), 17);
+  assert.equal(manual.limitFor('52'), 23);
+  const auto = radioChoices({ ...form, channel: 'auto', allowDfs: true }, limits, [lower, upper]);
+  assert.equal(auto.limit, 17);
+  assert.deepEqual(auto.powers, [5, 10, 15]);
+  assert.equal(radarCheckSeconds(form, { dfs: limits.dfs, cacMs: {} }), 60);
+  assert.equal(radioChoices({ ...form, channel: 'auto' }, limits, [upper]).errors.channel !== undefined, true);
+  assert.ok(networkChanges({ ...form, allowDfs: true }, form).some((c) => c.op === 'set' && c.values['acs_exclude_dfs'] === '0'));
+});
+
+test('reject a forbidden channel, unsupported width and power after a country change', () => {
+  const f = band('radio1', '5g', { width: '160', txpower: '20' });
+  assert.deepEqual(radioChoices({ ...f, txpower: '' }, limits, [lower, upper]).errors, {});
+  const restricted = radioChoices(f, limits, [lower]);
+  assert.notEqual(restricted.errors.width, undefined);
+  assert.notEqual(restricted.errors.txpower, undefined);
+  assert.deepEqual(restricted.powers, [5, 10, 15]);
+  assert.notEqual(radioChoices({ ...f, channel: '52' }, limits, [lower]).errors.channel, undefined);
+  assert.notEqual(radioChoices(f, limits, [{ ...lower, no_ir: true }]).errors.channel, undefined);
+  assert.notEqual(radioChoices(f, limits, [{ ...lower, no_ofdm: true }]).errors.channel, undefined);
+  assert.notEqual(radioChoices({ ...f, modePrefix: 'EHT' }, limits, [lower, upper]).errors.mode, undefined);
+  assert.deepEqual(radioChoices(f, undefined, undefined).errors, {});
+  const off = radioChoices({ ...f, band: '6g', channel: 'auto' }, undefined, [lower]);
+  assert.notEqual(off.errors.channel, undefined);
+  assert.deepEqual(off.channels, []);
+});
+
+test('MU-MIMO changes only the matching downlink setting and respects driver defaults', () => {
+  const saved = two();
+  const off = saved.map((f) => ({ ...f, muMimo: false }));
+  const muru = { supported: true, running: true, mimo_dl: true, mimo_ul: false, ofdma_dl: true, ofdma_ul: false };
+  const caps = { radio0: { muru: { ...muru, supported: false } }, radio1: { muru } };
+  const disabled = networkDriverSection(off, saved, caps);
+  assert.deepEqual(disabled, { muru_5g_mimo_dl: '0' });
+  assert.deepEqual(sectionChanges('milkflint', [], 'wifi', disabled), [
+    { op: 'add', config: 'milkflint', type: 'wifi', name: 'wifi', values: { muru_5g_mimo_dl: '0' } },
+  ]);
+  const enabled = networkDriverSection(saved, off, caps);
+  const old = section('wifi', 'wifi', { muru_5g_mimo_dl: '0', muru_5g_ofdma_dl: '0' });
+  assert.deepEqual(sectionChanges('milkflint', [old], 'wifi', enabled), [
+    { op: 'unset', config: 'milkflint', section: 'wifi', options: ['muru_5g_mimo_dl'] },
+  ]);
+  assert.deepEqual(
+    networkDriverSection(
+      saved.map((f) => ({ ...f, ssid: 'New' })),
+      saved,
+      caps,
+    ),
+    {},
+  );
+  assert.deepEqual(networkDriverSection(off, saved, {}), {});
 });

@@ -100,16 +100,16 @@ function bandLine(b: RadioForm, picked: boolean): string {
 /** What the password's line says, by the network's security as saved. */
 const SECURITY_STATUS: Record<Exclude<MloSecurity, 'other'>, string> = {
   wpa3: 'WPA3 only. A device that only knows WPA2 can’t join this network.',
-  mixed: 'WPA2/WPA3, set up by hand. A device that only knows WPA2 can join this network too.',
-  wpa2: 'WPA2, set up by hand, which Multi-Link can’t use. A new password, or turning it on, makes it WPA3 only.',
+  mixed:
+    'Currently WPA2/WPA3. Saving changes to this enabled network switches it to WPA3 only. WPA2 devices will need another network.',
+  wpa2: 'Currently WPA2. Saving changes to this enabled network switches it to WPA3 only. WPA2 devices will need another network.',
 };
 
 /** The password's "Why?", by the network's security as saved. */
 const SECURITY_WHY: Record<Exclude<MloSecurity, 'other'>, string> = {
   wpa3: '8 to 63 characters. Multi-Link requires WPA3, so there is no other security to choose. A device without WPA3 uses a band’s own network instead. Devices already joined need the new password to join again.',
-  mixed:
-    '8 to 63 characters. This network was set up by hand with WPA2/WPA3 and keeps it. Wi-Fi 7 devices use WPA3 on it, and older ones may join with WPA2. Devices already joined need the new password to join again.',
-  wpa2: '8 to 63 characters. Multi-Link requires WPA3. A new password, or turning the network on, switches it from WPA2 to WPA3 only. A device without WPA3 then uses a band’s own network instead. Devices already joined need the new password to join again.',
+  mixed: 'Multi-Link requires WPA3. Use 8 to 63 bytes. Devices without WPA3 can use a separate band network.',
+  wpa2: 'Multi-Link requires WPA3. Use 8 to 63 bytes. Devices without WPA3 can use a separate band network.',
 };
 
 /** The QR code's security for wifiQrText: WPA3 only says so, WPA2 or both is WPA. */
@@ -346,6 +346,11 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                     }}
                   />
                 </Field>
+                {errors.security !== undefined && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {errors.security}
+                  </p>
+                )}
                 {security === 'other' ? (
                   <Part
                     title="Security"

@@ -9,8 +9,8 @@ import { radioLabel } from '../wifi/model';
 import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { addIntercept, interceptSection } from '../dns/intercept';
-import { keyError } from '../wifi/security';
-import { defaultGuestLabel, type GuestId, guestBridge, isIotNetwork } from './guest';
+import { keyError, passwordless, personalKey, securityError } from '../wifi/security';
+import { isIotNetwork, defaultGuestLabel, type GuestId, guestBridge } from './guest';
 
 /** Where a new guest network's addresses start. */
 export const ADDRESSES = [
@@ -154,6 +154,8 @@ export interface GuestData {
   dtim: string | undefined;
   /** SQM is installed. */
   sqm: boolean;
+  /** The firewall defaults section, only when hardware flow offloading is set. */
+  hardwareOffload?: string | undefined;
   /** The main network's name, for new networks' names. */
   mainSsid: string | undefined;
   /** Raw network sections so removing a guest bridge can return bound physical ports to br-lan. */
@@ -227,7 +229,13 @@ export function freeAddress(d: GuestData, others: readonly NetForm[]): string {
 }
 
 /** A new network's settings, by what it's for; `others` are the networks it joins. */
-export function newForm(id: GuestId, kind: Kind, d: GuestData, others: readonly NetForm[]): NetForm {
+export function newForm(
+  id: GuestId,
+  kind: Kind,
+  d: GuestData,
+  others: readonly NetForm[],
+  wpad?: Readonly<Record<string, boolean>>,
+): NetForm {
   const k = kinds[kind];
   const labels = new Set(others.map(labelOf));
   let label = k.label;
@@ -244,6 +252,8 @@ export function newForm(id: GuestId, kind: Kind, d: GuestData, others: readonly 
   const on = d.radios.filter((r) => r.on);
   const twoG = on.filter((r) => r.band === '2g');
   const chosen = k.only2g && twoG.length > 0 ? twoG : on.length > 0 ? on : d.radios;
+  if (chosen.some((r) => r.band === '6g')) shared.encryption = 'sae';
+  else if (shared.encryption === 'sae-mixed' && wpad?.['sae'] === false) shared.encryption = 'psk2';
   return {
     id,
     label,
@@ -300,12 +310,23 @@ function credsErrors(c: Creds, at: string, e: Errors): void {
  * What's wrong with a network's settings, by field id (`<id>-ssid`,
  * `<id>-radio0-key`…). `others` are the other networks, as they'll be.
  */
-export function validate(f: NetForm, net: NetData, d: GuestData, others: readonly NetForm[]): Errors {
+export function validate(
+  f: NetForm,
+  net: NetData,
+  d: GuestData,
+  others: readonly NetForm[],
+  wpad?: Readonly<Record<string, boolean>>,
+): Errors {
   const e: Errors = {};
   const id = f.id;
   if (new TextEncoder().encode(f.label).length > 32) e[`${id}-label`] = 'Use up to 32 characters.';
+  if (disableOnly(f, net.form)) return e;
   if (f.same) credsErrors(f.shared, id, e);
   else for (const { radio, creds } of bandCreds(f, d.radios)) credsErrors(creds, `${id}-${radio.name}`, e);
+  for (const { radio, creds } of bandCreds(f, d.radios)) {
+    const message = securityError(radio.band, creds.encryption, creds.cipher, wpad);
+    if (message !== undefined) e[f.same ? `${id}-security` : `${id}-${radio.name}-security`] = message;
+  }
   // while it's off, having no band doesn't stop a save
   if (f.enabled && !Object.values(f.bands).some(Boolean)) e[`${id}-bands`] = 'Pick at least one band.';
   if (!net.addressFixed) {
@@ -330,6 +351,13 @@ export function validate(f: NetForm, net: NetData, d: GuestData, others: readonl
     const mac = (f.bssid[r.name] ?? '').trim();
     if (mac !== '' && mac !== 'random' && !isValidUnicastMac(mac))
       e[`${id}-${r.name}-bssid`] = 'Enter a unicast address like 02:11:22:33:44:55, or leave it blank.';
+    else if (
+      mac !== '' &&
+      mac !== 'random' &&
+      f.bands[r.name] === true &&
+      others.some((o) => o.bands[r.name] === true && normalizeMac(o.bssid[r.name]?.trim() ?? '') === normalizeMac(mac))
+    )
+      e[`${id}-${r.name}-bssid`] = 'Another network on this band already uses this BSSID.';
   }
   return e;
 }
@@ -338,10 +366,20 @@ function encryptionOf(c: Creds): string {
   return c.cipher === '' ? c.encryption : `${c.encryption}+${c.cipher}`;
 }
 
-/** Whether anything but the on/off switch differs from the network as saved. */
-function restChanged(f: NetForm, saved: NetForm): boolean {
-  const rest = (form: NetForm): string => JSON.stringify({ ...form, enabled: true });
-  return rest(f) !== rest(saved);
+// A simple switch-off must still work with credentials set outside LinkWRT.
+// Validate and save the other settings only when they were edited.
+function disableOnly(f: NetForm, saved: NetForm): boolean {
+  if (f.enabled) return false;
+  const settings = (v: NetForm): string =>
+    JSON.stringify({
+      ...v,
+      enabled: false,
+      label: '',
+      kind: undefined,
+      own: v.same ? undefined : v.own,
+      shared: v.same ? v.shared : undefined,
+    });
+  return settings(f) === settings(saved);
 }
 
 /** Everything a network needs to be what its settings say. */
@@ -351,6 +389,17 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
   const bridge = guestBridge(id);
   // one added and turned off again before it was ever saved: nothing to make yet
   if (!f.enabled && net.iface === undefined && Object.keys(net.aps).length === 0) return changes;
+  // With every AP disabled, wireless alone cannot tell which bands to restore.
+  // Remember excluded bands only when those APs actually exist.
+  const excluded = f.enabled ? [] : Object.keys(net.aps).filter((name) => f.bands[name] !== true);
+  if (net.meta !== undefined) {
+    const saved = list(net.meta, 'excluded_bands');
+    if (excluded.length > 0 && excluded.join(' ') !== saved.join(' '))
+      changes.push({ op: 'set', config: 'milkflint', section: net.meta['.name'], values: { excluded_bands: excluded } });
+    else if (excluded.length === 0 && saved.length > 0)
+      changes.push({ op: 'unset', config: 'milkflint', section: net.meta['.name'], options: ['excluded_bands'] });
+  }
+  // The default label is implicit.
   // its label and role, where OpenWrt has none; defaults aren't written unnecessarily
   const label = f.label.trim();
   const prevLabel = str(net.meta, 'label') ?? '';
@@ -360,9 +409,10 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
   const prevKind = str(net.meta, 'kind');
   const shouldPersistKind = f.kind !== undefined && (f.kind === 'devices' || prevKind !== undefined || isIotNetwork(label));
   const nextKind = shouldPersistKind && f.kind !== prevKind ? f.kind : undefined;
-  if (labelChanged || nextKind !== undefined) {
+  if (labelChanged || nextKind !== undefined || (net.meta === undefined && excluded.length > 0)) {
     if (net.meta === undefined) {
-      const vals: Record<string, string> = {};
+      const vals: Record<string, string | string[]> = {};
+      if (excluded.length > 0) vals['excluded_bands'] = excluded;
       if (!isDefaultLabel) vals['label'] = label;
       if (nextKind !== undefined) vals['kind'] = nextKind;
       if (Object.keys(vals).length > 0) {
@@ -384,9 +434,12 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
   // Off, and nothing else was edited: stop the access points and leave a
   // hand-edited config for next time. Edits made while it is off are written
   // below, and the access points stay down.
-  if (!f.enabled && !restChanged(f, net.form)) {
-    for (const s of Object.values(net.aps))
+  if (disableOnly(f, net.form)) {
+    for (const s of Object.values(net.aps)) {
       changes.push({ op: 'set', config: 'wireless', section: s['.name'], values: { disabled: '1' } });
+      if (str(s, 'macaddr') === 'random')
+        changes.push({ op: 'unset', config: 'wireless', section: s['.name'], options: ['macaddr'] });
+    }
     return changes;
   }
 
@@ -534,7 +587,7 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
       encryption: encryptionOf(creds),
       isolate: f.isolate ? '1' : '0',
       bridge_isolate: f.isolate ? '1' : '0',
-      ...(creds.encryption === 'none' ? {} : { key: creds.key }),
+      ...(personalKey(creds.encryption) ? { key: creds.key } : {}),
       ...(macNorm !== '' ? { macaddr: macNorm } : {}),
     };
     if (ap !== undefined) {
@@ -544,7 +597,7 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
         section: ap['.name'],
         values: { ...values, disabled: f.enabled ? '0' : '1' },
       });
-      if (creds.encryption === 'none' && str(ap, 'key') !== undefined)
+      if (passwordless(creds.encryption) && str(ap, 'key') !== undefined)
         changes.push({ op: 'unset', config: 'wireless', section: ap['.name'], options: ['key'] });
       const beforeMac = str(ap, 'macaddr') ?? '';
       if (macNorm === '' && beforeMac !== '')
@@ -680,11 +733,12 @@ export function saveWarnings(forms: readonly NetForm[], saved: readonly NetForm[
     const now = bandCreds(f, radios);
     const kept = now.filter((b) => was.has(b.radio.name));
     const renamed = kept.some((b) => b.creds.ssid !== was.get(b.radio.name)?.ssid);
-    const rekeyed = kept.some((b) => b.creds.encryption !== 'none' && b.creds.key !== was.get(b.radio.name)?.key);
+    const rekeyed = kept.some((b) => personalKey(b.creds.encryption) && b.creds.key !== was.get(b.radio.name)?.key);
     const restarted =
       now.length !== was.size ||
       now.some((b) => !was.has(b.radio.name)) ||
       kept.some((b) => b.creds.encryption !== was.get(b.radio.name)?.encryption) ||
+      kept.some(({ radio }) => f.bssid[radio.name] !== before.bssid[radio.name]) ||
       f.isolate !== before.isolate;
     if (renamed || rekeyed) {
       const what = renamed && rekeyed ? 'name and password' : renamed ? 'name' : 'password';
@@ -694,4 +748,35 @@ export function saveWarnings(forms: readonly NetForm[], saved: readonly NetForm[
     }
   }
   return out;
+}
+
+/** With every access point off, only the saved exclusions distinguish unused bands. */
+export function guestBands(
+  radios: readonly Radio[],
+  aps: Record<string, Section>,
+  enabled: boolean,
+  meta: Section | undefined,
+): Record<string, boolean> {
+  const excluded = list(meta, 'excluded_bands');
+  const bands = Object.fromEntries(
+    radios.map(({ name }) => [
+      name,
+      aps[name] !== undefined && (enabled ? !bool(aps[name], 'disabled') : !excluded.includes(name)),
+    ]),
+  );
+  return bands;
+}
+
+// The bridge can stay up while its radios are off. Editing an existing
+// limit still updates SQM, but changing a password must leave offloading alone.
+export function setsGuestLimit(form: NetForm, saved: NetForm | undefined): boolean {
+  if (form.downMbit === '' && form.upMbit === '') return false;
+  if (saved === undefined) return form.enabled;
+  return (form.enabled && !saved.enabled) || form.downMbit !== saved.downMbit || form.upMbit !== saved.upMbit;
+}
+
+export function guestOffloadChange(section: string | undefined, requested: boolean, confirmed: boolean): Change[] {
+  return section === undefined || !requested || !confirmed
+    ? []
+    : [{ op: 'set', config: 'firewall', section, values: { flow_offloading_hw: '0' } }];
 }

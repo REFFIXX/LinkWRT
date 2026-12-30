@@ -16,7 +16,8 @@ import { cn } from '@/lib/utils';
 import { explain } from '@/components/explain';
 import { SECURITY_PLAIN } from '../wifi/model';
 import { MoreSettings } from '@/components/more-settings';
-import { needsPassword, securityOptions } from '../wifi/security';
+import { needsPassword, securityOptionsFor } from '../wifi/security';
+import { useDevice } from '@/lib/device';
 import { KindChoice } from './kind';
 import {
   apSections,
@@ -99,6 +100,7 @@ function PasswordInput({
 /** A network name, password and security: the network's own, or one band's. */
 function CredsFields({
   at,
+  sixGhz,
   creds,
   saved,
   errors,
@@ -107,6 +109,7 @@ function CredsFields({
 }: {
   /** the fields' id prefix, which is also their errors' */
   at: string;
+  sixGhz: boolean;
   creds: Creds;
   /** as on the router, for a cipher set in LuCI */
   saved: Creds;
@@ -120,6 +123,7 @@ function CredsFields({
   };
   const ssidError = errors[`${at}-ssid`];
   const keyError = errors[`${at}-key`];
+  const securityOptions = securityOptionsFor(sixGhz ? '6g' : '5g', useDevice()?.wpad);
   const security = securityOptions.find((o) => o.value === creds.encryption);
   return (
     <>
@@ -165,6 +169,7 @@ function CredsFields({
       )}
       <Field
         id={`${at}-security`}
+        error={errors[`${at}-security`]}
         label="Security"
         {...explain(
           `${security?.hint ?? 'Set outside this page.'}${security === undefined ? '' : ` In OpenWrt’s terms: ${security.label} (${security.value}).`}`,
@@ -187,7 +192,11 @@ function CredsFields({
                 {SECURITY_PLAIN[o.value] ?? o.label}
               </SelectItem>
             ))}
-            {security === undefined && <SelectItem value={creds.encryption}>{creds.encryption} (set elsewhere)</SelectItem>}
+            {security === undefined && (
+              <SelectItem disabled={sixGhz} value={creds.encryption}>
+                {creds.encryption} (set elsewhere)
+              </SelectItem>
+            )}
           </SelectContent>
         </Select>
       </Field>
@@ -365,6 +374,7 @@ export function NetworkSettings({
           {form.same ? (
             <CredsFields
               at={id}
+              sixGhz={data.radios.some((r) => r.band === '6g' && form.bands[r.name] === true)}
               creds={form.shared}
               saved={net.form.shared}
               errors={errors}
@@ -380,6 +390,7 @@ export function NetworkSettings({
                 <div className="divide-y">
                   <CredsFields
                     at={`${id}-${radio.name}`}
+                    sixGhz={radio.band === '6g'}
                     creds={creds}
                     saved={savedOwn(radio.name)}
                     errors={errors}

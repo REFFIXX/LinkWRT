@@ -30,14 +30,12 @@ export function securityOptionsFor(
   band: string,
   wpad?: Readonly<Record<string, boolean>>,
 ): readonly { value: string; label: string; hint: string }[] {
-  return (band === '6g' ? security6g : securityOptions).filter(
-    (o) => !(o.value.startsWith('sae') && wpad?.['sae'] === false) && !(o.value === 'owe' && wpad?.['owe'] === false),
-  );
+  return (band === '6g' ? security6g : securityOptions).filter((o) => supportsSecurity(o.value, wpad));
 }
 
 /** OWE encrypts without a password, the same as an open network for the password field. */
 export function needsPassword(encryption: string): boolean {
-  return encryption !== 'none' && encryption !== 'owe';
+  return personalKey(encryption);
 }
 
 // The `encryption` values that use WPA3-SAE, the ones set in LuCI included:
@@ -51,8 +49,49 @@ const saeModes: readonly string[] = ['sae', 'psk3', 'sae-mixed', 'psk3-mixed', '
  * starts the network anyway and every WPA3 join fails.
  */
 export function keyError(encryption: string, key: string): string | undefined {
-  if (!needsPassword(encryption) || (key.length >= 8 && key.length <= 63)) return undefined;
+  if (!needsPassword(encryption)) return undefined;
+  if (key.includes('\r') || key.includes('\n') || key.includes('\0')) return 'Remove line breaks and null characters.';
+  const bytes = new TextEncoder().encode(key).length;
+  if (bytes >= 8 && bytes <= 63) return undefined;
+  if (bytes !== key.length) return 'Use 8 to 63 bytes in UTF-8.';
   if (!/^[0-9a-fA-F]{64}$/.test(key)) return 'Use 8 to 63 characters.';
   if (saeModes.includes(encryption)) return 'WPA3 needs 8 to 63 characters: a 64-digit hex key only works with WPA2.';
   return undefined;
+}
+
+export function passwordless(mode: string): boolean {
+  return mode === 'none' || mode === 'owe';
+}
+
+// Also recognize WPA3 configurations set outside this page.
+export function sixGhzSecurity(mode: string, cipher = ''): boolean {
+  return ['sae', 'psk3', 'owe', 'wpa3', 'wpa3-192'].includes(mode) && !cipher.toLowerCase().includes('tkip');
+}
+
+export const SIX_GHZ_ERROR = '6 GHz requires WPA3 or Enhanced Open (OWE).';
+
+function supportsSecurity(mode: string, wpad?: Readonly<Record<string, boolean>>): boolean {
+  if (wpad?.['installed'] === false) return false;
+  if (saeModes.includes(mode)) return wpad?.['sae'] !== false;
+  if (mode === 'owe') return wpad?.['owe'] !== false;
+  if (['wpa', 'wpa2', 'wpa-mixed', 'wpa3', 'wpa3-mixed', 'wpa3-192'].includes(mode)) return wpad?.['eap'] !== false;
+  return true;
+}
+
+export function securityError(
+  band: string,
+  mode: string,
+  cipher: string,
+  wpad?: Readonly<Record<string, boolean>>,
+): string | undefined {
+  if (band === '6g' && !sixGhzSecurity(mode, cipher)) return SIX_GHZ_ERROR;
+  if (!supportsSecurity(mode, wpad))
+    return 'The installed Wi-Fi software does not support this security mode. Choose another mode or install a compatible version of wpad.';
+  return undefined;
+}
+
+// Enterprise networks use RADIUS credentials, and may have been set up
+// outside these pages. Never ask for or overwrite a PSK on one.
+export function personalKey(mode: string): boolean {
+  return saeModes.includes(mode) || ['psk', 'psk2', 'psk-mixed'].includes(mode);
 }
