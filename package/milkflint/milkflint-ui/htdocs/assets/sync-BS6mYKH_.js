@@ -1,0 +1,1 @@
+import{i as e,l as t}from"./vendor-zod-h0Ligo7K.js";import{o as n}from"./ubus-99EE1ac0.js";function r(e){return e.some(e=>e.config===`sqm`)}function i(){return n(`milkflint.sqm`,`sync`,{},t({enabled:e()})).then(()=>void 0)}function a(e){return r(e)?i:void 0}function o(e,t={}){let n=a(e);return n===void 0?t:{...t,after:n}}export{o as n,i as t};

@@ -1,1 +1,0 @@
-import{n as e}from"./api-B0TszQXF.js";var t;async function n(){try{if(t===void 0){let n=Date.now()/1e3;t=(await e(2**53-1)).now-n}let n=await e(Math.floor(Date.now()/1e3+t-60));return t=n.now-Date.now()/1e3,n}catch{return}}export{n as t};
