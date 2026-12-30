@@ -6,6 +6,7 @@
 // includes, helpers) are never touched. fw4's own defaults are mirrored
 // here: a zone's policies fall back to the global ones, which fall back to
 // drop; rules and port forwards are TCP and UDP unless they say otherwise.
+import { isIpv6Address } from '@/lib/api/network';
 import { devctlPart } from '../device-control/names';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { LOCALE } from '@/lib/locale';
@@ -686,7 +687,7 @@ export function isAddress(v: string): boolean {
   const [ip = '', prefix, more] = v.split('/');
   if (more !== undefined) return false;
   const v4 = isIpv4(ip);
-  const v6 = !v4 && /^[0-9a-f:.]+$/i.test(ip) && ip.includes(':') && ip.split('::').length <= 2;
+  const v6 = !v4 && isIpv6Address(ip);
   if (!v4 && !v6) return false;
   if (prefix === undefined) return true;
   return /^\d{1,3}$/.test(prefix) && Number(prefix) <= (v4 ? 32 : 128);

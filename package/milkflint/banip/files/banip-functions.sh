@@ -73,6 +73,7 @@ ban_loginbound="0"
 ban_logoutbound="0"
 ban_allowurl=""
 ban_allowflag=""
+ban_wgports=""
 ban_allowlistonly="0"
 ban_monitorallowed="0"
 ban_autoallowlist="1"
@@ -446,7 +447,7 @@ f_conf() {
 
 	# documented UCI options, all other option names are ignored
 	#
-	ban_options=" ban_allowflag ban_allowlistonly ban_allowurl ban_asn ban_asnsplit ban_authkey ban_autoallowlist
+	ban_options=" ban_wgports ban_allowflag ban_allowlistonly ban_allowurl ban_asn ban_asnsplit ban_authkey ban_autoallowlist
 		ban_autoallowuplink ban_autoblocklist ban_autoblocksubnet ban_autodetect ban_backupdir ban_basedir ban_bcp38
 		ban_blockpolicy ban_cores ban_country ban_countrysplit ban_debug ban_deduplicate ban_dev ban_enabled
 		ban_errordir ban_feed ban_feedin ban_feedinout ban_feedout ban_feedreset ban_fetchcmd ban_fetchinsecure
@@ -893,6 +894,22 @@ f_getdl() {
 #
 f_sorted() {
 	f_trim "$(printf '%s\n' "${@}" | sort -u | tr '\n' ' ')"
+}
+
+# A WireGuard exception must never apply to TCP or forwarded traffic.
+f_wg_input() {
+	local port
+	[ "${ban_allowlistonly}" != "1" ] || return 0
+	case "${ban_wgports}" in
+		*[!0-9\ ]*) return 0 ;;
+	esac
+	for port in ${ban_wgports}; do
+		case "${port}" in
+			0*|??????*) continue ;;
+		esac
+		[ "${port}" -le 65535 ] || continue
+		printf '%s\n' "add rule inet banIP wan-input udp dport ${port} ${nft_cnt} accept"
+	done
 }
 
 # LinkWRT: the interface with the default route finds itself above, one only.
@@ -1649,6 +1666,7 @@ f_nftinit() {
 			printf '%s\n' "add rule inet banIP wan-input ${allow_dport} ${nft_cnt} accept"
 		[ "${ban_bcp38}" = "1" ] &&
 			printf '%s\n' "add rule inet banIP wan-input fib saddr . iif oif missing counter name cnt_bcp38 drop"
+		f_wg_input
 		if [ "${ban_loginbound}" = "1" ]; then
 			printf '%s\n' "add rule inet banIP wan-input meta mark set 1 ${nft_cnt} jump _inbound"
 		else

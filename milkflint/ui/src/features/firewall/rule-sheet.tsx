@@ -328,6 +328,7 @@ export function RuleSheet({
       destIp: f.conds.dest_ip?.include ?? [],
       destIpExclude: f.conds.dest_ip?.exclude ?? [],
       srcMac: f.conds.src_mac?.include ?? [],
+      srcMacExclude: f.conds.src_mac?.exclude ?? [],
       icmpType: f.conds.icmp_type?.include ?? [],
     },
     data.cfg,

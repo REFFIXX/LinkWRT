@@ -20,6 +20,7 @@ export interface RulePreviewInput {
   destIp: readonly string[];
   destIpExclude: readonly string[];
   srcMac: readonly string[];
+  srcMacExclude?: readonly string[];
   icmpType: readonly string[];
 }
 
@@ -84,10 +85,8 @@ function familyText(family: Family): string {
 }
 
 function listText(include: readonly string[], exclude: readonly string[], emptyText: string): string {
-  const parts: string[] = [];
-  if (include.length > 0) parts.push(include.join(', '));
-  if (exclude.length > 0) parts.push(`except ${exclude.join(', ')}`);
-  return parts.length > 0 ? parts.join(' ') : emptyText;
+  const main = include.length > 0 ? include.join(', ') : emptyText;
+  return exclude.length > 0 ? `${main} except ${exclude.join(', ')}` : main;
 }
 
 function actionVerb(target: string): { label: string; tone: 'allow' | 'block' | 'neutral' } {
@@ -121,31 +120,41 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
       : portsApply
         ? listText(input.destPort, input.destPortExclude, 'All ports')
         : 'N/A for protocol';
-  const sourceFilterLabel =
-    input.srcIp.length > 0 || input.srcIpExclude.length > 0
-      ? listText(input.srcIp, input.srcIpExclude, 'Any address')
-      : input.srcMac.length > 0
-        ? `MAC: ${input.srcMac.join(', ')}`
-        : 'Any address';
+  const sourceFilters = [
+    input.srcIp.length > 0 || input.srcIpExclude.length > 0 ? listText(input.srcIp, input.srcIpExclude, 'Any address') : '',
+    input.srcMac.length > 0 || (input.srcMacExclude?.length ?? 0) > 0
+      ? 'MAC ' + listText(input.srcMac, input.srcMacExclude ?? [], 'Any address')
+      : '',
+    input.srcPort.length > 0 || input.srcPortExclude.length > 0
+      ? 'Source ports · ' + listText(input.srcPort, input.srcPortExclude, 'All ports')
+      : '',
+  ].filter(Boolean);
+  const sourceFilterLabel = sourceFilters.length > 0 ? sourceFilters.join(' · ') : 'Any address';
 
   const warnings: PreviewWarning[] = [];
   const totalSpan = input.destPort.reduce((sum, p) => sum + portSpan(p), 0);
-  const hitsSensitive = input.destPort.some(
-    (p) => portError(p) === undefined && SENSITIVE_PORTS.some((s) => portsOverlap(s.port, p)),
-  );
-  const sensitiveNames = SENSITIVE_PORTS.filter((s) =>
-    input.destPort.some((p) => portError(p) === undefined && portsOverlap(s.port, p)),
+  const sensitiveNames = SENSITIVE_PORTS.filter(
+    (s) =>
+      input.destPort.some((p) => portError(p) === undefined && portsOverlap(s.port, p)) &&
+      !input.destPortExclude.some((p) => portError(p) === undefined && portsOverlap(s.port, p)),
   ).map((s) => s.label);
 
   const isAllowFromUntrusted = input.enabled && input.target === 'ACCEPT' && (fromInternet || fromGuest) && toInternal;
 
-  if (isAllowFromUntrusted && portsApply && input.destPort.length === 0 && input.srcIp.length === 0) {
+  if (
+    isAllowFromUntrusted &&
+    portsApply &&
+    input.destPort.length === 0 &&
+    input.srcIp.length === 0 &&
+    input.srcMac.length === 0
+  ) {
     warnings.push({
       severity: 'destructive',
-      title: 'Exposes every port without source limits',
-      detail: `Allows ${fromInternet ? 'the internet' : 'guest devices'} to reach every port on ${destinationLabel}. Add destination ports or limit the source addresses.`,
+      title:
+        input.destPortExclude.length === 0 ? 'Exposes every port without source limits' : 'Opens all ports except the exclusions',
+      detail: `Allows ${fromInternet ? 'the internet' : 'guest devices'} to reach ${portsLabel.toLowerCase()} on ${destinationLabel}. Add destination ports or limit the source addresses.`,
     });
-  } else if (isAllowFromUntrusted && hitsSensitive) {
+  } else if (isAllowFromUntrusted && portsApply && sensitiveNames.length > 0) {
     warnings.push({
       severity: 'destructive',
       title: `Exposes sensitive ${sensitiveNames.length === 1 ? 'port' : 'ports'}: ${sensitiveNames.join(', ')}`,
@@ -197,23 +206,21 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
   const portPhrase =
     input.icmpType.length > 0
       ? ` for ICMP (${input.icmpType.join(', ')})`
-      : portsApply && input.destPort.length > 0
-        ? ` on port ${input.destPort.join(', ')}`
-        : portsApply
-          ? ' on all ports'
-          : '';
-  const srcFilterPhrase =
-    input.srcIp.length > 0
-      ? ` from ${input.srcIp.join(', ')}`
-      : input.srcMac.length > 0
-        ? ` from MAC ${input.srcMac.join(', ')}`
-        : '';
+      : !portsApply
+        ? ''
+        : input.destPort.length === 0
+          ? ` on ${portsLabel.toLowerCase()}`
+          : ` on port ${portsLabel}`;
+  const srcFilterPhrase = sourceFilters.length > 0 ? ` (${sourceFilterLabel})` : '';
+  const destFilter =
+    input.destIp.length > 0 || input.destIpExclude.length > 0
+      ? ` (${listText(input.destIp, input.destIpExclude, 'Any address')})`
+      : '';
   const schedPhrase = input.scheduled ? ' during its active schedule' : '';
   const limitPhrase = input.limit.trim() !== '' ? ` (up to ${input.limit.trim()})` : '';
 
-  const sentence = input.enabled
-    ? `${verb.label} ${protocolLabel} traffic from ${sourceLabel}${srcFilterPhrase} to ${destinationLabel}${portPhrase}${schedPhrase}${limitPhrase}.`
-    : `This rule is off. When on, it ${verb.label.toLowerCase()} ${protocolLabel} traffic from ${sourceLabel} to ${destinationLabel}${portPhrase}.`;
+  const action = `${verb.label} ${protocolLabel} traffic from ${sourceLabel}${srcFilterPhrase} to ${destinationLabel}${destFilter}${portPhrase}${schedPhrase}${limitPhrase}.`;
+  const sentence = input.enabled ? action : `This rule is off. Saved action · ${action}`;
 
   const headline = input.enabled
     ? `${verb.label} ${protocolLabel} → ${input.dest === '@router' ? 'Router' : input.dest}`

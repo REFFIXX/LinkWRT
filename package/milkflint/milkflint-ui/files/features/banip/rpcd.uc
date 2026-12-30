@@ -13,7 +13,7 @@
 // mail settings for it. Shared code: bin/banip.uc.
 'use strict';
 
-import { readfile, writefile, access, mkdir, chmod, unlink, lsdir, stat, popen, open } from 'fs';
+import { readfile, writefile, access, mkdir, unlink, lsdir, stat, popen, open } from 'fs';
 import { cursor } from 'uci';
 import * as b from '/usr/libexec/milkflint/banip.uc';
 
@@ -309,6 +309,7 @@ function config() {
 	const own = b.own_feeds();
 	const mem = b.meminfo();
 	const mf = {};
+	const ports = b.as_list(c.get('banip', 'global', 'ban_wgports'));
 	for (let k, o in b.spec().milkflint)
 		mf[k] = c.get('milkflint', 'banip', k) ?? o.default;
 	const radios = [];
@@ -321,8 +322,8 @@ function config() {
 		options: b.current(c),
 		milkflint: mf,
 		managed: {
-			ports: b.as_list(c.get('milkflint', 'banip', 'managed_ports')),
-			udp: c.get('milkflint', 'banip', 'managed_udp') == '1',
+			ports,
+			udp: length(ports) > 0,
 			wireguard: b.wireguard_ports(c)
 		},
 		catalogue: cat.feeds,
@@ -353,10 +354,8 @@ function config() {
 // option it builds its table from changed.
 // LinkUI: a banIP that was here first is its owner's until its page is saved (init)
 function ours(c) {
-	if (c.get('milkflint', 'theirs', 'banip') == null)
-		return;
-	c.delete('milkflint', 'theirs', 'banip');
-	c.commit('milkflint');
+	return c.get('milkflint', 'theirs', 'banip') == null ||
+		(c.delete('milkflint', 'theirs', 'banip') && c.commit('milkflint'));
 }
 
 function set_options(req) {
@@ -416,34 +415,40 @@ function set_options(req) {
 
 	for (let name in changed) {
 		const v = after[name];
-		if (v == null || (type(v) == 'array' && !length(v)))
-			c.delete('banip', 'global', name);
-		else
-			c.set('banip', 'global', name, v);
+		if (v == null || (type(v) == 'array' && !length(v))) {
+			if (c.get('banip', 'global', name) != null && !c.delete('banip', 'global', name))
+				return fail('write');
+		}
+		else if (!c.set('banip', 'global', name, v))
+			return fail('write');
 	}
-	if (length(changed))
-		c.commit('banip');
+	if (length(changed) && !c.commit('banip'))
+		return fail('write');
 	let mchanged = false;
 	for (let name, v in mchanges) {
-		if (c.get('milkflint', 'banip') == null)
-			c.set('milkflint', 'banip', 'banip');
+		if (c.get('milkflint', 'banip') == null && !c.set('milkflint', 'banip', 'banip'))
+			return fail('write');
 		if (c.get('milkflint', 'banip', name) != v) {
-			c.set('milkflint', 'banip', name, v);
+			if (!c.set('milkflint', 'banip', name, v))
+				return fail('write');
 			mchanged = true;
 		}
 	}
-	if (mchanged)
-		c.commit('milkflint');
+	if (mchanged && !c.commit('milkflint'))
+		return fail('write');
 
-	// LinkWRT's part (the schedule's crontab, the always-allowed ports):
-	// a commit from here doesn't tell procd, so its init is asked itself
-	if (length(changed) || mchanged)
-		ours(c);
+	// Update the exception before either service reloads. A combined change
+	// to feeds and WireGuard only needs one restart.
+	const ports_changed = (length(changed) || mchanged) ? b.sync_wireguard(c) : false;
+	if (ports_changed == null)
+		return fail('write');
+	if ((length(changed) || mchanged) && !ours(c))
+		return fail('write');
 	if (length(changed) || mchanged)
 		system('/etc/init.d/milkflint-banip reload > /dev/null 2>&1 &');
 	let action = null;
 	const restart = filter(changed, (k) => spec[k].apply == 'restart');
-	if (length(restart) && after.ban_enabled == '1' && b.router_mode(c) != 'ap') {
+	if ((length(restart) || ports_changed) && after.ban_enabled == '1' && b.router_mode(c) != 'ap') {
 		const groups = uniq(filter(map(restart, (k) => spec[k].refetch), (g) => g != null));
 		b.drop_backups(c, groups);
 		background('restart');
@@ -459,9 +464,8 @@ function enable(req) {
 	const on = req.args.on === true;
 	if (on && b.router_mode(c) == 'ap')
 		return fail('access_point');
-	ours(c);
-	c.set('banip', 'global', 'ban_enabled', on ? '1' : '0');
-	c.commit('banip');
+	if (!c.set('banip', 'global', 'ban_enabled', on ? '1' : '0') || !c.commit('banip') || !ours(c))
+		return fail('write');
 	// banIP's init asks rpcd (rpc-sys) for its package list each time it's
 	// run, and rpcd is busy with this call: it runs once the call is answered
 	if (on) {
@@ -905,9 +909,8 @@ function feed(req) {
 		if (state == 'edited')
 			return fail('edited');
 		own.feeds[name] = f;
-		mkdir('/etc/milkflint', 0o700);
-		chmod('/etc/milkflint', 0o700);
-		b.write_atomic(b.OWN_FEEDS, sprintf('%.J\n', own), 0o600);
+		if (!b.save_feeds(own))
+			return fail('write');
 		const s = b.sync_custom(true);
 		return (s == 'error') ? fail('write') : ok({ action: after_feed_change(c, [ name ]) });
 	}
@@ -918,7 +921,8 @@ function feed(req) {
 		if (state == 'edited')
 			return fail('edited');
 		delete own.feeds[name];
-		b.write_atomic(b.OWN_FEEDS, sprintf('%.J\n', own), 0o600);
+		if (!b.save_feeds(own))
+			return fail('write');
 		const s = b.sync_custom(true);
 		if (s == 'error')
 			return fail('write');
@@ -963,7 +967,8 @@ function feed(req) {
 		}
 		for (let n, f in take)
 			own.feeds[n] = f;
-		b.write_atomic(b.OWN_FEEDS, sprintf('%.J\n', own), 0o600);
+		if (!b.save_feeds(own))
+			return fail('write');
 		const s = b.sync_custom(true);
 		return (s == 'error') ? fail('write') : ok({ imported: keys(take), action: after_feed_change(c, keys(take)) });
 	}
@@ -984,13 +989,15 @@ function feed(req) {
 		for (let name, f in j)
 			if (!b.check_feed(name, f) && (!builtin[name] || sprintf('%J', builtin[name]) != sprintf('%J', f)))
 				own.feeds[name] = f;
-		b.write_atomic(b.OWN_FEEDS, sprintf('%.J\n', own), 0o600);
+		if (!b.save_feeds(own))
+			return fail('write');
 		const s = b.sync_custom(true);
 		return (s == 'error') ? fail('write') : ok({ own: keys(own.feeds) });
 	}
 	if (op == 'reset') {
 		own.feeds = {};
-		b.write_atomic(b.OWN_FEEDS, sprintf('%.J\n', own), 0o600);
+		if (!b.save_feeds(own))
+			return fail('write');
 		const s = b.sync_custom(true);
 		return (s == 'error') ? fail('write') : ok();
 	}

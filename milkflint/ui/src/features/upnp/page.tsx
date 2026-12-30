@@ -60,7 +60,10 @@ async function getMappings(): Promise<{ mappings: Mapping[]; running: boolean | 
       if (!names.has(ip)) names.set(ip, hint.name);
     }
   }
-  return { mappings: res.mappings.map((m) => ({ ...m, device: names.get(m.int_addr) })), running: res.running };
+  return {
+    mappings: res.running === false ? [] : res.mappings.map((m) => ({ ...m, device: names.get(m.int_addr) })),
+    running: res.running,
+  };
 }
 
 interface UpnpForm {
@@ -144,9 +147,13 @@ function Answer({
             </span>
           }
         >
-          {saved.enabled
-            ? 'Devices on your network can open ports on your internet address for a while. The router closes each port when the device lets go of it or its time runs out.'
-            : 'Devices can’t open ports themselves, so games and consoles may report a strict NAT type. Ports you open by hand still work.'}
+          {running === false && saved.enabled
+            ? 'UPnP is enabled but is not running. Check the system log.'
+            : running === true && !saved.enabled
+              ? 'The service is still running although it is disabled in settings.'
+              : saved.enabled
+                ? 'Devices on your network can open ports on your internet address for a while. The router closes each port when the device lets go of it or its time runs out.'
+                : 'Devices can’t open ports themselves, so games and consoles may report a strict NAT type. Ports you open by hand still work.'}
         </Cell>
         <Cell
           title="Secure mode"
@@ -298,7 +305,12 @@ function OpenPorts({
 }
 
 const syncSchema = z.object({ enabled: z.boolean(), running: z.boolean().optional(), error: z.string().optional() });
-const clearSchema = z.object({ ok: z.boolean().optional(), cleared: z.boolean().optional(), error: z.string().optional() });
+const clearSchema = z.object({
+  ok: z.boolean().optional(),
+  cleared: z.boolean().optional(),
+  restart_failed: z.boolean().optional(),
+  error: z.string().optional(),
+});
 
 function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): ReactElement {
   const mappings = usePoll(getMappings, 5000);
@@ -333,7 +345,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
           <Alert variant="destructive" role="alert">
             <ShieldAlertIcon />
             <AlertTitle className="flex items-center justify-between gap-2">
-              <span>Could not clear open ports</span>
+              <span>UPnP needs attention</span>
               <button
                 type="button"
                 aria-label="Dismiss"
@@ -469,16 +481,22 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                 setClearToast({ phase: 'applying' });
                 void call('milkflint.upnp', 'clear', {}, clearSchema)
                   .then((res) => {
-                    if (res.ok === false || (res.error !== undefined && res.error !== '')) {
-                      throw new Error(res.error ?? 'Could not clear UPnP mappings.');
-                    }
-                    setClearToast({ phase: 'done', nothingChanged: false, note: 'Cleared open UPnP mappings.' });
+                    if (res.error !== undefined && res.error !== '') throw new Error(res.error);
+                    if (res.ok === false || res.cleared === false || (res.cleared !== true && res.ok !== true))
+                      throw new Error(
+                        res.restart_failed === true
+                          ? 'Could not clear all temporary ports or restart UPnP.'
+                          : 'Could not clear all temporary ports.',
+                      );
                     mappings.refresh();
+                    if (res.restart_failed === true)
+                      throw new Error('The ports were cleared, but UPnP could not restart. Check the system log.');
+                    setClearToast({ phase: 'done', nothingChanged: false, note: 'Cleared open UPnP mappings.' });
                   })
                   .catch((err: unknown) => {
                     const msg = errorMessage(err);
                     setClearError(msg);
-                    setClearToast({ phase: 'failed', title: 'Couldn’t clear mappings', message: msg });
+                    setClearToast({ phase: 'failed', title: 'UPnP needs attention', message: msg });
                   })
                   .finally(() => {
                     setClearing(false);

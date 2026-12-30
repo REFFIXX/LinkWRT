@@ -2,7 +2,7 @@
 // through UPnP / NAT-PMP (miniupnpd's lease file), and clearing them.
 'use strict';
 
-import { readfile, unlink } from 'fs';
+import { access, readfile, unlink } from 'fs';
 import { cursor } from 'uci';
 
 function lease_file() {
@@ -46,7 +46,7 @@ return {
 					});
 				}
 				const running = system('pidof miniupnpd >/dev/null 2>&1') == 0;
-				return { mappings: out, running };
+				return { mappings: running ? out : [], running };
 			}
 		},
 		// The page writes upnpd.config.enabled. That is not the init script:
@@ -73,14 +73,16 @@ return {
 		clear: {
 			call: function() {
 				const on = cursor().get('upnpd', 'config', 'enabled') == '1';
-				let ok = system('/etc/init.d/miniupnpd stop > /dev/null 2>&1') == 0;
-				if (ok) {
-					unlink(lease_file());
-					unlink(lease_file6());
-				}
-				if (on)
-					ok = system('/etc/init.d/miniupnpd start > /dev/null 2>&1') == 0 && ok;
-				return { cleared: ok, ...(ok ? {} : { error: 'Could not stop or restart miniupnpd while clearing mappings.' }) };
+				if (system('/etc/init.d/miniupnpd stop >/dev/null 2>&1') != 0 &&
+				    system('/etc/init.d/miniupnpd running >/dev/null 2>&1') == 0)
+					return { cleared: false, error: 'UPnP could not stop. No mappings were removed.' };
+				let cleared = true;
+				for (let file in [lease_file(), lease_file6()])
+					if (access(file) && !unlink(file))
+						cleared = false;
+				if (on && system('/etc/init.d/miniupnpd start >/dev/null 2>&1') != 0)
+					return { cleared, restart_failed: true };
+				return { cleared };
 			}
 		}
 	}

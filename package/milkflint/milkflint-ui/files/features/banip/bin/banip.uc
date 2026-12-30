@@ -79,16 +79,12 @@ export function write_atomic(path, data, mode) {
 	const f = open(tmp, 'w', mode ?? 0o644);
 	if (!f)
 		return false;
-	// a full disk: half a file must not replace the old one
-	const all = f.write(data) == length(data);
-	if (f.close() != true || !all) {
-		unlink(tmp);
-		return false;
-	}
-	// on the flash before the name: a power cut must not leave an empty file
-	if (match(path, /^\/(etc|srv)\//))
-		system([ 'fsync', tmp ]);
-	return rename(tmp, path);
+	const written = f.write(data);
+	if (f.close() && written === length(data) && chmod(tmp, mode ?? 0o644) &&
+	    (!match(path, /^\/(etc|srv)\//) || system([ 'fsync', tmp ]) == 0) && rename(tmp, path))
+		return true;
+	unlink(tmp);
+	return false;
 };
 
 export function read_json(path) {
@@ -427,9 +423,13 @@ export function custom_state(own, text) {
 	return (own.hash != null && hash(text) == own.hash) ? 'ours' : 'edited';
 };
 
-// Writes the custom file from banIP's (maybe newer) catalogue and the page's
-// feeds, unless it was edited by hand (then it's left: the page offers to
-// take it over). After an upgrade the first-boot defaults call this.
+export function save_feeds(own) {
+	mkdir('/etc/milkflint', 0o700);
+	return chmod('/etc/milkflint', 0o700) && write_atomic(OWN_FEEDS, sprintf('%.J\n', own), 0o600);
+};
+
+// Rebuild the catalogue after an upgrade. Only overwrite manual edits
+// when the user explicitly imports or resets the file.
 export function sync_custom(force) {
 	const own = own_feeds();
 	const text = readfile(CUSTOM) ?? '';
@@ -439,9 +439,8 @@ export function sync_custom(force) {
 	if (want != text && !write_atomic(CUSTOM, want, 0o644))
 		return 'error';
 	own.hash = (want == '') ? null : hash(want);
-	mkdir('/etc/milkflint', 0o700);
-	chmod('/etc/milkflint', 0o700);
-	write_atomic(OWN_FEEDS, sprintf('%.J\n', own), 0o600);
+	if (!save_feeds(own))
+		return 'error';
 	return (want == '') ? 'builtin' : 'ours';
 };
 
@@ -1063,17 +1062,70 @@ export function inside_networks(c, d) {
 	return filter(out, (x) => x.net && !seen[x.net] && (seen[x.net] = true));
 };
 
-// UDP ports WireGuard listens on (Remote access, and any other WireGuard
-// server): banIP lets them through whatever the lists say, so devices away
-// from home can still connect
+// Only explicit listen ports on enabled WireGuard interfaces can qualify.
 export function wireguard_ports(c) {
 	c ??= cursor();
 	const out = [];
 	c.foreach('network', 'interface', (s) => {
-		if (s.proto in [ 'wireguard', 'amneziawg' ] && s.disabled != '1' && match(s.listen_port ?? '', /^[0-9]{1,5}$/s) && +s.listen_port > 0 && +s.listen_port < 65536)
-			push(out, s.listen_port);
+		if (s.proto in [ 'wireguard', 'amneziawg' ] && s.disabled != '1' && match(s.listen_port ?? '', /^[0-9]{1,5}$/s)) {
+			const port = int(s.listen_port, 10);
+			if (port > 0 && port <= 65535)
+				push(out, `${port}`);
+		}
 	});
 	return uniq(out);
+};
+
+// Old releases added WireGuard to ban_allowflag, which applies every listed
+// protocol to every port, including forwarded traffic. Remove only the entries
+// LinkWRT recorded. Keep the optional local UDP exception separate.
+// Return true if the rules need a reload, false if unchanged, or null on error.
+export function sync_wireguard(c) {
+	c ??= cursor();
+	const managed = as_list(c.get('milkflint', 'banip', 'managed_ports'));
+	const udp = c.get('milkflint', 'banip', 'managed_udp');
+	const flags = as_list(c.get('banip', 'global', 'ban_allowflag'));
+	const own = filter(flags, (t) => index(managed, t) < 0);
+	// If the port was already listed for TCP, older versions added
+	// only UDP. Keep the port and remove just that protocol.
+	if (udp == '1' && (!length(managed) || length(own) < length(flags))) {
+		const i = index(own, 'udp');
+		if (i >= 0)
+			splice(own, i, 1);
+	}
+
+	const through = c.get('milkflint', 'banip', 'wg_through') == '1' &&
+		c.get('milkflint', 'banip', 'country_mode') != 'allow' &&
+		c.get('banip', 'global', 'ban_allowlistonly') != '1';
+	const ports = through ? join(' ', wireguard_ports(c)) : '';
+	const changed = length(own) != length(flags);
+	const update = (c.get('banip', 'global', 'ban_wgports') ?? '') != ports;
+	if (changed) {
+		const ok = length(own) ? c.set('banip', 'global', 'ban_allowflag', join(' ', own)) :
+			c.delete('banip', 'global', 'ban_allowflag');
+		if (!ok)
+			return null;
+	}
+	if (update) {
+		const ok = ports != '' ? c.set('banip', 'global', 'ban_wgports', ports) :
+			c.delete('banip', 'global', 'ban_wgports');
+		if (!ok)
+			return null;
+	}
+	if ((changed || update) && !c.commit('banip'))
+		return null;
+
+	// Keep the migration markers until the rule changes are on disk.
+	const migrating = length(managed) > 0 || udp != null;
+	if (migrating) {
+		if (length(managed) && !c.delete('milkflint', 'banip', 'managed_ports'))
+			return null;
+		if (udp != null && !c.delete('milkflint', 'banip', 'managed_udp'))
+			return null;
+		if (!c.commit('milkflint'))
+			return null;
+	}
+	return changed || update || migrating;
 };
 
 // Devices with the router's pages open now (connections to its web

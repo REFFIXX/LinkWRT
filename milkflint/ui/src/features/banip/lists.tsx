@@ -80,13 +80,13 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
       aliveRef.current = false;
     };
   }, []);
-  const applyLoaded = (id: number, p: Promise<{ text: string; tooBig: boolean }>): void => {
+  const applyLoaded = (id: number, p: Promise<{ text: string; tooBig: boolean }>, submitted?: string): void => {
     p.then(
       (r) => {
         if (!aliveRef.current || id !== reqRef.current) return;
         setLoadError(undefined);
         setSaved(r.text);
-        setText(r.text);
+        setText((current) => (submitted === undefined || current === submitted ? r.text : current));
         setTooBig(r.tooBig);
       },
       (err: unknown) => {
@@ -95,8 +95,8 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
       },
     );
   };
-  const load = (): void => {
-    applyLoaded(++reqRef.current, getList(list));
+  const load = (submitted?: string): void => {
+    applyLoaded(++reqRef.current, getList(list), submitted);
   };
   useEffect(() => {
     let active = true;
@@ -144,7 +144,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
                 ? `In effect now: ${String(r.added ?? 0)} added, ${String(r.removed ?? 0)} removed from the loaded lists.`
                 : 'Saved. banIP reads it at its next start.',
         });
-        load();
+        load(text);
         onSaved();
       },
       (err: unknown) => {

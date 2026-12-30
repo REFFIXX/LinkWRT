@@ -10,12 +10,8 @@
 //   turned off, a running banIP is stopped (its table goes);
 // - the update schedule (milkflint.banip: schedule, time, day) as a marked
 //   block of root's crontab, while banIP is on;
-// - WireGuard's listen ports in ban_allowflag only when
-//   milkflint.banip.wg_through is 1 and country mode is block. Off means a
-//   phone in a blocked country cannot connect. Allow-only never adds them.
-//   What LinkWRT added is remembered (milkflint.banip.managed_ports,
-//   managed_udp) and taken out again, the rest is the user's; banIP
-//   restarts when they change (its chains have them);
+// - an optional UDP exception on local WAN input for enabled WireGuard
+//   listeners. Never add it in country allow or allowlist-only mode.
 // - Allow only these countries as table inet milkflint_geo (input and
 //   forward, priority -90). It drops new inbound packets on the WAN whose
 //   source is not in the selected countries. LAN and outbound stay open.
@@ -83,55 +79,6 @@ function service() {
 	// back from access point mode (or turned on by hand): it starts
 	else if (wanted && !b.running())
 		system('/usr/libexec/milkflint/banip-action start > /dev/null 2>&1 &');
-}
-
-function allowflag() {
-	const allow = (c.get('milkflint', 'banip', 'country_mode') ?? 'block') == 'allow';
-	const through = c.get('milkflint', 'banip', 'wg_through') == '1';
-	const ports = (allow || !through) ? [] : b.wireguard_ports(c);
-	const managed = b.as_list(c.get('milkflint', 'banip', 'managed_ports'));
-	const managed_udp = c.get('milkflint', 'banip', 'managed_udp') == '1';
-	const now = b.as_list(c.get('banip', 'global', 'ban_allowflag'));
-	// the user's own: without what LinkWRT added before
-	const own = filter(now, (t) => !(index(managed, t) >= 0 || (t == 'udp' && managed_udp)));
-	let udp = false;
-	const want = [ ...own ];
-	if (length(ports)) {
-		if (index(own, 'udp') < 0) {
-			push(want, 'udp');
-			udp = true;
-		}
-		for (let p in ports)
-			if (index(want, p) < 0)
-				push(want, p);
-	}
-	// protocols first, as banIP's own examples have them
-	const protos = filter(want, (t) => t == 'tcp' || t == 'udp');
-	const rest = filter(want, (t) => t != 'tcp' && t != 'udp');
-	const text = join(' ', [ ...protos, ...rest ]);
-	const added = filter(ports, (p) => index(own, p) < 0);
-	let changed = false;
-	if (text != join(' ', now)) {
-		if (text == '')
-			c.delete('banip', 'global', 'ban_allowflag');
-		else
-			c.set('banip', 'global', 'ban_allowflag', text);
-		c.commit('banip');
-		changed = true;
-	}
-	if (join(' ', added) != join(' ', managed) || udp != managed_udp) {
-		if (c.get('milkflint', 'banip') == null)
-			c.set('milkflint', 'banip', 'banip');
-		if (length(added))
-			c.set('milkflint', 'banip', 'managed_ports', added);
-		else
-			c.delete('milkflint', 'banip', 'managed_ports');
-		c.set('milkflint', 'banip', 'managed_udp', udp ? '1' : '0');
-		c.commit('milkflint');
-	}
-	// its chains have the ports: a restart, once a run in progress is done
-	if (changed && wanted && b.running())
-		system('/usr/libexec/milkflint/banip-action restart > /dev/null 2>&1 &');
 }
 
 function networks() {
@@ -358,7 +305,8 @@ function geo(refresh) {
 	let input_rules;
 	let forward_rules;
 	if (mode == 'block') {
-		const through = c.get('milkflint', 'banip', 'wg_through') == '1';
+		const through = c.get('milkflint', 'banip', 'wg_through') == '1' &&
+			c.get('banip', 'global', 'ban_allowlistonly') != '1';
 		const wg_ports = through ? b.wireguard_ports(c) : [];
 		const base = '    ct state established,related accept\n' + `    iifname != { ${join(', ', devs)} } accept\n`;
 		const wg_rule = length(wg_ports) ? `    udp dport { ${join(', ', wg_ports)} } accept\n` : '';
@@ -372,20 +320,25 @@ function geo(refresh) {
 	}
 	text += `  chain input {\n    type filter hook input priority -90; policy accept;\n${input_rules}  }\n`;
 	text += `  chain forward {\n    type filter hook forward priority -90; policy accept;\n${forward_rules}  }\n}\n`;
-	const fd = popen('cat > /tmp/milkflint-geo.nft', 'w');
-	fd?.write(text);
-	fd?.close();
-	if (system('nft -f /tmp/milkflint-geo.nft') != 0)
+	const fd = popen('nft -f -', 'w');
+	const all = fd?.write(text) === length(text);
+	const rc = fd?.close();
+	if (!all || rc !== 0)
 		system('logger -t milkflint-banip "The country rules could not be loaded"');
 }
 
 if (what == 'all') {
 	if (wanted)
 		forget_lines();
+	const changed = b.sync_wireguard(c);
+	if (changed == null)
+		system([ 'logger', '-t', 'milkflint-banip', 'Could not save WireGuard exceptions. Check the banIP settings.' ]);
+	const restart = changed && wanted && b.running();
 	service();
 	crontab();
 	if (wanted) {
-		allowflag();
+		if (restart)
+			system('/usr/libexec/milkflint/banip-action restart > /dev/null 2>&1 &');
 		lines();
 	}
 	geo(false);

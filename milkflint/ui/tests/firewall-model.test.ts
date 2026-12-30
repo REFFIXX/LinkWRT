@@ -173,6 +173,7 @@ test('what’s typed: ports, addresses, MACs and lists', () => {
   for (const v of ['1.2.3.4', '1.2.3.4/32', '10.0.0.0/8', 'fd00::1', 'fd00::/8', '::ffff:1.2.3.4']) assert.ok(isAddress(v), v);
   for (const v of ['1.2.3', '1.2.3.256', '1.2.3.4/33', 'fd00::/129', '1.2.3.4/1/2', 'fd00::1::2', 'host.example.com', ''])
     assert.ok(!isAddress(v), v);
+  for (const v of ['12345::', '1:2:3', '::::', '1::2::3/64', '::ffff:192.168.10.999']) assert.ok(!isAddress(v), v);
   assert.ok(isMac('AA:bb:CC:dd:EE:ff'));
   for (const v of ['aa:bb:cc:dd:ee', 'aa-bb-cc-dd-ee-ff', 'gg:bb:cc:dd:ee:ff']) assert.ok(!isMac(v), v);
   assert.deepEqual(splitList(' 1.2.3.4, 5.6.7.8\n9.9.9.9,,'), ['1.2.3.4', '5.6.7.8', '9.9.9.9']);
