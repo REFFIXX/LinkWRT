@@ -15,17 +15,25 @@ switching() {
 	[ "$(jsonfilter -i "$STATE" -e @.state 2> /dev/null)" = switching ]
 }
 
+# The RPC must still report a switch in progress while this process restores the backup.
+echo "$PID $$" > /tmp/milkflint/mode-watchdog
 while kill -0 "$PID" 2> /dev/null; do
 	sleep 2
 done
 switching || exit 0
+[ "$(jsonfilter -i "$STATE" -e @.pid 2> /dev/null)" = "$PID" ] || exit 0
 [ -f "$COPY/.complete" ] || exit 0
 
+error=interrupted
 for c in $CONFIGS; do
-	if [ -f "$COPY/$c" ]; then
-		cp "$COPY/$c" "/etc/config/$c"
+	if [ -f "$COPY/$c.absent" ]; then
+		rm -f "/etc/config/$c" || error="restore failed"
 	else
-		rm -f "/etc/config/$c"
+		tmp="/etc/config/$c.milkflint-tmp"
+		cp -p "$COPY/$c" "$tmp" && mv -f "$tmp" "/etc/config/$c" || {
+			rm -f "$tmp"
+			error="restore failed"
+		}
 	fi
 done
 sync
@@ -34,13 +42,26 @@ reload_config
 for c in network dhcp firewall sqm upnpd wireless; do
 	ubus call service event "{\"type\":\"config.change\",\"data\":{\"package\":\"$c\"}}"
 done
-logger -t mode-switch "the switch stopped halfway: the previous mode is back"
+[ ! -x /usr/libexec/milkflint/sqm-sync ] || /usr/libexec/milkflint/sqm-sync
+for svc in $(jsonfilter -i "$STATE" -e '@.services_on[*]' 2>/dev/null); do
+	case "$svc" in
+		firewall|dnsmasq|odhcpd)
+			"/etc/init.d/$svc" stop
+			"/etc/init.d/$svc" disable || error="restore failed"
+			;;
+	esac
+done
+if [ "$error" = interrupted ]; then
+	logger -t mode-switch "The worker stopped. Restored the previous settings."
+else
+	logger -t mode-switch "The worker stopped. Could not restore all settings."
+fi
 ucode -e "
 	import { readfile, rename, writefile } from 'fs';
 	let s = json(readfile('$STATE') ?? '{}') ?? {};
 	s.state = 'failed';
 	s.mode = s.from;
-	s.error = 'the switch stopped halfway';
+	s.error = '$error';
 	s.finished = time();
 	writefile('$STATE.tmp', sprintf('%J', s));
 	rename('$STATE.tmp', '$STATE');

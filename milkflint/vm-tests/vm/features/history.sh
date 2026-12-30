@@ -21,7 +21,8 @@ check() {
 	want "a save is a step" '[ -n "$id" ]' 2
 	want "it says what changed" 'ubus call milkflint.history changes "{\"id\":$id}" | grep -q vm-history' 2
 	want "it goes back" 'ubus call milkflint.history go_back "{\"id\":$id}" | grep -q "\"ok\": true"' 2
-	ubus call milkflint.undo confirm >/dev/null
+	pending=$(ubus call milkflint.undo status | jsonfilter -e '@.id')
+	ubus call milkflint.undo confirm "{\"id\":\"$pending\"}" >/dev/null
 	is system.@system[0].hostname "$old"
 	# the other tests need the old name, also when this one failed
 	if [ "$(uci -q get system.@system[0].hostname)" != "$old" ]; then

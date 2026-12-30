@@ -50,8 +50,8 @@ export function load() {
 };
 
 // Seconds until the change is undone, or null if none waits.
-export function left() {
-	const s = load();
+export function left(snapshot) {
+	const s = snapshot ?? load();
 	return s && s.boot == boot() ? max(0, s.until - uptime()) : null;
 };
 
@@ -69,16 +69,30 @@ export function arm(configs, seconds, trial) {
 	if (!access(DIR) && !mkdir(DIR, 0o700))
 		return null;
 	chmod(DIR, 0o700);
-	for (let name in configs)
-		if (!put(`${DIR}/${name}`, readfile(`/etc/config/${name}`) ?? '')) {
+	const missing = [];
+	for (let name in configs) {
+		const text = readfile(`/etc/config/${name}`);
+		if (text == null) {
+			const entries = lsdir('/etc/config');
+			if (entries != null && index(entries, name) < 0) {
+				push(missing, name);
+				continue;
+			}
+		}
+		if (text == null || !put(`${DIR}/${name}`, text)) {
 			clear();
 			return null;
 		}
+	}
 	// a new change: word of an older one that went back is out of date
 	unlink(UNDONE);
-	const id = `${boot()}-${uptime()}-${time()}`;
+	const id = trim(readfile('/proc/sys/kernel/random/uuid') ?? '');
+	if (id == '') {
+		clear();
+		return null;
+	}
 	// last: without this file there is nothing to undo
-	if (!put(STATE, sprintf('%J', { id, configs, trial: trial === true, until: uptime() + seconds, boot: boot(), release: release() }))) {
+	if (!put(STATE, sprintf('%J', { id, configs, missing, trial: trial === true, until: uptime() + seconds, boot: boot(), release: release() }))) {
 		clear();
 		return null;
 	}
@@ -87,21 +101,33 @@ export function arm(configs, seconds, trial) {
 	return id;
 };
 
+// The command can fail before the timer has even started.
+export function start_timer(id) {
+	return system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/undo-timer', '--', id ]) == 0;
+};
+
 // Back now, and not at the end of the time: the timer sees it within a second.
-export function hurry() {
+export function hurry(expected) {
 	const s = load();
-	return s != null && put(STATE, sprintf('%J', { ...s, until: 0 }));
+	return s != null && s.trial === true && s.id === expected && put(STATE, sprintf('%J', { ...s, until: 0 }));
 };
 
 // The old files back; the names of those that differed.
-export function undo() {
+export function undo(expected) {
 	const s = load();
-	if (!s)
+	if (!s || (expected != null && s.id !== expected))
 		return [];
 	const back = [];
 	for (let name in s.configs) {
-		const text = match(name, NAME) ? readfile(`${DIR}/${name}`) : null;
-		if (text == null || text == (readfile(`/etc/config/${name}`) ?? ''))
+		if (!match(name, NAME))
+			continue;
+		if (index(s.missing ?? [], name) >= 0) {
+			if (unlink('/etc/config/' + name))
+				push(back, name);
+			continue;
+		}
+		const text = readfile(DIR + '/' + name);
+		if (text == null || text === readfile(`/etc/config/${name}`))
 			continue;
 		if (put(`/etc/config/${name}`, text))
 			push(back, name);
@@ -135,5 +161,5 @@ export function after_boot() {
 		clear();
 		return [];
 	}
-	return undo();
+	return undo(s.id);
 };

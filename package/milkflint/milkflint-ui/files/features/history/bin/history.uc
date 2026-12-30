@@ -274,17 +274,21 @@ export function go_back(id) {
 		for (let n in configs) {
 			unlink(`/tmp/.uci/${n}`);
 			if (target[n] == null ? !unlink(`/etc/config/${n}`) : !put(`/etc/config/${n}`, target[n])) {
-				undo.undo();
+				undo.undo(armed);
 				armed = null;
 				return { error: 'The router could not write the settings, so the old ones are back.' };
 			}
 		}
 		system([ 'sync' ]);
 		note_now('history');
-		return { ok: true, configs, seconds };
+		return { ok: true, configs, seconds, undo_id: armed };
 	});
 	// after the lock: this one runs until somebody confirms, and it needs the lock itself
-	if (armed != null)
-		system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/undo-timer', '--', armed ]);
+	if (armed != null && !undo.start_timer(armed)) {
+		const back = undo.undo(armed);
+		if (length(back))
+			note('undo');
+		return { error: 'The router could not start the undo timer. Check the current settings.' };
+	}
 	return done ?? { error: 'The history is busy. Try again in a moment.' };
 };

@@ -28,9 +28,10 @@
 // firewall. Without kept router settings it puts OpenWrt's defaults back.
 'use strict';
 
-import { access, chmod, mkdir, popen, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
+import { access, chmod, mkdir, popen, readfile, readlink, rename, unlink, writefile } from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
+import { wan_device_info, wan_queues } from '/usr/libexec/milkflint/mode-ports.uc';
 
 const DIR = '/tmp/milkflint';
 const STATE = DIR + '/mode.json';
@@ -47,8 +48,8 @@ const LAN_ADDRESSING = [ 'ipaddr', 'netmask', 'gateway', 'dns', 'broadcast', 'ip
 let st;
 
 function save() {
-	writefile(`${STATE}.tmp`, sprintf('%J', st));
-	rename(`${STATE}.tmp`, STATE);
+	const text = sprintf('%J', st);
+	return writefile(`${STATE}.tmp`, text) == length(text) && rename(`${STATE}.tmp`, STATE);
 }
 
 function log(msg) {
@@ -56,38 +57,6 @@ function log(msg) {
 }
 
 const as_list = (v) => (type(v) == 'array') ? v : ((v != null) ? split(v, /\s+/) : []);
-
-function wan_device_info(c) {
-	let board;
-	try {
-		board = json(readfile('/etc/board.json') ?? '{}');
-	}
-	catch (e) {
-		board = {};
-	}
-	const dev = c.get('network', 'wan', 'device') ?? board?.network?.wan?.device;
-	if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9][A-Za-z0-9_.-]*$/s))
-		return null;
-	let base = dev;
-	const vm = match(dev, /^([A-Za-z0-9_-]+)\.([0-9]+)$/s);
-	if (vm) {
-		const vid = +vm[2];
-		if (vid < 1 || vid > 4094)
-			return null;
-		base = vm[1];
-	}
-	else if (index(dev, '.') >= 0) {
-		return null;
-	}
-	// the switch hangs on this one inside the router (DSA): no cable goes in
-	if (access(`/sys/class/net/${base}/dsa/tagging`))
-		return null;
-	return { device: dev, port: base, vlan: vm ? +vm[2] : null };
-}
-
-function wan_port(c) {
-	return wan_device_info(c)?.port ?? null;
-}
 
 function count_custom_vlans(c) {
 	let count = 0;
@@ -171,15 +140,68 @@ function commit(c, target) {
 	const others = filter(CONFIGS, (cfg) => cfg != SAVED);
 	for (let part in (target == 'ap') ? [ [ SAVED ], others ] : [ others, [ SAVED ] ]) {
 		for (let cfg in part)
-			if (access(`/etc/config/${cfg}`))
-				c.commit(cfg);
-		system('sync');
+			if (access(`/etc/config/${cfg}`) && !c.commit(cfg))
+				return false;
+		if (system('sync') != 0)
+			return false;
+	}
+	return true;
+}
+
+// A second DHCP server can still answer on a guest or tagged network.
+// Save just the options we change. Keep unrelated edits made in AP mode.
+const PAUSED = { ignore: '1', dhcpv6: 'disabled', ra: 'disabled', ndp: 'disabled' };
+
+function pause_pools(c) {
+	const pools = [];
+	c.foreach('dhcp', 'dhcp', (s) => {
+		const name = s['.name'], iface = s.interface ?? name;
+		if (name == 'lan' || iface == 'wan' || iface == 'wan6' || s.master == '1' ||
+		    c.get('network', iface) != 'interface')
+			return;
+		if (s.ignore == '1' && s.dhcpv6 != 'server' && s.ra != 'server' && s.ndp != 'relay')
+			return;
+		const saved = `pool_${name}`;
+		c.delete(SAVED, saved);
+		c.set(SAVED, saved, 'dhcp');
+		c.set(SAVED, saved, 'interface', iface);
+		for (let key in keys(PAUSED))
+			if (s[key] != null)
+				c.set(SAVED, saved, key, s[key]);
+		push(pools, name);
+	});
+	set_list(c, SAVED, 'mode', 'pools', pools);
+	for (let name in pools)
+		for (let key, value in PAUSED)
+			c.set('dhcp', name, key, value);
+}
+
+function restore_pools(c, pools) {
+	for (let name in as_list(pools)) {
+		const saved = `pool_${name}`;
+		const iface = c.get(SAVED, saved, 'interface');
+		const current = c.get_all('dhcp', name);
+		if (iface != null && current?.['.type'] == 'dhcp' && (current.interface ?? name) == iface &&
+		    c.get('network', iface) == 'interface') {
+			for (let key, paused in PAUSED) {
+				if (current[key] != paused)
+					continue;
+				const value = c.get(SAVED, saved, key);
+				if (value == null)
+					c.delete('dhcp', name, key);
+				else
+					c.set('dhcp', name, key, value);
+			}
+		}
+		c.delete(SAVED, saved);
 	}
 }
 
 function to_ap(req) {
-	if (!access(`/etc/config/${SAVED}`))
-		writefile(`/etc/config/${SAVED}`, '');
+	const saved = `/etc/config/${SAVED}`;
+	// The saved WAN section can include PPPoE credentials.
+	if ((!access(saved) && writefile(saved, '') == null) || !chmod(saved, 0o600))
+		return 'backup failed';
 	const c = cursor();
 	const wan = wan_device_info(c);
 	const port = wan?.port ?? null;
@@ -198,28 +220,14 @@ function to_ap(req) {
 	for (let s in [ 'lan', 'wan', 'wan6' ])
 		copy(c, 'network', s, SAVED, `network_${s}`);
 	copy(c, 'dhcp', 'lan', SAVED, 'dhcp_lan');
-	const extra_dhcp = [];
-	c.foreach('dhcp', 'dhcp', (d) => {
-		const name = d['.name'];
-		if (name == 'lan' || d.ignore == '1')
-			return;
-		if (copy(c, 'dhcp', name, SAVED, `dhcp_${name}`))
-			push(extra_dhcp, name);
-	});
 	c.delete(SAVED, 'mode');
 	c.set(SAVED, 'mode', 'mode');
-	set_list(c, SAVED, 'mode', 'extra_dhcp', extra_dhcp);
 	const ports = as_list(c.get('network', brsec, 'ports'));
 	c.set(SAVED, 'mode', 'bridge', brsec);
 	set_list(c, SAVED, 'mode', 'ports', ports);
 	c.set(SAVED, 'mode', 'port', port);
 	c.set(SAVED, 'mode', 'wan_device', wan_dev);
-	const queues = [];
-	const wanProto = c.get('network', 'wan', 'proto');
-	c.foreach('sqm', 'queue', (q) => {
-		if (q.enabled == '1' && (q.interface == port || q.interface == wan_dev || index(q.interface ?? '', port + '.') == 0 || (wanProto == 'pppoe' && q.interface == 'pppoe-wan')))
-			push(queues, q['.name']);
-	});
+	const queues = wan_queues(c, port);
 	set_list(c, SAVED, 'mode', 'sqm', queues);
 	if (fw != null && c.get('firewall', fw, 'flow_offloading_hw') == '1') {
 		c.set(SAVED, 'mode', 'hw_offload', '1');
@@ -233,6 +241,7 @@ function to_ap(req) {
 			push(wifi, w['.name']);
 	});
 	set_list(c, SAVED, 'mode', 'wifi', wifi);
+	pause_pools(c);
 
 	// avoid duplicate MACs on br-lan if the former WAN port overrides macaddr
 	// to match br-lan or another port already in br-lan
@@ -290,14 +299,6 @@ function to_ap(req) {
 		c.set('dhcp', 'lan', 'ra', 'disabled');
 		c.set('dhcp', 'lan', 'ndp', 'disabled');
 	}
-	for (let name in extra_dhcp) {
-		if (c.get('dhcp', name) == null)
-			continue;
-		c.set('dhcp', name, 'ignore', '1');
-		c.set('dhcp', name, 'dhcpv6', 'disabled');
-		c.set('dhcp', name, 'ra', 'disabled');
-		c.set('dhcp', name, 'ndp', 'disabled');
-	}
 	if (fw != null)
 		c.set('firewall', fw, 'flow_offloading_bridge', req.bridge_offload ? '1' : '0');
 	for (let q in queues)
@@ -310,8 +311,7 @@ function to_ap(req) {
 	for (let w in wifi)
 		c.set('wireless', w, 'disabled', '1');
 	set_mode(c, 'ap');
-	commit(c, 'ap');
-	return null;
+	return commit(c, 'ap') ? null : 'save failed';
 }
 
 // router mode as OpenWrt sets it up, where nothing was kept
@@ -373,6 +373,8 @@ function to_router() {
 		c.set('dhcp', 'lan', 'ra_slaac', '1');
 		c.set('dhcp', 'lan', 'ra_flags', [ 'managed-config', 'other-config' ]);
 	}
+	restore_pools(c, m?.pools);
+	// Older saved router settings contain full sections.
 	for (let name in as_list(m?.extra_dhcp)) {
 		const iface = c.get(SAVED, `dhcp_${name}`, 'interface') ?? name;
 		if (c.get('dhcp', name) != null && c.get('network', iface) != null)
@@ -408,8 +410,7 @@ function to_router() {
 	set_mode(c, 'router');
 	for (let s in [ 'network_lan', 'network_wan', 'network_wan6', 'dhcp_lan', 'mode' ])
 		c.delete(SAVED, s);
-	commit(c, 'router');
-	return null;
+	return commit(c, 'router') ? null : 'save failed';
 }
 
 // what a router needs that OpenWrt's access point recipe turns off: on and
@@ -417,36 +418,42 @@ function to_router() {
 const ROUTER_SERVICES = [ 'firewall', 'dnsmasq', 'odhcpd' ];
 
 function services_on() {
-	const turned = [];
-	for (let svc in ROUTER_SERVICES) {
+	const installed = filter(ROUTER_SERVICES, (svc) => access(`/etc/init.d/${svc}`));
+	st.services_on = filter(installed, (svc) => system([ `/etc/init.d/${svc}`, 'enabled' ]) != 0);
+	if (!save())
+		return false;
+	for (let svc in installed) {
 		const init = `/etc/init.d/${svc}`;
-		if (!access(init))
-			continue;
-		if (system([ init, 'enabled' ]) != 0) {
-			system([ init, 'enable' ]);
-			push(turned, svc);
-		}
+		if (svc in st.services_on && system([ init, 'enable' ]) != 0)
+			return false;
 		system([ init, 'start' ]);
 	}
-	return turned;
+	return true;
 }
 
 function services_back(turned) {
+	let ok = true;
 	for (let svc in turned ?? []) {
 		system([ `/etc/init.d/${svc}`, 'stop' ]);
-		system([ `/etc/init.d/${svc}`, 'disable' ]);
+		if (system([ `/etc/init.d/${svc}`, 'disable' ]) != 0)
+			ok = false;
 	}
+	return ok;
 }
 
 function copy_configs() {
-	system([ 'rm', '-rf', COPY ]);
-	mkdir(COPY);
+	if (system([ 'rm', '-rf', COPY ]) != 0 || !mkdir(COPY, 0o700))
+		return false;
 	for (let cfg in CONFIGS) {
-		const text = readfile(`/etc/config/${cfg}`);
-		if (text != null)
-			writefile(`${COPY}/${cfg}`, text);
+		const path = `/etc/config/${cfg}`;
+		if (access(path)) {
+			if (system([ 'cp', '-p', path, `${COPY}/${cfg}` ]) != 0)
+				return false;
+		}
+		else if (writefile(`${COPY}/${cfg}.absent`, '1') != 1)
+			return false;
 	}
-	writefile(`${COPY}/.complete`, '');
+	return writefile(`${COPY}/.complete`, 'ok') == 2;
 }
 
 // the services apply the configs as they are now. reload_config alone tells
@@ -480,22 +487,37 @@ function apply() {
 		system('/etc/init.d/milkflint-upnp start >/dev/null 2>&1');
 }
 
+// Remove a file only if the backup explicitly says it did not exist.
 function put_back() {
+	let ok = true;
 	for (let cfg in CONFIGS) {
-		const text = readfile(`${COPY}/${cfg}`);
 		const path = `/etc/config/${cfg}`;
-		if (text != null) {
-			// a full disk: half a file must not replace the settings
-			if (writefile(`${path}.tmp`, text) == length(text) && chmod(`${path}.tmp`, stat(path)?.mode ?? 0o600))
-				rename(`${path}.tmp`, path);
-			else
-				unlink(`${path}.tmp`);
+		if (access(`${COPY}/${cfg}.absent`)) {
+			if (access(path) && !unlink(path))
+				ok = false;
 		}
-		else
-			unlink(path);
+		else {
+			const tmp = `${path}.milkflint-tmp`;
+			if (system([ 'cp', '-p', `${COPY}/${cfg}`, tmp ]) != 0 ||
+			    system([ 'fsync', tmp ]) != 0 || !rename(tmp, path)) {
+				unlink(tmp);
+				ok = false;
+			}
+		}
 	}
-	system('sync');
+	if (system('sync') != 0)
+		ok = false;
 	apply();
+	return ok;
+}
+
+function rollback(reason) {
+	const files = put_back();
+	const restored = services_back(st.services_on) && files;
+	st = { ...st, state: 'failed', mode: st.from, error: restored ? reason : 'restore failed', finished: time() };
+	save();
+	log(`Mode switch failed (${reason}). ${restored ? 'Restored the previous settings.' : 'Could not restore all settings.'}`);
+	exit(1);
 }
 
 function addressing(bus) {
@@ -555,26 +577,23 @@ if (!(req?.mode in [ 'ap', 'router' ])) {
 }
 const target = req.mode;
 const from = (target == 'ap') ? 'router' : 'ap';
-st = { state: 'switching', target, from, started: time(), pid };
-save();
+st = { state: 'switching', target, from, started: req.started ?? time(), pid };
 
-copy_configs();
-system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/mode-switch-watchdog', '--', `${pid}` ]);
-log(`switching to ${target == 'ap' ? 'access point' : 'router'} mode`);
-
-const err = (target == 'ap') ? to_ap(req) : to_router();
-if (err != null) {
-	put_back();
-	st = { ...st, state: 'failed', mode: from, error: err, finished: time() };
+// A failed backup must leave the running configuration untouched.
+if (!save() || !copy_configs() ||
+    system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/mode-switch-watchdog', '--', `${pid}` ]) != 0) {
+	st = { ...st, state: 'failed', mode: from, error: 'backup failed', finished: time() };
 	save();
-	log(`not switched: ${err}`);
 	exit(1);
 }
+log(`Switching to ${target == 'ap' ? 'access point' : 'router'} mode.`);
+
+const err = (target == 'ap') ? to_ap(req) : to_router();
+if (err != null)
+	rollback(err);
 apply();
-if (target == 'router') {
-	st.services_on = services_on();
-	save();
-}
+if (target == 'router' && !services_on())
+	rollback('service failed');
 
 const bus = connect();
 const deadline = time() + WAIT_S[target];
@@ -587,19 +606,8 @@ while (time() < deadline) {
 }
 bus?.disconnect();
 
-if (got == null) {
-	put_back();
-	services_back(st.services_on);
-	st = {
-		...st, state: 'failed', mode: from, finished: time(),
-		error: (target == 'ap') ?
-			`no address and gateway from the main router within ${WAIT_S.ap} s` :
-			`the LAN didn't come up within ${WAIT_S.router} s`,
-	};
-	save();
-	log(`back in ${from == 'ap' ? 'access point' : 'router'} mode: ${st.error}`);
-	exit(1);
-}
+if (got == null)
+	rollback(target == 'ap' ? 'gateway timeout' : 'LAN timeout');
 
 st = { ...st, state: 'done', mode: target, finished: time(), address: got.ipaddr, prefix: got.prefix, gateway: got.gateway };
 save();

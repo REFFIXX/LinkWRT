@@ -92,12 +92,12 @@ export function useApply(onApplied?: () => void): {
             trial,
           }
         : usual;
+      let armed: Awaited<ReturnType<typeof armUndo>> = false;
       const watchIt = (): void => {
-        if (plan === undefined) return;
-        if (trial) watchTrial(plan.seconds);
-        else watchUndo(plan.seconds, plan.configs.includes('wireless'));
+        if (plan === undefined || armed === false) return;
+        if (trial) watchTrial(plan.seconds, armed.id);
+        else watchUndo(plan.seconds, plan.configs.includes('wireless'), undefined, armed.id);
       };
-      let armed = false;
       try {
         if (await trialRuns()) {
           setState({ phase: 'failed', message: TRIAL_RUNS });
@@ -115,7 +115,7 @@ export function useApply(onApplied?: () => void): {
         const checkFirewall = changes.some((c) => c.config === 'firewall') && (await firewallFault()) === undefined;
         await stage(changes);
         armed = plan !== undefined && (await armUndo(plan));
-        if (trial && !armed) {
+        if (trial && armed === false) {
           await revertAll(plan?.configs ?? []);
           setState({
             phase: 'failed',
@@ -125,7 +125,7 @@ export function useApply(onApplied?: () => void): {
         }
         const applied = checkFirewall ? await applyWithRollback(FIREWALL_ROLLBACK_SECONDS) : await applyUnchecked();
         if (!applied) {
-          if (armed) await cancelUndo();
+          if (armed !== false) await cancelUndo(armed.id);
           const saved = options?.saveFirst !== undefined;
           setState({ phase: 'done', nothingChanged: !saved, note: saved ? options.note : undefined });
           if (saved) onApplied?.();
@@ -135,13 +135,13 @@ export function useApply(onApplied?: () => void): {
           const fault = await firewallFault();
           if (fault !== undefined) {
             await rollback();
-            if (armed) await cancelUndo();
+            if (armed !== false) await cancelUndo(armed.id);
             setState({ phase: 'failed', message: `The firewall couldn’t load this (${fault}), so it was undone.` });
             return false;
           }
           await confirm();
         }
-        if (armed) watchIt();
+        if (armed !== false) watchIt();
         if (options?.after !== undefined) {
           try {
             await options.after();
@@ -168,7 +168,7 @@ export function useApply(onApplied?: () => void): {
         return true;
       } catch (err) {
         // the router may have applied it and be out of reach now
-        if (armed) watchIt();
+        if (armed !== false) watchIt();
         setState({ phase: 'failed', message: errorMessage(err) });
         return false;
       }
@@ -190,7 +190,7 @@ export function useApply(onApplied?: () => void): {
       // the page at the new address confirms (resumeUndo), as this one can't reach it
       const undo = plan !== undefined && (await armUndo(plan));
       await applyUnchecked();
-      setState({ phase: 'moved', url: newUrl, undoMinutes: undo ? Math.round(plan.seconds / 60) : undefined });
+      setState({ phase: 'moved', url: newUrl, undoMinutes: undo !== false ? Math.round(plan.seconds / 60) : undefined });
     } catch (err) {
       setState({ phase: 'failed', message: errorMessage(err) });
     }

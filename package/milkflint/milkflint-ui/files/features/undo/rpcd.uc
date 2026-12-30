@@ -12,7 +12,8 @@ return {
 				let undone = null;
 				try { undone = json(readfile(undo.UNDONE) ?? 'null'); }
 				catch (e) { undone = null; }
-				return { left: undo.left(), trial: undo.load()?.trial === true, undone };
+				const s = undo.load();
+				return { left: s ? undo.left(s) : null, id: s?.id ?? null, trial: s?.trial === true, undone };
 			}
 		},
 		arm: {
@@ -30,27 +31,33 @@ return {
 				const id = undo.arm(configs, seconds, req.args.trial === true);
 				if (id == null)
 					return { error: 'The router could not keep a copy of the settings.' };
-				system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/undo-timer', '--', id ]);
-				return { armed: true };
+				if (!undo.start_timer(id)) {
+					if (undo.load()?.id === id)
+						undo.clear();
+					return { error: 'The router could not start the undo timer.' };
+				}
+				return { armed: true, id };
 			}
 		},
 		// the person doesn't want what they tried
 		revert: {
-			call: function() {
-				return { ok: undo.load()?.trial === true && undo.hurry() };
+			args: { id: '' },
+			call: function(req) {
+				return { ok: undo.hurry(req.args.id) };
 			}
 		},
 		// keep: the person's own word. Without it, a change on trial stays on trial.
 		// in_time: false if there was nothing to confirm any more
 		confirm: {
-			args: { keep: false },
+			args: { id: '', keep: false },
 			call: function(req) {
 				const s = undo.load();
-				if (s?.trial === true && req.args.keep !== true)
+				if (!s || !s.id || req.args.id !== s.id)
+					return { in_time: false };
+				if (s.trial === true && req.args.keep !== true)
 					return { in_time: true, trial: true };
-				const in_time = s != null;
 				undo.clear();
-				return { in_time };
+				return { in_time: true };
 			}
 		},
 		seen: {

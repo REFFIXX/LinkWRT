@@ -9,6 +9,7 @@
 import { access, glob, mkdir, readfile, rename, writefile } from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
+import { wan_device_info, wan_port } from '/usr/libexec/milkflint/mode-ports.uc';
 
 const DIR = '/tmp/milkflint';
 const STATE = DIR + '/mode.json';
@@ -29,7 +30,20 @@ function alive(pid) {
 	return type(pid) == 'int' && index(readfile(`/proc/${pid}/cmdline`) ?? '', 'mode-switch') >= 0;
 }
 
-const switching = (s) => s?.state == 'switching' && (alive(s.pid) || (s.pid == null && (time() - (s.started ?? 0)) < 10));
+function switching(s) {
+	if (s?.state != 'switching')
+		return false;
+	if (s.pid != null) {
+		if (alive(s.pid))
+			return true;
+		// The watchdog may still be restoring the settings.
+		const watchdog = split(trim(readfile(DIR + '/mode-watchdog') ?? ''), ' ');
+		return +watchdog[0] == s.pid && alive(+watchdog[1]);
+	}
+	// The RPC writes the request just before the worker records its PID.
+	const age = time() - s.started;
+	return type(s.started) == 'int' && age >= 0 && age < 10;
+}
 
 const enabled = (svc) => length(glob(`/etc/rc.d/S*${svc}`) ?? []) > 0;
 
@@ -47,40 +61,6 @@ function handmade_ap(c) {
 // access point mode as this page switched to it, or as set up by hand
 function mode(c) {
 	return (c.get('milkflint', 'mode', 'mode') == 'ap' || handmade_ap(c)) ? 'ap' : 'router';
-}
-
-// the board's WAN port (or VLAN-tagged WAN device base port), which access
-// point mode adds to the LAN bridge
-function wan_device_info(c) {
-	let board;
-	try {
-		board = json(readfile('/etc/board.json') ?? '{}');
-	}
-	catch (e) {
-		board = {};
-	}
-	const dev = c.get('network', 'wan', 'device') ?? board?.network?.wan?.device;
-	if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9][A-Za-z0-9_.-]*$/s))
-		return null;
-	let base = dev;
-	const vm = match(dev, /^([A-Za-z0-9_-]+)\.([0-9]+)$/s);
-	if (vm) {
-		const vid = +vm[2];
-		if (vid < 1 || vid > 4094)
-			return null;
-		base = vm[1];
-	}
-	else if (index(dev, '.') >= 0) {
-		return null;
-	}
-	// the switch hangs on this one inside the router (DSA): no cable goes in
-	if (access(`/sys/class/net/${base}/dsa/tagging`))
-		return null;
-	return { device: dev, port: base, vlan: vm ? +vm[2] : null };
-}
-
-function wan_port(c) {
-	return wan_device_info(c)?.port ?? null;
 }
 
 function count_custom_vlans(c) {
@@ -160,6 +140,8 @@ return {
 				const bus = connect();
 				const m = mode(c);
 				const s = state();
+				const busy = switching(s);
+				const interrupted = !busy && s?.state == 'switching';
 				let defaults = null;
 				c.foreach('firewall', 'defaults', (d) => { defaults ??= d; });
 				const dns = c.get('network', 'lan', 'dns');
@@ -170,8 +152,8 @@ return {
 					// access point mode that this page didn't set up: switching
 					// back gives OpenWrt's router defaults
 					handmade: m == 'ap' && c.get('milkflint', 'mode', 'mode') != 'ap',
-					switching: switching(s),
-					last: s,
+					switching: busy,
+					last: interrupted ? { ...s, state: 'failed', mode: m, finished: s.started ?? time(), error: 'interrupted' } : s,
 					wan_port: wan?.port ?? null,
 					wan_device: wan?.device ?? null,
 					custom_vlans: count_custom_vlans(c),
@@ -228,11 +210,19 @@ return {
 				if (switching(state()))
 					return { error: 'busy' };
 				mkdir(DIR);
-				writefile(REQUEST, sprintf('%J', request));
 				const at = time();
-				writefile(`${STATE}.tmp`, sprintf('%J', { state: 'switching', target: a.mode, started: at }));
-				rename(`${STATE}.tmp`, STATE);
-				system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/mode-switch' ]);
+				const pending = { state: 'switching', target: a.mode, started: at };
+				const args = sprintf('%J', { ...request, started: at });
+				const status = sprintf('%J', pending);
+				if (writefile(REQUEST, args) != length(args) ||
+				    writefile(`${STATE}.tmp`, status) != length(status) ||
+				    !rename(`${STATE}.tmp`, STATE))
+					return { error: 'request failed' };
+				if (system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/mode-switch' ]) != 0) {
+					const error = 'start failed';
+					writefile(STATE, sprintf('%J', { ...pending, state: 'failed', mode: mode(c), finished: time(), error }));
+					return { error };
+				}
 				return { started: true, at, seconds: WAIT_S[a.mode] };
 			}
 		},

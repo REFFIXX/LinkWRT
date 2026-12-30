@@ -43,7 +43,7 @@ export type UndoState =
   /** The router doesn't answer. `until` is by this device's clock. */
   | { phase: 'lost'; until: number; wifi: boolean }
   /** The person tries a change: only they keep it, or it goes back at `until`. */
-  | { phase: 'trial'; until: number; ending: boolean }
+  | { phase: 'trial'; until: number; ending: boolean; id: string | undefined }
   /** The router put the old settings back. */
   | { phase: 'undone'; configs: string[]; trial: boolean };
 
@@ -65,14 +65,21 @@ export function useUndo(): UndoState {
 
 const statusReply = z.object({
   left: z.number().nullable(),
+  id: z.string().nullish(),
   trial: z.boolean().default(false),
   undone: z
     .object({ configs: z.array(z.string()), trial: z.boolean().default(false) })
     .loose()
     .nullable(),
 });
-const confirmChange = (): Promise<{ in_time: boolean }> =>
-  call('milkflint.undo', 'confirm', {}, z.object({ in_time: z.boolean() }));
+// The ID is optional for replies from older routers.
+const confirmChange = (id?: string, keep = false): Promise<{ in_time: boolean }> =>
+  call(
+    'milkflint.undo',
+    'confirm',
+    { ...(id === undefined ? {} : { id }), ...(keep ? { keep: true } : {}) },
+    z.object({ in_time: z.boolean() }),
+  );
 
 // "Try it" was pressed: the next save of the page is one to try
 let wanted = false;
@@ -100,30 +107,36 @@ let watch = 0;
  * Have the router keep a copy before a risky save. A router that can't (its
  * storage is full, say) must not stop the save: then there is no undo, as before.
  */
-export async function armUndo(plan: { configs: string[]; seconds: number; trial?: boolean }): Promise<boolean> {
+export async function armUndo(plan: {
+  configs: string[];
+  seconds: number;
+  trial?: boolean;
+}): Promise<false | { id: string | undefined }> {
   watch++;
-  const reply = await call('milkflint.undo', 'arm', plan, z.object({ armed: z.boolean().optional() }).loose()).catch(
-    () => undefined,
-  );
-  return reply?.armed === true;
+  const reply = await call(
+    'milkflint.undo',
+    'arm',
+    plan,
+    z.object({ armed: z.boolean().optional(), id: z.string().optional() }).loose(),
+  ).catch(() => undefined);
+  return reply?.armed === true ? { id: reply.id } : false;
 }
 
 /** The save failed and the settings are the old ones: nothing to undo. */
-export async function cancelUndo(): Promise<void> {
-  watch++;
-  await call('milkflint.undo', 'confirm', { keep: true }, z.object({ in_time: z.boolean() })).catch(() => undefined);
+export async function cancelUndo(id?: string): Promise<void> {
+  await confirmChange(id, true).catch(() => undefined);
 }
 
 /** The change on trial is in force: count down, and see when the router took it back. */
-export function watchTrial(seconds: number): void {
+export function watchTrial(seconds: number, id?: string): void {
   const mine = ++watch;
   const until = Date.now() + seconds * 1000;
-  setState({ phase: 'trial', until, ending: false });
+  setState({ phase: 'trial', until, ending: false, id });
   const check = async (): Promise<void> => {
     if (mine !== watch) return;
     const s = await call('milkflint.undo', 'status', {}, statusReply).catch(() => undefined);
     if (mine !== watch) return;
-    if (s === undefined || (s.trial && s.left !== null)) {
+    if (s === undefined || (s.trial && s.left !== null && (s.id ?? undefined) === id)) {
       window.setTimeout(() => void check(), RETRY_MS);
       return;
     }
@@ -138,38 +151,42 @@ export function watchTrial(seconds: number): void {
 }
 
 export async function keepTrial(): Promise<void> {
-  const { in_time } = await call('milkflint.undo', 'confirm', { keep: true }, z.object({ in_time: z.boolean() }));
-  if (!in_time) return;
+  if (state.phase !== 'trial') return;
+  const mine = watch;
+  const { in_time } = await confirmChange(state.id, true);
+  if (!in_time || mine !== watch) return;
   watch++;
   setState({ phase: 'idle' });
 }
 
 export async function endTrial(): Promise<void> {
-  await call('milkflint.undo', 'revert', {}, z.object({ ok: z.boolean() }));
-  if (state.phase === 'trial') setState({ ...state, ending: true });
+  if (state.phase !== 'trial') return;
+  const mine = watch;
+  const { ok } = await call(
+    'milkflint.undo',
+    'revert',
+    state.id === undefined ? {} : { id: state.id },
+    z.object({ ok: z.boolean() }),
+  );
+  if (ok && mine === watch) setState({ ...state, ending: true });
 }
 
 /** Confirm once the change is in force and the router still answers. */
-export function watchUndo(seconds: number, wifi: boolean, settleMs = SETTLE_MS): void {
+export function watchUndo(seconds: number, wifi: boolean, settleMs = SETTLE_MS, id?: string): void {
   const mine = ++watch;
   const until = Date.now() + seconds * 1000;
-  // A page that closes, or a phone that locks, confirms at once if it still can: nobody is locked out then.
-  const leaving = (): void => {
-    if (document.visibilityState === 'hidden' && mine === watch) void confirmChange().then(finish, () => undefined);
-  };
+  // The old network can still answer while interfaces restart. Hiding
+  // this tab must never count as a successful connection to the new one.
   const finish = (): void => {
-    document.removeEventListener('visibilitychange', leaving);
     if (mine !== watch) return;
     watch++;
     setState({ phase: 'idle' });
   };
   const check = async (): Promise<void> => {
-    if (mine !== watch) {
-      document.removeEventListener('visibilitychange', leaving);
-      return;
-    }
+    if (mine !== watch) return;
     try {
-      const { in_time } = await confirmChange();
+      const { in_time } = await confirmChange(id);
+      if (mine !== watch) return;
       finish();
       if (!in_time) await lookForUndone();
     } catch {
@@ -178,13 +195,13 @@ export function watchUndo(seconds: number, wifi: boolean, settleMs = SETTLE_MS):
       window.setTimeout(() => void check(), RETRY_MS);
     }
   };
-  document.addEventListener('visibilitychange', leaving);
   window.setTimeout(() => void check(), settleMs);
 }
 
 async function lookForUndone(): Promise<void> {
+  const mine = watch;
   const { undone } = await call('milkflint.undo', 'status', {}, statusReply);
-  if (undone !== null) setState({ phase: 'undone', configs: undone.configs, trial: undone.trial });
+  if (mine === watch && undone !== null) setState({ phase: 'undone', configs: undone.configs, trial: undone.trial });
 }
 
 /**
@@ -193,11 +210,13 @@ async function lookForUndone(): Promise<void> {
  * Being here is the proof that nobody is locked out.
  */
 export async function resumeUndo(): Promise<void> {
+  const mine = watch;
   try {
     const s = await call('milkflint.undo', 'status', {}, statusReply);
+    if (mine !== watch) return;
     if (s.undone !== null) setState({ phase: 'undone', configs: s.undone.configs, trial: s.undone.trial });
-    else if (s.trial && s.left !== null) watchTrial(s.left);
-    else if (s.left !== null && s.left > 0) watchUndo(s.left, false);
+    else if (s.trial && s.left !== null) watchTrial(s.left, s.id ?? undefined);
+    else if (s.left !== null && s.left > 0) watchUndo(s.left, false, undefined, s.id ?? undefined);
   } catch {
     // an older router, or none: the pages say so themselves
   }
@@ -219,7 +238,7 @@ export async function withUndo<T>(configs: string[], save: () => Promise<T>): Pr
   try {
     return await save();
   } finally {
-    if (armed) watchUndo(plan.seconds, configs.includes('wireless'));
+    if (armed !== false) watchUndo(plan.seconds, configs.includes('wireless'), undefined, armed.id);
   }
 }
 

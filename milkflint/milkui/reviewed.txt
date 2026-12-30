@@ -74,3 +74,4 @@ wifi/hotplug.d/ieee80211/35-milkflint-muru-flags               44a7be8d4a0e  doe
 wifi-guest/uci-defaults                                        fe41db486290  not packed; it changes networks
 wifi-roaming/uci-defaults                                      625e0c5282d2  not packed; it changes usteer
 wifi-uplink/init                                               15d8e765e73c  does nothing until the page has joined a network
+mode/uci-defaults                                              ffba174f9b4e  Restricts access to an existing saved router configuration. Does not enable any service.

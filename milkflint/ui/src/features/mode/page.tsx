@@ -444,8 +444,12 @@ function SwitchStatus({
       </Alert>
     );
   }
-  if (progress.phase === 'starting' || (progress.phase === 'started' && last?.state !== 'failed' && last?.state !== 'done')) {
-    const target = progress.target;
+  if (
+    progress.phase === 'starting' ||
+    (progress.phase === 'started' && last?.state !== 'failed' && last?.state !== 'done') ||
+    (progress.phase === 'idle' && status.switching && last?.target !== undefined)
+  ) {
+    const target = progress.phase === 'idle' ? (last?.target ?? status.mode) : progress.target;
     const left = progress.phase === 'started' ? Math.max(0, Math.ceil(progress.seconds - (now - progress.at) / 1000)) : undefined;
     const url = progress.phase === 'started' ? progress.url : undefined;
     return (
@@ -480,19 +484,18 @@ function SwitchStatus({
     return (
       <Alert variant="warning">
         <Undo2Icon />
-        <AlertTitle>Still in {modeName(last.mode ?? last.from ?? 'router')} mode</AlertTitle>
+        <AlertTitle>Current mode is {modeName(status.mode)}</AlertTitle>
         <AlertDescription>
-          The switch to {modeName(last.target ?? 'ap')} mode didn’t work ({last.error ?? 'no reason given'}), so LinkWRT went back
-          to how it was.
+          The switch to {modeName(last.target ?? 'ap')} mode failed. {last.error ?? 'Check the router settings.'}
         </AlertDescription>
       </Alert>
     );
   }
-  if (progress.phase === 'started' && last?.state === 'done') {
+  if (last?.state === 'done' && last.finished !== undefined && status.now - last.finished < RECENT_S) {
     return (
       <Alert variant="success" role="status">
         <CheckCircle2Icon />
-        <AlertTitle>In {modeName(last.mode ?? progress.target)} mode</AlertTitle>
+        <AlertTitle>In {modeName(last.mode ?? status.mode)} mode</AlertTitle>
         {last.address !== undefined && last.address !== null && (
           <AlertDescription>
             At <span className="font-mono">{last.address}</span>.
@@ -512,24 +515,31 @@ export function ModePage(): ReactElement {
   const [live, setLive] = useState<{ status?: ModeStatus; reachable: boolean }>({ reachable: true });
   const [now, setNow] = useState(() => Date.now());
 
-  // while a switch runs: follow it as long as the router answers
-  const following = progress.phase === 'started';
+  const status = live.status ?? data;
+  // Continue following the switch if the user reopens the page while it runs.
+  const started =
+    progress.phase === 'started' ? progress.routerAt : status?.switching === true ? (status.last?.started ?? 0) : undefined;
   useEffect(() => {
-    if (!following) return undefined;
+    if (started === undefined) return undefined;
     let cancelled = false;
+    let pending = false;
     const t = window.setInterval(() => {
       setNow(Date.now());
+      if (pending) return;
+      pending = true;
       getModeStatus().then(
         (s) => {
-          if (cancelled) return;
+          pending = false;
+          if (cancelled || (s.last?.started !== undefined && s.last.started < started)) return;
           setLive({ status: s, reachable: true });
-          if (!s.switching && s.last?.state !== 'switching') {
-            setProgress({ phase: 'idle' });
-            void refreshRouterMode();
-            reload();
-          }
+          if (s.switching) return;
+          window.clearInterval(t);
+          setChoice(undefined);
+          setProgress({ phase: 'idle' });
+          void refreshRouterMode();
         },
         () => {
+          pending = false;
           if (!cancelled) setLive((l) => ({ ...l, reachable: false }));
         },
       );
@@ -538,9 +548,8 @@ export function ModePage(): ReactElement {
       cancelled = true;
       window.clearInterval(t);
     };
-  }, [following, reload]);
+  }, [started]);
 
-  const status = following ? (live.status ?? data) : data;
   const current = status?.mode ?? 'router';
   const selected = choice ?? current;
   const busy = progress.phase === 'starting' || progress.phase === 'started' || status?.switching === true;
@@ -610,7 +619,15 @@ export function ModePage(): ReactElement {
                 }}
               />
             )}
-            {selected === 'ap' && current === 'ap' && <Bridging status={status} onReload={reload} />}
+            {selected === 'ap' && current === 'ap' && (
+              <Bridging
+                status={status}
+                onReload={() => {
+                  setLive({ reachable: true });
+                  reload();
+                }}
+              />
+            )}
           </>
         )}
       </div>

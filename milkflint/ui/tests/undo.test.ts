@@ -40,23 +40,35 @@ test('texts', () => {
 
 let calls: string[] = [];
 let reachable = true;
+let confirmed: unknown;
+let visibility: (() => void) | undefined;
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
 beforeEach(() => {
   calls = [];
+  visibility = undefined;
   reachable = true;
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   Object.assign(globalThis, {
     window: globalThis,
-    document: { visibilityState: 'visible', addEventListener: () => undefined, removeEventListener: () => undefined },
+    document: {
+      visibilityState: 'visible',
+      addEventListener: (event: string, handler: () => void) => {
+        if (event === 'visibilitychange') visibility = handler;
+      },
+      removeEventListener: () => undefined,
+    },
   });
   mock.method(globalThis, 'fetch', (_url: string, init: { body: string }) => {
     if (!reachable) return Promise.reject(new Error('no route'));
     const asked = JSON.parse(init.body) as { id: number; params: [string, string, string, unknown] }[];
     const replies = asked.map(({ id, params }) => {
       calls.push(params[2]);
-      const data = { arm: { armed: true }, confirm: { in_time: true }, status: { left: null, undone: null } }[params[2]];
+      if (params[2] === 'confirm') confirmed = params[3];
+      const data = { arm: { armed: true, id: 'change-1' }, confirm: { in_time: true }, status: { left: null, undone: null } }[
+        params[2]
+      ];
       return { jsonrpc: '2.0', id, result: [0, data ?? {}] };
     });
     return Promise.resolve({ json: () => Promise.resolve(replies) });
@@ -110,4 +122,28 @@ test('a save that is one call to the router is watched too', async () => {
   mock.timers.tick(8000);
   await flush();
   assert.deepEqual(calls, ['status', 'arm', 'confirm']);
+  assert.deepEqual(confirmed, { id: 'change-1' });
+});
+
+test('hiding the tab cannot confirm a change while the old network still answers', async () => {
+  watchUndo(60, true);
+  Object.assign(document, { visibilityState: 'hidden' });
+  visibility?.();
+  await flush();
+  assert.deepEqual(calls, []);
+  mock.timers.tick(8100);
+  await flush();
+  assert.deepEqual(calls, ['confirm']);
+});
+
+test('a late callback for an older save cannot confirm the newer one', async () => {
+  watchUndo(60, false, 100, 'older');
+  watchUndo(60, false, 200, 'newer');
+  mock.timers.tick(100);
+  await flush();
+  assert.deepEqual(calls, []);
+  mock.timers.tick(100);
+  await flush();
+  assert.deepEqual(calls, ['confirm']);
+  assert.deepEqual(confirmed, { id: 'newer' });
 });

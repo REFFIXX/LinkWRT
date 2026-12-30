@@ -52,7 +52,9 @@ test('a change on trial goes back unless the person keeps it, also after the pag
   let trial = true;
   call.mockImplementation((_object, method) => {
     if (method === 'confirm') trial = false;
-    return Promise.resolve(method === 'status' ? { left: trial ? 250 : null, trial, undone: null } : { in_time: true, ok: true });
+    return Promise.resolve(
+      method === 'status' ? { left: trial ? 250 : null, trial, undone: null, id: 'trial-2' } : { in_time: true, ok: true },
+    );
   });
   const screen = await render(
     <>
@@ -66,7 +68,7 @@ test('a change on trial goes back unless the person keeps it, also after the pag
   await expect.element(screen.getByRole('button', { name: 'Save & apply' })).toBeDisabled();
   expect(call).not.toHaveBeenCalledWith('milkflint.undo', 'confirm', expect.anything(), expect.anything());
   await screen.getByRole('button', { name: 'Keep it' }).click();
-  expect(call).toHaveBeenCalledWith('milkflint.undo', 'confirm', { keep: true }, expect.anything());
+  expect(call).toHaveBeenCalledWith('milkflint.undo', 'confirm', { keep: true, id: 'trial-2' }, expect.anything());
   await expect.element(screen.getByText('You are trying your change')).not.toBeInTheDocument();
   await expect.element(screen.getByRole('button', { name: 'Save & apply' })).toBeEnabled();
 });

@@ -42,13 +42,14 @@ export async function goBack(id: number): Promise<boolean> {
       ok: z.boolean().optional(),
       configs: z.array(z.string()).optional(),
       seconds: z.number().optional(),
+      undo_id: z.string().optional(),
       error: z.string().optional(),
     }),
   );
   if (r.ok !== true) throw new Error(r.error ?? 'The router did not restore the old settings.');
   const configs = r.configs ?? [];
   if (configs.length === 0) return false;
-  watchUndo(r.seconds ?? 60, configs.includes('wireless'));
+  watchUndo(r.seconds ?? 60, configs.includes('wireless'), undefined, r.undo_id);
   return true;
 }
 
