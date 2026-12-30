@@ -282,7 +282,7 @@ function TasksView({
   if (tasks.length === 0) {
     return (
       <Card>
-        <CardHeading title="Nothing is scheduled" description="A task runs at the same time on the days you pick." />
+        <CardHeading title="Nothing is scheduled" description="Each task runs at the same time on the selected days." />
         <CardContent className="flex flex-col gap-5">
           <ul className="flex flex-col gap-2 text-sm">
             <li>
@@ -497,7 +497,7 @@ export function SchedulesPage(): ReactElement {
     <>
       <PageHeader
         title="Scheduled Tasks"
-        description="Restart the router, turn Wi-Fi off and on, or run your own commands at set times."
+        description="Schedule router restarts, Wi-Fi changes and custom commands."
         actions={
           data !== undefined && (
             <Segmented<View>

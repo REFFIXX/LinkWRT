@@ -119,7 +119,7 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
         <Toast
           tone="success"
           icon={<CheckCircle2Icon />}
-          title={state.nothingChanged ? 'Nothing to change' : 'Saved and applied'}
+          title={state.nothingChanged ? 'No changes to apply' : 'Saved and applied'}
           onClose={close}
         >
           {state.note}
@@ -128,14 +128,14 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
       break;
     case 'moved':
       toast = (
-        <Toast tone="info" icon={<CheckCircle2Icon />} title="The router is moving to its new address">
-          Reconnect your device if needed (unplug and replug the cable, or rejoin the Wi-Fi), then open{' '}
+        <Toast tone="info" icon={<CheckCircle2Icon />} title="Router address changing">
+          Reconnect to Wi-Fi or unplug and reconnect the network cable if needed. Open{' '}
           <a href={state.url} className="font-medium text-primary underline">
             {state.url}
           </a>
           {state.undoMinutes === undefined
             ? '.'
-            : ` and sign in within ${String(state.undoMinutes)} minutes. If you don’t, the router goes back to its old address.`}
+            : ` and sign in within ${String(state.undoMinutes)} minutes to keep the new address. Otherwise, the router will restore its previous address.`}
         </Toast>
       );
       break;
@@ -150,7 +150,7 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
           <div className="flex flex-col gap-1.5">
             <span>{state.message}</span>
             <span className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              <span>{state.hint ?? 'Your previous working config was kept.'}</span>
+              <span>{state.hint ?? 'The router kept the previous settings.'}</span>
               <a href={href('logs')} className="font-medium text-primary underline">
                 Open Logs
               </a>

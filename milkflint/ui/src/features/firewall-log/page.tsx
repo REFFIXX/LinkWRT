@@ -316,7 +316,7 @@ export function FirewallLogPage(): ReactElement {
   return (
     <>
       <div className="flex flex-col gap-4">
-        <PageHeader title="Firewall Log" description="What the firewall dropped from the internet." />
+        <PageHeader title="Firewall Log" description="Review incoming connections blocked by the firewall." />
         <ApplyStatus state={state} />
         {loading ? (
           <FormSkeleton />

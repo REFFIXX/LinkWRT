@@ -105,7 +105,7 @@ const chooseFile = async (): Promise<void> => {
   await page.getByRole('button', { name: 'Import reservations' }).click();
   await expect.element(page.getByRole('button', { name: 'Choose file' })).toBeVisible();
   await page.getByLabelText('DHCP file').upload(new File([LEASES], 'dhcp'));
-  await expect.element(page.getByText('1 new, 0 already the same, 0 differ.')).toBeVisible();
+  await expect.element(page.getByText('1 new, 0 unchanged, 0 different.')).toBeVisible();
 };
 
 test('Import has a button for the file, and says which addresses are outside the network', async () => {
@@ -118,7 +118,7 @@ test('an access point gives out no addresses, so none is outside its network', a
   router.mode = 'ap';
   devices = [device('02:00:00:00:00:01', 'phone')];
   await chooseFile();
-  await expect.element(page.getByText(/the main router gives out the addresses/)).toBeVisible();
+  await expect.element(page.getByText(/The main router assigns IP addresses in access point mode/)).toBeVisible();
   await expect.element(page.getByText(/outside/)).not.toBeInTheDocument();
 });
 

@@ -71,7 +71,7 @@ export function UsageCard({ ap }: { ap: boolean }): ReactElement {
         {error === undefined ? (
           <p className="px-5 text-sm text-muted-foreground">Loading…</p>
         ) : (
-          <OffNote action={link}>The router didn’t say how much was used.</OffNote>
+          <OffNote action={link}>Couldn’t load data usage.</OffNote>
         )}
       </Widget>
     );

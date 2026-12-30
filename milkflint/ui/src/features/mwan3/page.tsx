@@ -317,7 +317,7 @@ export function Mwan3Page(): ReactElement {
               <Card>
                 <CardHeading
                   title="Active policy traffic distribution"
-                  description="How traffic is split between the WANs now."
+                  description="Current traffic distribution across WAN links."
                 />
                 <CardContent className="border-t pt-4">
                   {Object.keys(data.status?.policies.ipv4 ?? {}).length === 0 ? (

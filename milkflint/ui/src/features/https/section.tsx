@@ -113,7 +113,7 @@ export function CertificateCard({ h }: { h: Https }): ReactElement | null {
     <Card>
       <CardHeading
         title="Certificate"
-        description="What your browser is shown when it connects over HTTPS."
+        description="View the certificate presented to your browser."
         action={
           canRenew ? (
             <Button

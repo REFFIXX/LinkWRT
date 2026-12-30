@@ -174,7 +174,7 @@ function Answer({
               : open === 0
                 ? saved.enabled
                   ? 'No device has opened a port.'
-                  : 'None: UPnP is off.'
+                  : 'UPnP is off.'
                 : `Opened by ${plural(devices, 'device', 'devices')}, listed below.`}
           </p>
           <a href={href('port-forwards')} className={link}>
@@ -210,7 +210,7 @@ function OpenPorts({
   return (
     <Card className="pb-0">
       <CardHeading
-        title="Ports devices opened"
+        title="Temporary ports"
         description="IPv4 mappings and IPv6 pinholes open now. To open a permanent port, use Port Forwards."
         action={
           <Button variant="outline" size="sm" disabled={clearing || rows.length === 0} onClick={onClear}>
@@ -222,11 +222,7 @@ function OpenPorts({
       {rows.length === 0 ? (
         <CardContent className="border-t py-5">
           <p className="text-sm text-muted-foreground">
-            {mappings === undefined
-              ? 'Asking the router…'
-              : enabled
-                ? 'No device has opened a port right now.'
-                : 'None: UPnP is off.'}
+            {mappings === undefined ? 'Asking the router…' : enabled ? 'No temporary ports are open.' : 'UPnP is off.'}
           </p>
         </CardContent>
       ) : (
@@ -516,7 +512,7 @@ export function UpnpPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadUpnp);
   return (
     <>
-      <PageHeader title="UPnP" description="Let games and apps open ports themselves (UPnP and NAT-PMP)." />
+      <PageHeader title="UPnP" description="Allow applications to request port mappings through UPnP and NAT-PMP." />
       {error !== undefined && data === undefined ? (
         <LoadError error={error} retry={reload} />
       ) : loading && data === undefined ? (

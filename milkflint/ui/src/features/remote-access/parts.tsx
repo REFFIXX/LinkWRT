@@ -60,17 +60,14 @@ export function NoWireGuard({ onDone }: { onDone: () => void }): ReactElement {
     <NeedsPackage
       page="wireguard"
       name="WireGuard"
-      what="A fast and safe VPN, to reach home from outside or to use a VPN provider."
+      what="Connect to your home network remotely or route traffic through a VPN provider."
       onDone={onDone}
     >
       <Alert>
         <PackageXIcon />
         <AlertTitle>WireGuard isn’t installed</AlertTitle>
         <AlertDescription>
-          <p>
-            This router’s image lacks WireGuard (kmod-wireguard and wireguard-tools) or the web interface’s part for the VPN
-            pages. LinkWRT’s releases include both. Upgrade to get them.
-          </p>
+          <p>WireGuard support is missing. Install firmware with kmod-wireguard, wireguard-tools and the router’s VPN service.</p>
           <Button size="sm" className="mt-2" asChild>
             <a href={href('upgrade')}>
               Upgrade <ChevronRightIcon />

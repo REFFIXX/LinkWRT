@@ -89,7 +89,7 @@ function fromReply(r: z.output<typeof storeSchema>): ProfileStore {
 /** Throw on a failed read: an empty list would trigger migration and overwrite the real profiles. */
 export async function loadProfiles(): Promise<ProfileStore> {
   const r = await call('milkflint.vpn', 'profiles', {}, storeSchema);
-  if (r.error !== undefined || r.profiles === undefined) throw new Error('Couldn’t read VPN profiles.');
+  if (r.error !== undefined || r.profiles === undefined) throw new Error('The router could not read the saved VPN profiles.');
   return fromReply(r);
 }
 
@@ -106,7 +106,7 @@ export async function saveProfiles(store: ProfileStore): Promise<ProfileStore> {
     storeSchema,
   );
   if (r.error !== undefined) throw new Error(`Couldn’t save VPN profiles (${r.error}).`);
-  if (r.profiles === undefined) throw new Error('Couldn’t save VPN profiles.');
+  if (r.profiles === undefined) throw new Error('The router could not save the VPN profiles. Try again.');
   return fromReply(r);
 }
 

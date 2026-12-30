@@ -106,12 +106,12 @@ test('a router without Wi-Fi has no card', async () => {
 test('a hotel that wants a login: one press, then its page', async () => {
   router.login = { state: 'login', ssid: 'Hotel', url: 'http://10.5.0.1/login', vpn: true, open: 0 };
   const screen = await show();
-  await expect.element(screen.getByText('Hotel wants you to sign in first')).toBeVisible();
-  await expect.element(screen.getByRole('link', { name: 'Send Through a VPN' })).toBeVisible();
+  await expect.element(screen.getByText('Sign in to Hotel')).toBeVisible();
+  await expect.element(screen.getByRole('link', { name: 'WireGuard Client' })).toBeVisible();
   await screen.getByRole('button', { name: 'Sign in…' }).click();
   const page = screen.getByRole('link', { name: 'Open the sign-in page' });
   await expect.element(page).toHaveAttribute('href', 'http://10.5.0.1/login');
-  await expect.element(screen.getByText(/10 minutes at most/)).toBeVisible();
+  await expect.element(screen.getByText(/For up to 10 min/)).toBeVisible();
   await screen.getByRole('button', { name: 'Stop' }).click();
   await expect.element(screen.getByRole('button', { name: 'Sign in…' })).toBeVisible();
   expect(router.asked).toEqual(['open', 'close']);
@@ -120,5 +120,5 @@ test('a hotel that wants a login: one press, then its page', async () => {
 test('a network that lets everybody through says nothing about a login', async () => {
   const screen = await show();
   await expect.element(screen.getByText('Internet over Wi-Fi')).toBeVisible();
-  await expect.element(screen.getByText(/sign in first/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/Sign in to Hotel/)).not.toBeInTheDocument();
 });

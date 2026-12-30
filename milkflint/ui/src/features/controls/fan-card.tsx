@@ -50,7 +50,7 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
           id="fan-mode"
           label="Cooling"
           {...explain(
-            'The fan follows the CPU temperature. Cooler starts it earlier, so you hear it more often. It can’t start later than on a new router.',
+            'Fan speed depends on CPU temperature. The Cooler and Coolest presets start the fan earlier and may increase noise. Custom thresholds can’t exceed the factory settings.',
             ['milkflint.tuning.fan'],
             { recommended: 'Quiet' },
           )}
@@ -72,7 +72,7 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
                   {m.label}
                 </SelectItem>
               ))}
-              <SelectItem value="own">My own temperatures</SelectItem>
+              <SelectItem value="own">Custom temperatures</SelectItem>
             </SelectContent>
           </Select>
         </Field>
@@ -113,7 +113,7 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
                 void save();
               }}
             >
-              Save fan
+              Save fan settings
             </Button>
             <Button
               size="sm"

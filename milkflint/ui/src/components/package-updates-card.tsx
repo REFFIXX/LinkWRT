@@ -42,7 +42,7 @@ export function PackageUpdatesCard({
         <Field
           id={`pkg-updates-${apkName}`}
           label="Installed"
-          {...explain(`The version of ${apkName} on this router, as apk recorded it.`, [])}
+          {...explain(`Installed version of ${apkName} from the router’s package database.`, [])}
         >
           <p className="text-sm font-medium tabular">{known ? label : 'unknown'}</p>
         </Field>

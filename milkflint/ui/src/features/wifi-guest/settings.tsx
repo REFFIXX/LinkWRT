@@ -83,8 +83,8 @@ function PasswordInput({
       <Button
         variant="outline"
         size="icon"
-        aria-label="Make up a new password"
-        title="Make up a new password"
+        aria-label="Generate a password"
+        title="Generate a password"
         onClick={() => {
           onGenerate();
           setShow(true);
@@ -416,7 +416,7 @@ export function NetworkSettings({
           {several && (
             <Field
               id={`${id}-same`}
-              label={data.radios.length === 2 ? 'Same on both bands' : 'Same on every band'}
+              label={data.radios.length === 2 ? 'Share Wi-Fi settings across both bands' : 'Share Wi-Fi settings across bands'}
               {...explain(
                 'One Wi-Fi name, security and password everywhere. Turn it off to give each band its own, e.g. for devices that can’t use 5 GHz.',
                 [],
@@ -447,7 +447,7 @@ export function NetworkSettings({
           )}
           <Field
             id={`${id}-isolate`}
-            label="Keep devices apart"
+            label="Client isolation"
             {...explain(
               'Devices on it can’t reach each other, on any band. They never reach yours. Turn this off only when printers or cast devices on this network must talk to the others.',
               [...options(aps, 'isolate'), ...options(aps, 'bridge_isolate')],
@@ -552,7 +552,7 @@ export function NetworkSettings({
           </Field>
           <Field
             id={`${id}-lease`}
-            label="Address lease"
+            label="DHCP lease time"
             {...explain(
               'How long a device keeps its address before it asks again. With many visitors, a short time frees addresses sooner.',
               [`dhcp.${pool}.leasetime`],
@@ -589,7 +589,7 @@ export function NetworkSettings({
           onClick={onRemove}
         >
           <Trash2Icon />
-          {setUp ? 'Remove this network' : 'Don’t add it'}
+          {setUp ? 'Remove this network' : 'Discard network'}
         </Button>
         {setUp && <p className="text-xs text-muted-foreground">To only pause it, turn it off at the top.</p>}
       </div>

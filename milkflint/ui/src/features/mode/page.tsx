@@ -145,7 +145,10 @@ function ToAccessPoint({
   const back = goingBack(status.uplink, status.lan_now?.ipaddr ?? status.lan.ipaddr, form);
   return (
     <Card>
-      <CardHeading title="Switch to access point mode" description="Your other settings stay for when you switch back." />
+      <CardHeading
+        title="Switch to access point mode"
+        description="The router keeps your other settings for when you switch back."
+      />
       <CardContent className="flex flex-col gap-6">
         <section aria-labelledby="ap-address" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
@@ -398,7 +401,7 @@ function Bridging({ status, onReload }: { status: ModeStatus; onReload: () => vo
       <Card>
         <CardHeading
           title="Bridging"
-          description="How LinkWRT passes traffic between its ports and Wi-Fi. A change applies at once."
+          description="Choose how the router forwards traffic between Ethernet ports and Wi-Fi. Changes take effect immediately."
         />
         <CardContent>
           <BridgeField
@@ -572,7 +575,7 @@ export function ModePage(): ReactElement {
     <>
       <PageHeader
         title="Operating Mode"
-        description="LinkWRT as your main router, or as an access point that adds its Wi-Fi to another router’s network."
+        description="Use LinkWRT as your main router or as an access point on an existing network."
       />
       <div className="flex flex-col gap-4">
         {status !== undefined && <SwitchStatus progress={progress} status={status} reachable={live.reachable} now={now} />}

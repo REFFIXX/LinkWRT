@@ -61,7 +61,7 @@ export const HOLD_BACK_WHAT =
 export function holdBackChoiceHint(choice: HoldBack): string {
   switch (choice) {
     case 'short':
-      return 'The shortest keeps a device’s sending from getting stuck while the router is busy.';
+      return 'A short interval can reduce delays on busy networks.';
     case 'openwrt':
       return 'With a long period, a busy router can leave a device’s sending stuck for a moment at a time.';
     case 'custom':

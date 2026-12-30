@@ -40,7 +40,7 @@ function keyFromPaste(raw: string): { key?: SshKey; error?: string } {
 function MakeAKeyCard(): ReactElement {
   return (
     <Card>
-      <CardHeading title="Make a key" description="A public key on the router lets your computer sign in without the password." />
+      <CardHeading title="Make a key" description="Add your computer’s public SSH key to sign in without a password." />
       <CardContent className="flex flex-col gap-3 text-sm text-foreground">
         <Field
           id="ssh-tip-mac"

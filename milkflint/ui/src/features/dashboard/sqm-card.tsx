@@ -80,7 +80,7 @@ export function SqmCard({ d, ap }: { d: Dashboard; ap: boolean }): ReactElement 
   }
   return (
     <Widget
-      description="CAKE live"
+      description="Live CAKE queue statistics"
       aside={
         <>
           <StateBadge tone="success">On</StateBadge>

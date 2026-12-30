@@ -28,15 +28,15 @@ export type Controls = z.output<typeof controlsSchema>;
 export const getControls = (): Promise<Controls> => call('milkflint.controls', 'status', {}, controlsSchema);
 
 const ERRORS: Record<string, string> = {
-  missing: 'That is not set up on this router yet.',
-  input: 'The router refused this choice.',
-  write: 'The router could not save this.',
+  missing: 'Set up this feature before assigning it to the switch.',
+  input: 'The router rejected this setting.',
+  write: 'Couldn’t save the hardware settings.',
 };
 const answer = z.union([controlsSchema, z.object({ error: z.string() })]);
 
 async function change(method: string, args: Record<string, unknown>): Promise<Controls> {
   const r = await call('milkflint.controls', method, args, answer);
-  if ('error' in r) throw new Error(ERRORS[r.error] ?? 'The router could not change this.');
+  if ('error' in r) throw new Error(ERRORS[r.error] ?? 'Couldn’t apply the hardware settings.');
   return r;
 }
 
@@ -46,7 +46,7 @@ export const setSwitch = (action: Action | null, swap: boolean): Promise<Control
 
 /** The words for what the switch can turn on and off. */
 export const ACTION_TEXT: Record<Action, { label: string; name: string; first?: string }> = {
-  vpn: { label: 'VPN', name: 'the VPN', first: 'set up Send Through a VPN first' },
+  vpn: { label: 'VPN', name: 'the VPN', first: 'set up the WireGuard client first' },
   guest: { label: 'Guest Wi-Fi', name: 'guest Wi-Fi', first: 'add a guest network first' },
   wifi: { label: 'Wi-Fi', name: 'Wi-Fi' },
   lights: { label: 'Lights', name: 'the lights' },
@@ -54,10 +54,9 @@ export const ACTION_TEXT: Record<Action, { label: string; name: string; first?: 
 
 /** What the switch does now, in one sentence. */
 export function switchText(s: SideSwitch): string {
-  if (s.action === null) return 'Moving the switch does nothing now.';
+  if (s.action === null) return 'No action is assigned to the side switch.';
   const name = ACTION_TEXT[s.action].name;
-  if (s.side === null)
-    return `The router learns the position of the switch when you move it. From then on it turns ${name} on and off.`;
+  if (s.side === null) return `Move the switch once so the router can detect its position. The switch will then control ${name}.`;
   const on = (s.side === 'pressed') !== s.swap;
-  return `The switch is at ${on ? 'On' : 'Off'}. Move it to turn ${name} ${on ? 'off' : 'on'}.`;
+  return `Current position: ${on ? 'On' : 'Off'}. Move the switch to turn ${name} ${on ? 'off' : 'on'}.`;
 }

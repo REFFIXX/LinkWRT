@@ -23,14 +23,14 @@ const label = (c: Client): string => deviceLabel(c.name);
 function whereTheNameIsFrom(c: Client): string {
   switch (c.nameFrom) {
     case 'you':
-      return 'You named it on All Devices.';
+      return 'Name set on the All Devices page.';
     case 'device':
       return 'It sent this name when it asked for an address.';
     case 'router':
       return 'The router knows it by this name.';
     case undefined:
       return c.privateMac
-        ? 'It sent no name, and its private address hides who made it. You can name it on All Devices.'
+        ? 'This device uses a private address and did not report a name. You can give it a name under All devices.'
         : 'It sent no name. You can name it on All Devices.';
   }
 }

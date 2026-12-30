@@ -31,7 +31,7 @@ export function SaveBar({
     >
       <p aria-live="polite" className={cn('text-sm', invalid ? 'font-medium text-destructive' : 'text-muted-foreground')}>
         {trying
-          ? 'First keep or undo the change you are trying.'
+          ? 'Keep or undo the current changes before applying new ones.'
           : invalid
             ? 'Fix the highlighted fields to save.'
             : busy
@@ -46,14 +46,14 @@ export function SaveBar({
           <Button
             variant="outline"
             size="sm"
-            title="Use it for 5 minutes. Without your OK, the old settings come back."
+            title="Test these settings for five minutes. The router restores the previous settings unless you confirm."
             onClick={() => {
               requestTrial(true);
               onSave();
             }}
             disabled={busy || invalid || trying}
           >
-            Try it
+            Test changes
           </Button>
         )}
         <Button

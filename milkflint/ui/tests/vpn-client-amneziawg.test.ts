@@ -1,4 +1,4 @@
-// AmneziaWG in Send Through a VPN: a provider's .conf with its fields is read
+// AmneziaWG in the WireGuard client: a provider's .conf with its fields is read
 // in, checked, kept in a saved profile, and written as network's protocol
 // "amneziawg"; plain WireGuard stays as it was, and gets no field of it.
 import assert from 'node:assert/strict';
@@ -173,7 +173,7 @@ test('values the kernel would refuse are said before anything is saved', () => {
 
 test('firmware without AmneziaWG can’t turn such a tunnel on, but can turn it off', () => {
   const f = imported(conf(FIELDS));
-  assert.match(validate(f, data(f, { amneziawg: false }))['disguise'] ?? '', /doesn’t have/);
+  assert.match(validate(f, data(f, { amneziawg: false }))['disguise'] ?? '', /AmneziaWG, which is unavailable/);
   const off = { ...f, enabled: false };
   assert.equal(validate(off, data(off, { amneziawg: false }))['disguise'], undefined);
 });

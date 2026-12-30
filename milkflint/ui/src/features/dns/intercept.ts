@@ -30,7 +30,7 @@ export function interceptSection(zone: InterceptZone): string {
 /** What the DNS page calls a zone: the home network, Guest network 2, Remote access, VLAN 44. */
 export function interceptPlace(zone: InterceptZone): string {
   if (zone === 'lan') return 'the home network';
-  if (zone === SERVER) return 'Remote access';
+  if (zone === SERVER) return 'WireGuard Server';
   if (/^vlan\d{1,4}$/.test(zone)) return `VLAN ${zone.slice(4)}`;
   return isGuestNetwork(zone) ? defaultGuestLabel(zone) : zone;
 }

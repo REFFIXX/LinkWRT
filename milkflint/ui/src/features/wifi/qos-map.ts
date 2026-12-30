@@ -24,6 +24,6 @@ export function qosMapHint(choice: QosMapChoice): string {
     case 'openwrt':
       return 'OpenWrt’s own map. Traffic marked as network control or higher takes the voice queue, ahead of everything else.';
     case 'custom':
-      return 'Set some other way (qos_map_set), and left as it is.';
+      return 'A custom qos_map_set is already configured. Select another map to replace it.';
   }
 }

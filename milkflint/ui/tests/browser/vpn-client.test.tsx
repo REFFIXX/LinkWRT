@@ -1,6 +1,7 @@
 import 'virtual:milkflint-themes.css';
 import '@/styles.css';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page as browserPage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import * as api from '@/features/vpn-client/api';
@@ -69,6 +70,25 @@ async function page(canCheck: boolean) {
     </TooltipProvider>,
   );
 }
+
+test('the client page identifies outgoing VPN traffic and explains what removal does', async () => {
+  await browserPage.viewport(360, 800);
+  const screen = await page(true);
+  await expect.element(screen.getByRole('heading', { name: 'WireGuard Client', level: 1 })).toBeVisible();
+  await expect.element(screen.getByRole('switch', { name: 'Enable WireGuard client' })).toBeVisible();
+  await expect.element(screen.getByText(/Connect to a WireGuard or AmneziaWG server/)).toBeVisible();
+  await screen.getByRole('button', { name: 'Remove WireGuard client' }).click();
+  const dialog = screen.getByRole('dialog');
+  await expect
+    .element(
+      dialog.getByText(
+        /kill switch\. All devices will connect directly to the internet\. To keep these settings, disable the client instead\./,
+      ),
+    )
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+});
 
 test('Check shows the answer on the spare profile and leaves the first one active', async () => {
   vi.mocked(profiles.checkProfile).mockResolvedValue({ state: 'ready', device: 'wan0' });

@@ -86,10 +86,7 @@ export function WifiHealthPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="Wi-Fi Health"
-        description="How well each device is connected, and what roaming, steering and mesh are doing."
-      />
+      <PageHeader title="Wi-Fi Health" description="Check device signal quality, roaming, band steering and mesh status." />
       <div className="flex flex-col gap-4">
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
@@ -260,7 +257,7 @@ export function WifiHealthPage(): ReactElement {
                 <Card>
                   <CardHeading
                     title="Roaming, steering, and mesh status"
-                    description="The state of 802.11r/k/v, usteer and mesh11sd."
+                    description="Status of 802.11r/k/v, usteer and mesh11sd."
                     action={<GoLink href={href('wifi-roaming')}>Configure roaming</GoLink>}
                   />
                   <CardContent className="flex flex-col divide-y border-t">
@@ -404,7 +401,7 @@ export function WifiHealthPage(): ReactElement {
               <Card>
                 <CardHeading
                   title="Recent roaming, steering, and disconnect activity"
-                  description="What hostapd, usteer, the mesh and the radar checks logged."
+                  description="Review events from hostapd, usteer, the mesh and radar detection."
                   action={<GoLink href={`${href('logs')}/wifi`}>Full Wi-Fi log</GoLink>}
                 />
                 <CardContent className="flex flex-col gap-3 border-t pt-4">

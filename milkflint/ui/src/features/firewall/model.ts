@@ -375,7 +375,12 @@ export function lanZone(cfg: FirewallConfig): Zone | undefined {
   return cfg.zones.find((z) => z.name === 'lan') ?? cfg.zones.find((z) => z.networks.includes('lan'));
 }
 
-const zoneTitles: Record<string, string> = { wan: 'Internet', lan: 'Home network', [SERVER]: 'WireGuard', [CLIENT]: 'VPN' };
+const zoneTitles: Record<string, string> = {
+  wan: 'Internet',
+  lan: 'Home network',
+  [SERVER]: 'Remote devices',
+  [CLIENT]: 'VPN tunnel',
+};
 
 /** "Internet", "Home network", a guest network's label ("Guests", "Smart home"), or the zone's own name. */
 export function zoneTitle(name: string, cfg: FirewallConfig): string {
@@ -389,8 +394,8 @@ export function zonePhrase(name: string | undefined, end: 'src' | 'dest', cfg: F
   if (name === 'wan') return 'the internet';
   if (name === 'lan') return 'your home network';
   if (isGuestNetwork(name)) return zoneTitle(name, cfg);
-  if (name === SERVER) return 'devices on WireGuard';
-  if (name === CLIENT) return 'the VPN';
+  if (name === SERVER) return 'the WireGuard server network';
+  if (name === CLIENT) return 'the WireGuard client tunnel';
   return `zone “${name}”`;
 }
 
@@ -429,8 +434,8 @@ export const managedBy: Record<string, { page: FeatureId; title: string }> = {
   // the DNS page's intercept, one per zone
   ...Object.fromEntries(INTERCEPT_SECTIONS.map((section) => [section, { page: 'dns', title: 'DNS' }])),
   // the VPN pages' zones, open port, forwardings, marks and kill switch
-  ...Object.fromEntries(SERVER_FIREWALL.map((section) => [section, { page: 'remote-access', title: 'WireGuard' }])),
-  ...Object.fromEntries(CLIENT_FIREWALL.map((section) => [section, { page: 'vpn-client', title: 'Send Through a VPN' }])),
+  ...Object.fromEntries(SERVER_FIREWALL.map((section) => [section, { page: 'remote-access', title: 'WireGuard Server' }])),
+  ...Object.fromEntries(CLIENT_FIREWALL.map((section) => [section, { page: 'vpn-client', title: 'WireGuard Client' }])),
 };
 
 /**
@@ -445,7 +450,7 @@ export function managerOf(section: string): { page: FeatureId; title: string } |
     return { page: 'vlans', title: 'VLANs & Ports' };
   }
   if (/^wg_out_(?:mark_|leak_)?[A-Za-z0-9_]+$/.test(section)) {
-    return { page: 'vpn-client', title: 'Send Through a VPN' };
+    return { page: 'vpn-client', title: 'WireGuard Client' };
   }
   return devctlPart(section) === undefined ? undefined : { page: 'device-control', title: 'Device Control' };
 }
@@ -645,9 +650,9 @@ export function synRateLabel(value: string | undefined): string {
 /** Why the field's text isn't a rate the page can set; '' (fw4's own) is one. */
 export function synRateError(text: string): string | undefined {
   if (text === '') return undefined;
-  if (!/^\d+$/.test(text)) return 'A whole number of new connections a second.';
+  if (!/^\d+$/.test(text)) return 'Enter a whole number of connections per second.';
   const n = Number(text);
-  return n < 1 || n > SYN_RATE_MAX ? `From 1 to ${String(SYN_RATE_MAX)} a second.` : undefined;
+  return n < 1 || n > SYN_RATE_MAX ? `Enter a value between 1 and ${String(SYN_RATE_MAX)}.` : undefined;
 }
 
 /** The options for the field's text: N a second and 2N at once, or both unset (fw4's own). */

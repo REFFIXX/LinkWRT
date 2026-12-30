@@ -77,7 +77,7 @@ export function NewestCard({ releases, onImage }: { releases: string; onImage: (
     <Card>
       <CardHeading
         title="Newest version"
-        description="The router finds, downloads and checks the image. Nothing is installed until you say so."
+        description="The router downloads and checks the firmware image. Installation starts only after you confirm."
       />
       <CardContent className="flex flex-col gap-4">
         {found?.newer === true && found.version !== null && (

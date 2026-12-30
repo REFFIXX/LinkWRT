@@ -156,7 +156,7 @@ test('a name and a reserved address are checked before saving', () => {
   };
   assert.equal(reserveError('192.168.1.50', 'aa:bb:cc:dd:ee:01', data), undefined);
   assert.match(reserveError('10.0.0.5', 'aa:bb:cc:dd:ee:01', data) ?? '', /in your network/);
-  assert.match(reserveError('192.168.1.1', 'aa:bb:cc:dd:ee:01', data) ?? '', /router’s own/);
+  assert.match(reserveError('192.168.1.1', 'aa:bb:cc:dd:ee:01', data) ?? '', /already assigned to the router/);
   assert.match(reserveError('192.168.1.20', 'aa:bb:cc:dd:ee:01', data) ?? '', /reserved for nas/);
   // its own reservation isn't taken by someone else
   assert.equal(reserveError('192.168.1.20', 'aa:bb:cc:dd:ee:02', data), undefined);
@@ -172,7 +172,7 @@ test('a name and a reserved address are checked before saving', () => {
   };
   assert.equal(reserveError('192.168.44.25', 'aa:bb:cc:dd:ee:01', multiData), undefined);
   assert.equal(reserveError('192.168.9.50', 'aa:bb:cc:dd:ee:01', multiData), undefined);
-  assert.match(reserveError('192.168.44.1', 'aa:bb:cc:dd:ee:01', multiData) ?? '', /router’s own/);
+  assert.match(reserveError('192.168.44.1', 'aa:bb:cc:dd:ee:01', multiData) ?? '', /already assigned to the router/);
   assert.match(reserveError('10.20.30.40', 'aa:bb:cc:dd:ee:01', multiData) ?? '', /local networks/);
 });
 

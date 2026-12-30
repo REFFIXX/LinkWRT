@@ -63,8 +63,8 @@ function StatusLine({
       return [channelLabel(live), modeLabel(live.htmode)].filter((x) => x !== undefined).join(' · ');
     case 'off':
       // its radio is on for the Multi-Link network's link: the band isn't off
-      if (!form.enabled && live.mlo !== undefined) return 'Its own network is off; the radio carries Multi-Link.';
-      return form.enabled ? 'Off: it turns on when you save.' : 'Off: turn it on with the switch.';
+      if (!form.enabled && live.mlo !== undefined) return 'The single-band network is off. Multi-Link keeps the radio active.';
+      return form.enabled ? 'This network will start when you save.' : 'This network is off.';
     case 'failed':
       return (
         <>
@@ -168,7 +168,7 @@ function LiveStats({ b }: { b: LiveBand }): ReactElement {
             />
           </div>
           <figcaption className="flex justify-between text-xs text-muted-foreground">
-            <span>Down and up, the last 2 minutes</span>
+            <span>Download and upload over the last two minutes</span>
             <span>Now</span>
           </figcaption>
         </figure>
@@ -213,7 +213,7 @@ function JoinCode({ saved, edited }: { saved: RadioForm; edited: boolean }): Rea
   if (encryption !== 'none' && !/^(psk|sae)/.test(encryption))
     return (
       <p className="border-t py-3.5 text-xs text-muted-foreground @min-[28rem]:max-w-32 @min-[28rem]:border-t-0">
-        Networks with a username and password can’t be joined with a QR code.
+        QR codes are unavailable for networks that require a username.
       </p>
     );
   const text = wifiQrText(saved.ssid, encryption, saved.key, saved.hidden);
@@ -230,9 +230,9 @@ function JoinCode({ saved, edited }: { saved: RadioForm; edited: boolean }): Rea
         <QrCode text={text} label={`QR code to join ${saved.ssid}`} className="block size-24 @min-[28rem]:size-28" />
       </button>
       <div className="flex min-w-0 flex-col gap-0.5 @min-[28rem]:max-w-32 @min-[28rem]:items-center @min-[28rem]:text-center">
-        <span className="text-sm font-medium">Join with a camera</span>
+        <span className="text-sm font-medium">Scan to join</span>
         <span className="text-xs text-muted-foreground">
-          {edited ? 'For the saved network, until you save.' : 'Select it for a larger code.'}
+          {edited ? 'This code uses the saved settings.' : 'Select the code to enlarge it.'}
         </span>
       </div>
       <Dialog open={large} onOpenChange={setLarge}>

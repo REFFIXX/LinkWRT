@@ -60,9 +60,9 @@ function JoinButton({ label, codes }: { label: string; codes: readonly JoinCode[
 }
 
 function devicesText(guests: readonly Guest[] | undefined, on: boolean): string {
-  if (!on) return 'Off the air';
+  if (!on) return 'Wi-Fi off';
   if (guests === undefined) return '…';
-  return guests.length === 0 ? 'No devices now' : `${String(guests.length)} device${guests.length === 1 ? '' : 's'} now`;
+  return guests.length === 0 ? 'No connected devices' : `${String(guests.length)} device${guests.length === 1 ? '' : 's'} now`;
 }
 
 export function GuestOverview({
@@ -99,7 +99,7 @@ export function GuestOverview({
       <CardHeading
         title={heading}
         description={
-          choosing ? 'On the air now, with its devices. Pick one for its settings below.' : 'On the air now, with its devices.'
+          choosing ? 'Select a network to edit its settings and see connected devices.' : 'Active networks and connected devices.'
         }
       />
       <ul className="mt-4 divide-y border-t">
@@ -128,7 +128,7 @@ export function GuestOverview({
                 <span className="text-sm break-words text-muted-foreground sm:truncate">{networkSummary(shown, radios)}</span>
               </span>
               <span className="text-sm tabular sm:text-right">
-                {was === undefined ? 'Saving sets it up' : devicesText(guests?.[f.id], was.enabled)}
+                {was === undefined ? 'Save to create this network' : devicesText(guests?.[f.id], was.enabled)}
               </span>
             </>
           );

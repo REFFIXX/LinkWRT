@@ -127,7 +127,10 @@ export function CloudflaredPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Cloudflare Tunnel" description="Reach services at home through Cloudflare, with no open port." />
+      <PageHeader
+        title="Cloudflare Tunnel"
+        description="Connect to local services through Cloudflare without opening an inbound port."
+      />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && data === undefined ? (

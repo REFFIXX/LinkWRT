@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'internet',
   title: 'Internet',
-  description: 'How the router connects to your provider.',
+  description: 'Configure the router’s internet connection and review the active link.',
   icon: GlobeIcon,
   order: 5,
   routerOnly: true,

@@ -148,7 +148,7 @@ export function TuningPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Performance Tuning" description="How the router moves packets and its kernel settings." />
+      <PageHeader title="Performance Tuning" description="Configure packet processing and kernel settings." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && live === undefined ? (

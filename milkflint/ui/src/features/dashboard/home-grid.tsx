@@ -645,7 +645,7 @@ function EditBar({
           </SelectContent>
         </Select>
       ) : (
-        <span className="px-2 text-xs text-muted-foreground tabular" title="Its one size: columns by rows">
+        <span className="px-2 text-xs text-muted-foreground tabular" title="Fixed widget size in columns and rows">
           {sizeLabel(size)}
         </span>
       )}

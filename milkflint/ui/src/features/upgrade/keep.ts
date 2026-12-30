@@ -67,7 +67,7 @@ export function keepChoice({
           keep: false,
           allowed: true,
           kind,
-          reason: 'The file name doesn’t say that this is OpenWrt. Turn this on if you know that your settings fit.',
+          reason: 'The filename does not identify an OpenWrt image. Keep settings only if you know the image supports them.',
         };
   }
   const fromLinkWRT = running !== undefined && OURS.test(running.trim());
@@ -104,7 +104,8 @@ export function keepChoice({
         keep: false,
         allowed: true,
         kind,
-        reason: 'The file name doesn’t say which firmware this is. Turn this on if it’s a LinkWRT image.',
+        reason:
+          'The filename does not identify the firmware. Keep settings only if you have verified that this is a LinkWRT image.',
       };
   }
 }

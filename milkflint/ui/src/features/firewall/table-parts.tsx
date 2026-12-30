@@ -84,7 +84,7 @@ export function OriginMark({
     <a
       href={to ?? href(origin.page)}
       className="inline-flex h-5 items-center rounded-full bg-primary-subtle px-2 text-xs whitespace-nowrap text-primary-subtle-foreground underline-offset-4 hover:underline"
-      title={`Made by the ${origin.title} page`}
+      title={`Managed on the ${origin.title} page`}
     >
       {origin.title}
     </a>

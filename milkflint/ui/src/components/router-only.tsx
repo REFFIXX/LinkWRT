@@ -12,7 +12,7 @@ export function RouterOnly({ feature }: { feature: Feature }): ReactElement {
       <PageHeader title={feature.title} description={feature.description} />
       <Alert variant="info">
         <RadioTowerIcon />
-        <AlertTitle>Not in access point mode</AlertTitle>
+        <AlertTitle>Unavailable in access point mode</AlertTitle>
         <AlertDescription>
           <span>
             Handled by your main router in access point mode. Switch back under{' '}

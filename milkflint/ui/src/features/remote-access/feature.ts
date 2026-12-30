@@ -4,8 +4,8 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'remote-access',
-  title: 'WireGuard',
-  description: 'A WireGuard server for phones and laptops. This is not an OpenVPN server.',
+  title: 'WireGuard Server',
+  description: 'Connect to your home network remotely using WireGuard or AmneziaWG.',
   icon: SmartphoneIcon,
   group: 'vpn',
   order: 10,

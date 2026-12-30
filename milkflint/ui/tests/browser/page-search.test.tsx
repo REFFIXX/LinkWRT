@@ -37,6 +37,28 @@ async function drawSearch(): Promise<Awaited<ReturnType<typeof render>>> {
   );
 }
 
+test('WireGuard roles and previous page names lead to the same routes', async () => {
+  const screen = await drawSearch();
+  const box = screen.getByRole('combobox', { name: 'Find a page' });
+  await box.fill('wireguard');
+  await expect.element(screen.getByRole('option', { name: /^WireGuard Client/ })).toBeVisible();
+  await expect.element(screen.getByRole('option', { name: /^WireGuard Server/ })).toBeVisible();
+
+  for (const [query, title, route] of [
+    ['WireGuard Client', /^WireGuard Client/, '#/vpn-client'],
+    ['Send Through a VPN', /^WireGuard Client/, '#/vpn-client'],
+    ['WireGuard Server', /^WireGuard Server/, '#/remote-access'],
+    ['Remote Access', /^WireGuard Server/, '#/remote-access'],
+    ['Why Is It Slow?', /^Performance Diagnostics/, '#/why-slow'],
+  ] as const) {
+    await box.fill(query);
+    await expect.element(screen.getByRole('option', { name: title })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => window.location.hash).toBe(route);
+    await expect.element(screen.getByRole('listbox')).not.toBeInTheDocument();
+  }
+});
+
 test('radar finds the radar log and the radar scan, each with its page, and a click opens that tab', async () => {
   const screen = await drawSearch();
   await screen.getByRole('combobox', { name: 'Find a page' }).fill('radar');

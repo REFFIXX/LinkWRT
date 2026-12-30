@@ -30,9 +30,9 @@ const LOOKS = 5;
 
 const MARK: Record<CheckState, { icon: typeof CircleCheckIcon; color: string; word: string }> = {
   ok: { icon: CircleCheckIcon, color: 'text-success', word: 'Good' },
-  warning: { icon: TriangleAlertIcon, color: 'text-warning', word: 'Look at this' },
+  warning: { icon: TriangleAlertIcon, color: 'text-warning', word: 'Warning' },
   bad: { icon: CircleXIcon, color: 'text-destructive', word: 'Problem' },
-  unknown: { icon: CircleHelpIcon, color: 'text-muted-foreground', word: 'Not known yet' },
+  unknown: { icon: CircleHelpIcon, color: 'text-muted-foreground', word: 'Unknown' },
 };
 
 function Mark({ state, className }: { state: CheckState; className?: string }): ReactElement {
@@ -107,7 +107,12 @@ export function WhySlowPage(): ReactElement {
     [data],
   );
 
-  const header = <PageHeader title="Why Is It Slow?" description="One answer, from what the router sees right now." />;
+  const header = (
+    <PageHeader
+      title="Performance Diagnostics"
+      description="Check for common causes of slow connections using current router measurements."
+    />
+  );
   if (data === undefined)
     return (
       <>
@@ -121,7 +126,7 @@ export function WhySlowPage(): ReactElement {
   const limit = client === undefined ? undefined : limitOf(limits.data ?? [], client.mac);
   const device: Measured['device'] =
     pick === CABLE
-      ? { name: 'A device on a cable', wifi: undefined, limitDown: '', limitUp: '' }
+      ? { name: 'Wired device', wifi: undefined, limitDown: '', limitUp: '' }
       : client === undefined
         ? undefined
         : {
@@ -135,10 +140,10 @@ export function WhySlowPage(): ReactElement {
   const go = answer === undefined ? (measuring ? undefined : blind?.go) : answer.go;
 
   const hint = !wifi
-    ? 'If it is one website or one app, the reason is on their side. If it is one device on Wi-Fi, look at your access point.'
+    ? 'If only one site or app is slow, compare it with another service. For a single wireless device, check the signal at its access point.'
     : pick === ALL
-      ? 'If one device is slow, pick it above. If it is one website or one app, the reason is on their side.'
-      : 'If it is one website or one app, the reason is on their side. Look again at the moment it is slow.';
+      ? 'If only one device is affected, select it above. If the problem is limited to one site or app, compare it with another service.'
+      : 'If only one site or app is slow, compare it with another service. Run these checks again while the issue is occurring.';
 
   return (
     <>
@@ -146,14 +151,14 @@ export function WhySlowPage(): ReactElement {
       <div className="flex flex-col gap-4">
         {wifi && (
           <div className="flex max-w-sm flex-col gap-2">
-            <Label htmlFor={id}>What is slow?</Label>
+            <Label htmlFor={id}>Affected device</Label>
             <Select value={gone ? ALL : pick} onValueChange={setPick}>
               <SelectTrigger id={id} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Everything</SelectItem>
-                <SelectItem value={CABLE}>A device on a cable</SelectItem>
+                <SelectItem value={ALL}>All devices</SelectItem>
+                <SelectItem value={CABLE}>Wired device</SelectItem>
                 {devices.map((c) => (
                   <SelectItem key={c.mac} value={c.mac}>
                     {deviceLabel(c.name)}
@@ -162,11 +167,15 @@ export function WhySlowPage(): ReactElement {
                 ))}
               </SelectContent>
             </Select>
-            {gone && <p className="text-sm text-muted-foreground">That device left the Wi-Fi. Here is everything else.</p>}
+            {gone && (
+              <p className="text-sm text-muted-foreground">
+                The selected device disconnected from Wi-Fi. Showing network-wide results.
+              </p>
+            )}
           </div>
         )}
 
-        <Card role="status" aria-label="The answer">
+        <Card role="status" aria-label="Diagnostic summary">
           <CardContent className="flex gap-4">
             {state === 'unknown' && measuring ? (
               <LoaderCircleIcon className="size-8 shrink-0 animate-spin text-muted-foreground" />
@@ -177,10 +186,10 @@ export function WhySlowPage(): ReactElement {
               <h2 className="text-lg font-semibold tracking-tight text-pretty break-words">
                 {answer?.text ??
                   (measuring
-                    ? 'Nothing found so far. Still looking…'
+                    ? 'Checking for performance issues…'
                     : blind === undefined
-                      ? 'Nothing here is slow right now.'
-                      : `Nothing found, but one thing is missing. ${blind.text}`)}
+                      ? 'No performance issues detected right now.'
+                      : `No issues detected in the available measurements. ${blind.text}`)}
               </h2>
               <p className="max-w-prose text-sm text-pretty text-muted-foreground">
                 {answer === undefined ? hint : answer.advice}
@@ -191,7 +200,7 @@ export function WhySlowPage(): ReactElement {
         </Card>
 
         <Card>
-          <CardHeading title="What was checked" />
+          <CardHeading title="Diagnostic details" />
           <CardContent>
             <ul className="divide-y">
               {checks.map((c) => (

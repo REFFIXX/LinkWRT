@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'tuning',
   title: 'Performance Tuning',
-  description: 'Flow offloading, packet steering, and the CPU speed policy.',
+  description: 'Configure flow offloading, packet steering and CPU frequency settings.',
   icon: SlidersHorizontalIcon,
   group: 'advanced',
   order: 10,

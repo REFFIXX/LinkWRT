@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'clients',
   title: 'All Devices',
-  description: 'Rename devices, assign static leases, or block access.',
+  description: 'Rename devices, reserve IP addresses and manage network access.',
   icon: MonitorSmartphoneIcon,
   group: 'devices',
   order: 10,

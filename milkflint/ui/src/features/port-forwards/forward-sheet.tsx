@@ -199,7 +199,7 @@ export function ForwardSheet({
             <p className="text-xs text-muted-foreground">
               {missing.length > 0
                 ? `Still needed: ${new Intl.ListFormat(LOCALE).format(missing)}.`
-                : 'Fix what’s marked to save.'}
+                : 'Correct the highlighted settings before saving.'}
             </p>
           )}
         </>
@@ -374,7 +374,7 @@ export function ForwardSheet({
               This opens the router’s {new Intl.ListFormat(LOCALE).format(services)} to {from}
             </AlertTitle>
             <AlertDescription>
-              Anyone there can reach it and try to sign in. To reach the router from outside, a VPN such as WireGuard is safer.
+              Anyone with access to this port can try to sign in. For remote access, consider using a VPN such as WireGuard.
               <Understood
                 checked={f.routerConfirmed}
                 onChange={(v) => {

@@ -83,7 +83,7 @@ const EVENTS: readonly { alert: Alert; label: string; why: string; recommended: 
   {
     alert: 'interface_down',
     label: 'A network interface goes down',
-    why: 'Every interface, also VPNs and guest networks, and also when a save restarts one. Useful while you look for a fault.',
+    why: 'Includes VPN and guest interfaces, even when a settings change restarts an interface. Useful for troubleshooting.',
     recommended: 'Off',
   },
 ];
@@ -186,7 +186,10 @@ export function NotificationsPage(): ReactElement {
         }
       />
       <Card>
-        <CardHeading title="ntfy connection" status="Credentials stay on the router and are never returned to the browser." />
+        <CardHeading
+          title="ntfy connection"
+          status="Saved credentials stay on the router. The router never sends them back to your browser."
+        />
         <CardContent className="flex flex-col gap-5 pt-4">
           <Field
             id="notifications-enabled"

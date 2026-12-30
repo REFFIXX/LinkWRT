@@ -242,7 +242,7 @@ function HistoryCard({
     <Card className="gap-0 pb-0">
       <CardHeading
         title="Last 24 hours"
-        description="What each device used, in 5-minute steps."
+        description="Data usage per device in five-minute intervals."
         action={
           <Segmented<WindowKey>
             label="Window"
@@ -473,7 +473,7 @@ export function DataStatisticsPage(): ReactElement {
             <Card className="gap-0 pb-0">
               <CardHeading
                 title={view === 'devices' ? 'By device' : 'By application'}
-                description="Busiest first, counted every 30 seconds."
+                description="Devices are sorted by traffic volume. Totals update every 30 seconds."
                 action={
                   <Segmented<View>
                     label="Group by"
@@ -512,7 +512,7 @@ export function DataStatisticsPage(): ReactElement {
         )}
         {installed && form !== undefined && saved !== undefined && (saved.toggle || saved.section !== undefined) && (
           <Card>
-            <CardHeading title="Counting" description="What the router counts, and when it starts again." />
+            <CardHeading title="Counting" description="Choose which traffic to count and when to reset the totals." />
             <CardContent className="divide-y">
               {saved.toggle && (
                 <Field

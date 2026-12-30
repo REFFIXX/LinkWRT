@@ -442,7 +442,7 @@ export function DnsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="DNS" description="How your devices look up names on the internet and on your network." />
+      <PageHeader title="DNS" description="Configure DNS servers and name resolution for internet sites and local devices." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (

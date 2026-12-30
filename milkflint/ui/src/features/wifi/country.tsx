@@ -196,7 +196,7 @@ export function CountryCard({
             <CardTitle id="wifi-country-title">Country</CardTitle>
             <Field
               id="wifi-country"
-              label="Country the router is in"
+              label="Country of installation"
               labelHidden
               className="pt-1 pb-0"
               {...explain(

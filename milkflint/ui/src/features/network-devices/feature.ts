@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'network-devices',
   title: 'Interfaces & Devices',
-  description: 'Interfaces, physical and virtual devices, MAC addresses, MTU, VLANs, and bridges.',
+  description: 'Manage network interfaces, ports, bridges, VLANs, MAC addresses and MTU.',
   icon: EthernetPortIcon,
   group: 'advanced',
   order: 18,

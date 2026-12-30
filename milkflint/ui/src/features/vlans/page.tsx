@@ -557,7 +557,7 @@ export function VlansPage(): ReactElement {
                         <>
                           {' '}
                           <span className="font-medium text-warning">
-                            This VLAN goes through Send Through a VPN. Deleting it also removes its VPN routing rules.
+                            This VLAN uses the WireGuard client. Deleting the VLAN also removes its VPN routing rules.
                           </span>
                         </>
                       )}

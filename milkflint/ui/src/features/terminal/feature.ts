@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'terminal',
   title: 'Terminal',
-  description: 'The command line of your router, in the browser.',
+  description: 'Run commands on the router from your browser.',
   icon: SquareTerminalIcon,
   group: 'advanced',
   order: 31,

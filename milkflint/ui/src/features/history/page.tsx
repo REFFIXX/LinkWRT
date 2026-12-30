@@ -43,7 +43,8 @@ function Changes({ id }: { id: number }): ReactElement {
     ) : (
       <LoadError error={error} retry={reload} />
     );
-  if (data.length === 0) return <p className="text-sm text-muted-foreground">Only the layout of a file changed, no setting.</p>;
+  if (data.length === 0)
+    return <p className="text-sm text-muted-foreground">File formatting changed. The settings are unchanged.</p>;
   return (
     <ul className="flex flex-col gap-3">
       {data.map((c, i) => (
@@ -94,9 +95,9 @@ function StepRow({ step, disabled, onBack }: { step: Step; disabled: boolean; on
           variant="outline"
           disabled={disabled}
           onClick={onBack}
-          aria-label={`Go back to before ${title}, ${clock(step.at)}`}
+          aria-label={`Restore settings from before ${title}, ${clock(step.at)}`}
         >
-          <Undo2Icon /> <span className="max-sm:sr-only">Go back</span>
+          <Undo2Icon /> <span className="max-sm:sr-only">Restore</span>
         </Button>
       </div>
       {open && (
@@ -132,7 +133,7 @@ export function HistoryPage(): ReactElement {
   const newer = typeof ask === 'object' && steps !== undefined ? steps.findIndex((s) => s.id === ask.id) : 0;
   return (
     <>
-      <PageHeader title="History" description="Every change of your settings, and the way back." />
+      <PageHeader title="History" description="Review configuration changes and restore earlier settings." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {steps === undefined ? (
@@ -145,10 +146,9 @@ export function HistoryPage(): ReactElement {
           <Card>
             <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
               <HistoryIcon className="size-8 text-muted-foreground" />
-              <p className="font-medium">Nothing changed yet</p>
+              <p className="font-medium">No changes recorded</p>
               <p className="max-w-prose text-sm text-muted-foreground">
-                Each change from now on appears here, whether you make it on these pages, in LuCI or in a terminal. The router
-                keeps the last 60.
+                The router records the last 60 configuration changes made through LinkUI, LuCI or the command line.
               </p>
             </CardContent>
           </Card>
@@ -175,8 +175,8 @@ export function HistoryPage(): ReactElement {
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-prose text-sm text-muted-foreground">
-                The router keeps the last 60 changes. Data that programs keep for themselves, such as AdGuard Home’s lists, is not
-                included.
+                History includes the last 60 configuration changes. It excludes data managed by individual applications, such as
+                AdGuard Home’s filter lists.
               </p>
               <Button
                 variant="ghost"
@@ -200,14 +200,14 @@ export function HistoryPage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{ask === 'clear' ? 'Clear the history?' : 'Go back to before this change?'}</DialogTitle>
+            <DialogTitle>{ask === 'clear' ? 'Clear history?' : 'Restore the previous settings?'}</DialogTitle>
             <DialogDescription>
               {ask === 'clear'
-                ? 'You can’t go back to these steps afterward. Your settings stay as they are.'
+                ? 'Clearing the history permanently removes these restore points. Your current settings will stay the same.'
                 : newer > 0
-                  ? `This undoes the change and the ${newer === 1 ? 'newer change' : `${String(newer)} newer changes`} above it. Your internet or Wi-Fi can drop for a moment.`
-                  : 'Your internet or Wi-Fi can drop for a moment.'}
-              {ask !== 'clear' && ' If this page can’t reach the router after that, the router returns to the current settings.'}
+                  ? `This undoes the selected change and ${newer === 1 ? 'one newer change' : `${String(newer)} newer changes`}. Your internet or Wi-Fi connection may drop briefly.`
+                  : 'This undoes the selected change. Your internet or Wi-Fi connection may drop briefly.'}
+              {ask !== 'clear' && ' If the router becomes unreachable, it will revert to the current settings.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -220,17 +220,17 @@ export function HistoryPage(): ReactElement {
                 if (ask === 'clear')
                   void run(async () => {
                     await clearHistory();
-                    return 'The history is empty.';
+                    return 'History cleared.';
                   });
                 else if (ask !== undefined) {
                   const { id } = ask;
                   void run(async () =>
-                    (await goBack(id)) ? 'Your settings are back as they were.' : 'Your settings are already as they were then.',
+                    (await goBack(id)) ? 'Settings restored.' : 'The current settings already match this restore point.',
                   );
                 }
               }}
             >
-              {ask === 'clear' ? 'Clear history' : 'Go back'}
+              {ask === 'clear' ? 'Clear history' : 'Restore'}
             </Button>
           </DialogFooter>
         </DialogContent>

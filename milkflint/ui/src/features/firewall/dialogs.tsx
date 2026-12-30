@@ -42,7 +42,7 @@ export function FirewallDialogs({
               : () => {
                   confirm({
                     title: `Delete ${r.name ?? r.label}?`,
-                    body: 'This closes the port and deletes the forward. Turn it off instead to keep it for later.',
+                    body: 'Deleting this port forward closes the port. To keep the settings for later, disable the forward instead.',
                     action: 'Delete',
                     changes: deleteChange(r.section),
                   });
@@ -69,8 +69,8 @@ export function FirewallDialogs({
                     title: `Delete ${r.name ?? r.label}?`,
                     body:
                       managed === undefined
-                        ? 'This deletes the rule for good. Turn it off instead to keep it for later.'
-                        : `The ${managed.title} page made it, and adds it back when you next save there. Turn it off instead to keep it for later.`,
+                        ? 'This permanently deletes the rule. To keep it for later, disable it instead.'
+                        : `Saving changes on the ${managed.title} page will recreate this rule. To keep it for later, disable it instead.`,
                     action: 'Delete',
                     changes: deleteChange(r.section),
                   });
@@ -95,7 +95,7 @@ export function FirewallDialogs({
               : () => {
                   confirm({
                     title: `Delete ${r.name ?? r.label}?`,
-                    body: 'This deletes the NAT rule for good. Turn it off instead to keep it for later.',
+                    body: 'This permanently deletes the NAT rule. To keep it for later, disable it instead.',
                     action: 'Delete',
                     changes: deleteChange(r.section),
                   });

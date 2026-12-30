@@ -38,8 +38,8 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'luci',
       tone: 'warning',
       icon: AppWindowIcon,
-      title: 'LuCI Access is on',
-      detail: 'Turn it off when you finish using third-party LuCI apps.',
+      title: 'LuCI access is enabled',
+      detail: 'Disable access when you finish using LuCI apps.',
       actionLabel: 'LuCI Access',
       actionHref: href('luci-access'),
     });
@@ -49,7 +49,7 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'hw-sqm',
       tone: 'warning',
       icon: TriangleAlertIcon,
-      title: 'Hardware offload bypasses Smart Queue',
+      title: 'Hardware offloading bypasses Smart Queue',
       detail: 'Save Performance Tuning again to turn off hardware offload.',
       actionLabel: 'Performance Tuning',
       actionHref: href('tuning'),
@@ -60,8 +60,8 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'sqm-rate',
       tone: 'info',
       icon: GaugeIcon,
-      title: 'Smart Queue set above 1.5 Gbit/s',
-      detail: 'CAKE can max out the CPU at this speed. Check latency under load.',
+      title: 'Smart Queue is set above 1.5 Gbit/s',
+      detail: 'Above about 1.5 Gbit/s, CAKE can use all available CPU time. Check latency while the connection is busy.',
       actionLabel: 'Smart Queue',
       actionHref: href('sqm'),
     });
@@ -85,7 +85,7 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'sqm-mwan3',
       tone: 'info',
       icon: TriangleAlertIcon,
-      title: 'Smart Queue and Multi-WAN both active',
+      title: 'Smart Queue and Multi-WAN are both active',
       detail: 'Check that failover links have matching bandwidth limits.',
       actionLabel: 'Multi-WAN',
       actionHref: href('mwan3'),
@@ -218,7 +218,7 @@ export function HealthNoticesPill({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{label}</DialogTitle>
-            <DialogDescription>Items needing attention.</DialogDescription>
+            <DialogDescription>Needs attention</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2.5">
             {notices.map((item) => {

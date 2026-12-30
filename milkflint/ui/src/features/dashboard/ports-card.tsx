@@ -89,7 +89,7 @@ function PortCell({ p, icons }: { p: Port; icons: boolean }): ReactElement {
             <>
               <span className="@sm:hidden">{shortSpeed(p.mbit)}</span>
               <span className="hidden @sm:inline">{speedText(p.mbit)}</span>
-              {p.half && ', half'}
+              {p.half && ', half duplex'}
             </>
           )}
         </span>
@@ -124,7 +124,7 @@ export function PortsCard({ d }: { d: Dashboard }): ReactElement {
   if (ports.length === 0) {
     return (
       <Widget>
-        <OffNote action={link}>The router didn’t say which Ethernet ports it has.</OffNote>
+        <OffNote action={link}>Couldn’t load the Ethernet port list.</OffNote>
       </Widget>
     );
   }

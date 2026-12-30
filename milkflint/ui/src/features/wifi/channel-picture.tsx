@@ -49,7 +49,7 @@ export function ChannelPicture({ form, saved }: { form: RadioForm; saved: RadioF
     <div className="py-3">
       <PictureFrame
         bare
-        title="Who else is on the air"
+        title="Nearby networks"
         changed={!same}
         text={(view) => airText(view === 'after' ? next : now, others, scanned)}
         action={

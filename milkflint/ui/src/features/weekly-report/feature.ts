@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'weekly-report',
   title: 'Weekly Report',
-  description: 'Data used, outages, blocked threats and Wi-Fi health, week by week.',
+  description: 'Weekly data usage, outages, blocked connections and Wi-Fi signal quality.',
   icon: CalendarDaysIcon,
   group: 'devices',
   order: 40,

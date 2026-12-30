@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'dashboard',
   title: 'Home',
-  description: 'Everything at a glance, live.',
+  description: 'Monitor connection status, traffic and device activity.',
   icon: LayoutDashboardIcon,
   order: 0,
   page: lazyPage(

@@ -108,7 +108,7 @@ export function RadioFields({
     form.cipher === ''
       ? form.encryption === 'psk-mixed'
         ? 'OpenWrt’s choice: CCMP (AES), for WPA too. WPA-only devices with just TKIP can’t join on it.'
-        : 'OpenWrt’s choice: CCMP (AES), which every WPA2 and WPA3 device has.'
+        : 'OpenWrt selects the default ciphers for this radio and security mode.'
       : cipher === undefined
         ? 'Set outside this page.'
         : cipher.value === 'ccmp'
@@ -259,7 +259,7 @@ export function RadioFields({
                 ? 'Choose a channel that phones mainly scan (PSC: 5, 21, 37, 53, …) rather than Auto. 37 is a good one. Other channels are harder to find.'
                 : `At ${String(width)} MHz this takes up channels ${describeBlock(form.band, block)}. Channel ${form.channel} is the primary. Phones find the network fastest on a Preferred Scanning Channel (PSC: 5, 21, 37, 53, …).`
               : block === undefined
-                ? 'Auto picks the quietest one at start-up.'
+                ? 'The router selects a channel when the radio starts.'
                 : block.length === 1
                   ? `One 20 MHz channel${dfs.size > 0 ? '; DFS marks the ones that need a radar check first' : ''}.`
                   : `At ${String(width)} MHz this takes up channels ${describeBlock(form.band, block)}${fixedBlocks ? ', whichever of them you pick' : ''}. Channel ${form.channel} is the primary. The network announces itself there, and devices that can’t use the whole width use that part.`,

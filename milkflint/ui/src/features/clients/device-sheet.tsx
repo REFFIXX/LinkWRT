@@ -107,14 +107,14 @@ export function DeviceSheet({
           </>
         )}
         {device.leaseExpires !== undefined && device.leaseExpires > 0 && (
-          <InfoRow label="Address lease">{formatDuration(device.leaseExpires)} left</InfoRow>
+          <InfoRow label="DHCP lease time">{formatDuration(device.leaseExpires)} left</InfoRow>
         )}
       </section>
       <div className="flex flex-col gap-5 border-t px-6 py-5">
         <DialogField
           id="dev-name"
           label="Name"
-          hint="Shown on these pages. Your other devices can reach it by this name too."
+          hint="LinkUI displays this name. Other devices on the network can also use it to reach this device."
           error={badName}
         >
           <Input
@@ -155,13 +155,13 @@ export function DeviceSheet({
           id="dev-reserve"
           checked={reserve}
           onChange={setReserve}
-          title="Always give it the same address"
-          hint="Handy for port forwards and printers."
+          title="Reserve an IP address"
+          hint="A fixed address is useful for printers and port forwarding."
           why={
             <>
               A DHCP reservation: a host section in <code className="font-mono">/etc/config/dhcp</code> with its MAC address and{' '}
-              <code className="font-mono">ip</code>. The device switches when it next renews its address, or when you reconnect
-              it.
+              <code className="font-mono">ip</code>. The new address takes effect when the device renews its DHCP lease or
+              reconnects.
             </>
           }
         />
@@ -184,19 +184,19 @@ export function DeviceSheet({
       {links && (
         <section aria-labelledby="dev-more" className="flex flex-col gap-3 border-t px-6 py-5">
           <h3 id="dev-more" className="text-sm font-medium">
-            More for this device
+            Related settings
           </h3>
           <div className="flex flex-col gap-1">
-            <GoLink href={`${href('data-statistics')}/${device.mac}`}>Its data usage</GoLink>
-            <p className="text-xs text-muted-foreground">What it has downloaded and uploaded this period.</p>
+            <GoLink href={`${href('data-statistics')}/${device.mac}`}>Data usage</GoLink>
+            <p className="text-xs text-muted-foreground">Download and upload totals for the current period.</p>
           </div>
           <div className="flex flex-col gap-1">
             <GoLink href={`${href('device-control')}/${device.mac}`}>
-              {control === undefined ? 'When it may use the internet' : 'Device Control'}
+              {control === undefined ? 'Internet access schedule' : 'Device Control'}
             </GoLink>
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {control === undefined
-                ? 'On Device Control: a bedtime, school hours, a pause, or blocked always.'
+                ? 'Set a schedule, pause access or block this device in Device Control.'
                 : `${control.who === undefined ? '' : `${control.who} · `}${control.text}${control.next === undefined ? '' : `. ${control.next}`}.`}
             </p>
           </div>

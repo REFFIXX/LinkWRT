@@ -95,7 +95,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_dev',
           label: 'Devices',
-          hint: 'The ports or tunnels that carry internet traffic, e.g. eth1 or pppoe-wan. To filter devices sent through a VPN too, add its tunnel.',
+          hint: 'Select the internet interfaces to filter, such as eth1 or pppoe-wan. Add a VPN tunnel to filter traffic routed through it.',
           when: autoOff,
           now: (c) => c.runtime?.devices.join(' '),
         },
@@ -189,7 +189,7 @@ const FIELDS: Record<TabId, readonly { title: string; fields: readonly Def[] }[]
         {
           name: 'ban_udplimit',
           label: 'New UDP flows',
-          hint: 'Off here because it would also count Remote access, games and peer-to-peer traffic. banIP’s default is 100.',
+          hint: 'Disabled by default because this limit also affects WireGuard, gaming and peer-to-peer traffic. The banIP default is 100.',
           unit: '/s',
         },
         {
@@ -577,7 +577,7 @@ function LogTerms({ o, set }: { o: Options; set: (n: OptionName, v: OptionValue)
   return (
     <div className="grid gap-1.5">
       <div className="flex items-center gap-2 text-sm font-medium">
-        <span>What a failed sign-in looks like</span>
+        <span>Failed login patterns</span>
         <Opt>ban_logterm</Opt>
       </div>
       <ul className="flex flex-col gap-1">
@@ -629,9 +629,9 @@ function LogTerms({ o, set }: { o: Options; set: (n: OptionName, v: OptionValue)
         }}
       >
         <Input
-          aria-label="A pattern of your own"
+          aria-label="Custom pattern"
           value={t}
-          placeholder="A pattern of your own"
+          placeholder="Custom pattern"
           className="font-mono text-xs"
           onChange={(e) => {
             setT(e.target.value);
@@ -689,15 +689,15 @@ function CustomFile({ c, onChanged }: { c: BanipConfig; onChanged: () => void })
   };
   return (
     <section className="flex flex-col gap-3 border-t pt-5">
-      <h3 className="text-sm font-semibold">Your own lists’ file</h3>
+      <h3 className="text-sm font-semibold">Custom list file</h3>
       <p className="text-xs text-muted-foreground">
         banIP reads /etc/banip/banip.custom.feeds instead of its own catalog when the file isn’t empty. LinkWRT fills it with
         banIP’s catalog and your lists, and updates it when an upgrade brings a new catalog.{' '}
         {c.custom?.state === 'edited'
           ? 'The file was changed outside this page. Take it over to edit your lists here, or restore banIP’s defaults.'
           : own.length === 0
-            ? 'You have no lists of your own now.'
-            : `Yours: ${own.map((f) => f.name).join(', ')}.`}
+            ? 'No custom lists.'
+            : `Custom lists: ${own.map((f) => f.name).join(', ')}.`}
       </p>
       <div className="flex flex-wrap gap-2">
         {c.custom?.state === 'edited' && (
@@ -1017,10 +1017,10 @@ export function AdvancedSheet({
                   {t.id === 'firewall' && (c.managed?.wireguard.length ?? 0) > 0 && (
                     <p className="text-xs text-muted-foreground">
                       {c.milkflint?.['country_mode'] === 'allow'
-                        ? 'Allow only these does not open WireGuard’s port. A phone in a country that is not on the list cannot connect.'
+                        ? 'Country restrictions also apply to the WireGuard server. Clients outside the allowed countries cannot connect.'
                         : c.milkflint?.['wg_through'] === '1'
-                          ? `WireGuard’s UDP port ${c.managed?.wireguard.join(', ') ?? ''} is let through country blocks.`
-                          : 'WireGuard is not let through country blocks. A phone in a blocked country cannot connect.'}
+                          ? `Country blocking exempts WireGuard server traffic on UDP port ${c.managed?.wireguard.join(', ') ?? ''}.`
+                          : 'Country restrictions apply to the WireGuard server. Clients in blocked countries cannot connect.'}
                     </p>
                   )}
                   {t.id === 'downloads' && <CustomFile c={c} onChanged={onChanged} />}
@@ -1033,7 +1033,7 @@ export function AdvancedSheet({
         <div className="flex items-center justify-between gap-3 border-t px-6 py-3">
           <p className="text-xs text-muted-foreground">
             {invalid
-              ? 'Fix what’s marked to save.'
+              ? 'Correct the highlighted settings before saving.'
               : count === 0
                 ? 'No changes yet.'
                 : `${String(count)} option${count === 1 ? '' : 's'} to change.`}

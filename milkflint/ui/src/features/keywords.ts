@@ -27,8 +27,9 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   ipv6: 'ipv6 slaac dhcpv6 prefix delegation ula',
   'network-devices': 'interfaces devices mac address macaddr clone override mtu vlan 802.1q bridge ports stp promisc',
   'static-routes': 'static routes routing gateway cidr table metric onlink',
-  'remote-access': 'wireguard vpn server preshared key psk phone laptop away from home dns amneziawg obfuscation disguise',
-  'vpn-client': 'wireguard amneziawg amnezia vpn client provider privacy disguise censorship blocked',
+  'remote-access':
+    'wireguard vpn server preshared key psk phone laptop away from home dns amneziawg obfuscation disguise remote access',
+  'vpn-client': 'wireguard amneziawg amnezia vpn client provider privacy disguise censorship blocked send through a tunnel',
   'weekly-report': 'weekly report week summary usage outages downtime blocked threats history',
   'network-quality': 'ping jitter loss latency monitor quality',
   'network-diagnostics':
@@ -69,7 +70,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
   schedules: 'cron crontab reboot restart schedule wifi off command job timer',
   themes: 'theme appearance look colour color colours colors palette dark light mode honey plain custom accent contrast',
   logs: 'syslog kernel log crash kfence debug',
-  'why-slow': 'slow internet lag buffering speed problem bad wifi troubleshoot help doctor',
+  'why-slow':
+    'slow internet lag buffering speed problem bad wifi troubleshoot help doctor why is it connection bottleneck diagnostics',
   history: 'undo changes log restore previous version go back rollback who changed',
   'backup-reset': 'backup restore factory reset restart reboot sysupgrade.conf keep files folders scripts root snapshot',
 };

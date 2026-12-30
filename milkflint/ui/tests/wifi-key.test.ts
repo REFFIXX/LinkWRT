@@ -10,7 +10,7 @@ const wpa2 = ['psk', 'psk2', 'psk-mixed'];
 
 test('a 64-digit hex key is refused for every mode with WPA3, saying why', () => {
   assert.equal(hex64.length, 64);
-  for (const mode of sae) assert.match(keyError(mode, hex64) ?? '', /WPA3.*64-digit hex key only works with WPA2/, mode);
+  for (const mode of sae) assert.match(keyError(mode, hex64) ?? '', /WPA3.*Only WPA2 accepts a 64-digit hexadecimal key/, mode);
 });
 
 test('a 64-digit hex key is fine for WPA2-only modes', () => {

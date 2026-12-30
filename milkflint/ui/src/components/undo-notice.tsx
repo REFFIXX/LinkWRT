@@ -32,16 +32,17 @@ export function UndoNotice(): ReactElement | null {
   return (
     <div data-undo-notice="" className="pointer-events-none fixed inset-x-4 bottom-24 z-[61] flex justify-end sm:inset-x-6">
       {undo.phase === 'undone' ? (
-        <Toast tone="warning" icon={<Undo2Icon />} title="Your last change was undone" onClose={dismissUndone}>
+        <Toast tone="warning" icon={<Undo2Icon />} title="Previous settings restored" onClose={dismissUndone}>
           {undo.trial
-            ? 'You did not keep it, so everything is as it was before.'
-            : `After the change, nobody could reach the router, so it put the ${undoneText(undo.configs)} settings back.`}
+            ? 'The confirmation period expired before you saved the changes.'
+            : `The router restored the previous ${undoneText(undo.configs)} settings because it became unreachable after the change.`}
         </Toast>
       ) : undo.phase === 'trial' && !undo.ending && left > 0 ? (
-        <Toast tone="info" icon={<FlaskConicalIcon />} title="You are trying your change">
+        <Toast tone="info" icon={<FlaskConicalIcon />} title="Confirm your changes">
           <p>
-            Look around. The old settings come back by themselves in <span className="font-medium tabular">{timeLeft(left)}</span>
-            .{failed && <span className="text-destructive"> The router didn’t answer. Try again.</span>}
+            Check your connection. The router will restore the previous settings in{' '}
+            <span className="font-medium tabular">{timeLeft(left)}</span>.
+            {failed && <span className="text-destructive"> No response from the router. Try again.</span>}
           </p>
           <div className="mt-2 flex gap-2">
             <Button
@@ -50,7 +51,7 @@ export function UndoNotice(): ReactElement | null {
                 act(keepTrial);
               }}
             >
-              Keep it
+              Keep changes
             </Button>
             <Button
               size="sm"
@@ -64,15 +65,16 @@ export function UndoNotice(): ReactElement | null {
           </div>
         </Toast>
       ) : undo.phase === 'lost' && left > 0 ? (
-        <Toast tone="warning" icon={<LoaderCircleIcon className="animate-spin" />} title="The router doesn’t answer">
+        <Toast tone="warning" icon={<LoaderCircleIcon className="animate-spin" />} title="Connection to the router lost">
           {undo.wifi
-            ? 'If this device was on the Wi-Fi you changed, join it again now. If you can’t, the router undoes the change in'
-            : 'If it stays that way, the router undoes the change in'}{' '}
+            ? 'If you changed the Wi-Fi settings, reconnect now. The router will restore the previous settings in'
+            : 'If the router remains unreachable, it will restore the previous settings in'}{' '}
           <span className="font-medium tabular">{timeLeft(left)}</span>.
         </Toast>
       ) : (
-        <Toast tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title="Undoing the change…">
-          The router is putting the old settings back. Join your old Wi-Fi or network if this device doesn’t do it by itself.
+        <Toast tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title="Restoring previous settings…">
+          The router is restoring the previous settings. Reconnect to your previous network if this device doesn’t reconnect
+          automatically.
         </Toast>
       )}
     </div>

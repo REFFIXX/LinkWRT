@@ -100,6 +100,10 @@ test('refused, with the reason', () => {
   refused(use(router()), 'lan2', /second internet connection already/);
   refused(router([section('device', 'br', { type: 'bridge', name: 'br-lan', ports: ['lan1'] })]), 'lan1', /only port/);
   refused(router([HOME, section('interface', 'iptv', { proto: 'dhcp', device: 'lan1.7' })]), 'lan1', /“iptv” already uses/);
-  refused(router([HOME, section('bridge-vlan', 'v', { device: 'br-lan', ports: ['lan1:u*'] })]), 'lan1', /VLAN set up by hand/);
+  refused(
+    router([HOME, section('bridge-vlan', 'v', { device: 'br-lan', ports: ['lan1:u*'] })]),
+    'lan1',
+    /manually configured VLAN/,
+  );
   refused({ ...router(), firewall: [] }, 'lan1', /no internet \(wan\) zone/);
 });

@@ -391,7 +391,7 @@ function NeighborsTab({
     <Card className="pb-0">
       <CardHeading
         title="Neighbor table"
-        description="ARP (IPv4) and NDP (IPv6) entries the router knows now."
+        description="Current ARP (IPv4) and NDP (IPv6) entries."
         action={
           <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
             <RefreshCwIcon className={cn(loading && 'animate-spin')} /> Refresh
@@ -595,7 +595,7 @@ function PhyTab({
       <Card className="pb-0">
         <CardHeading
           title="Port & PHY health"
-          description={`Live link speed, duplex, carrier flaps, hardware errors, and a restart of the link.`}
+          description={`Check link speed, duplex mode, link interruptions and hardware errors. Restart the link if needed.`}
           action={
             <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
               <RefreshCwIcon className={cn(loading && 'animate-spin')} /> Refresh
@@ -897,7 +897,7 @@ export function NetworkDiagnosticsPage(): ReactElement {
     <>
       <PageHeader
         title="Network Diagnostics"
-        description={`Test reachability, latency, DNS resolution, port counters, routes, and nearby neighbors.`}
+        description={`Test connectivity and DNS, and inspect port counters, routes and neighboring devices.`}
         actions={
           <Button
             variant="outline"

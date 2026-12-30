@@ -178,7 +178,7 @@ export function standardsFor(band: string, available: readonly { prefix: string 
           requireMode,
           label: `${joins.length === 1 ? `${name(top)} only` : joins.map(name).join(' / ')} (Wi-Fi ${wifi.join(', ')}${older})`,
           hint: everyone
-            ? 'Every device can join, each at the newest standard it has.'
+            ? 'Devices use the newest supported mode they have in common with the router.'
             : joins.length === 1
               ? `Only ${top.wifi} (802.11${top.name.toLowerCase()}) devices can join.`
               : `Devices older than ${oldest.wifi} (802.11${oldest.name.toLowerCase()}) can’t join.`,

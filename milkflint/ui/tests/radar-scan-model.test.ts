@@ -55,18 +55,15 @@ test('the radar channels in a line', () => {
     ...[52, 56, 60, 64].map((c) => channel(c, 'available', 10)),
     channel(100, 'unavailable', 0),
   ]);
-  assert.equal(
-    radarSummary(r, blocksOf(gb)),
-    '5 blocks: 1 checked with no radar heard, 1 off limits after radar, and 3 not checked yet.',
-  );
+  assert.equal(radarSummary(r, blocksOf(gb)), '5 blocks: 1 clear, 1 unavailable after radar detection, and 3 unscanned.');
   assert.equal(radarSummary(gb, []), 'This radio has no radar channels in this country.');
 });
 
 test('whether a scan may start, and what it costs', () => {
-  assert.deepEqual(scanPlan(0, 60), { ok: false, text: 'Pick at least one block.', total: 0 });
+  assert.deepEqual(scanPlan(0, 60), { ok: false, text: 'Select at least one channel block.', total: 0 });
   assert.equal(scanPlan(2, 5).text, 'Choose between 10 and 3600 seconds.');
   assert.equal(scanPlan(2, Number.NaN).ok, false);
-  assert.equal(scanPlan(3, 3600).text, 'At most two hours in all. Pick fewer blocks or a shorter time.');
+  assert.equal(scanPlan(3, 3600).text, 'The scan cannot exceed two hours. Select fewer blocks or reduce the scan duration.');
   assert.deepEqual(scanPlan(3, 60), { ok: true, text: 'The 5 GHz network will be off for about 3 minutes.', total: 180 });
   assert.equal(scanPlan(1, 60).text, 'The 5 GHz network will be off for about 60 seconds.');
   assert.equal(minutes(89), '89 seconds');

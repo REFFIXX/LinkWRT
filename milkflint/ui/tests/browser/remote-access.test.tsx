@@ -67,6 +67,14 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+test('the server page identifies incoming connections and keeps client permissions separate', async () => {
+  const screen = await render(<RemoteAccessPage />);
+  await expect.element(screen.getByRole('heading', { name: 'WireGuard Server', level: 1 })).toBeVisible();
+  await expect.element(screen.getByRole('switch', { name: 'Enable WireGuard server' })).toBeChecked();
+  await expect.element(screen.getByRole('switch', { name: 'LAN access' })).toBeChecked();
+  await expect.element(screen.getByRole('switch', { name: 'Router administration' })).not.toBeChecked();
+});
+
 test('the config of a device has the DNS server of home', async () => {
   const screen = await render(<RemoteAccessPage />);
   await screen.getByRole('button', { name: 'Open Phone' }).click();
@@ -76,23 +84,23 @@ test('the config of a device has the DNS server of home', async () => {
 
 test('the DNS page’s catch is said, and a wrong server too', async () => {
   const screen = await render(<RemoteAccessPage />);
-  await expect.element(screen.getByText(/The DNS page catches/)).toBeVisible();
+  await expect.element(screen.getByText(/DNS interception is enabled/)).toBeVisible();
   await screen.getByRole('textbox', { name: 'DNS server' }).fill('my server');
-  await expect.element(screen.getByText('IP addresses, separated by commas.')).toBeVisible();
+  await expect.element(screen.getByText('Enter one or more IP addresses, separated by commas.')).toBeVisible();
 });
 
 test('the disguise says which app, and has values that can be changed', async () => {
   const screen = await render(<RemoteAccessPage />);
-  await screen.getByRole('switch', { name: 'Disguise (AmneziaWG)' }).click();
-  await expect.element(screen.getByText(/standard WireGuard app can’t connect/)).toBeVisible();
+  await screen.getByRole('switch', { name: 'Obfuscation (AmneziaWG)' }).click();
+  await expect.element(screen.getByText(/standard WireGuard app cannot connect while obfuscation is enabled/)).toBeVisible();
   await screen.getByRole('button', { name: /More settings/ }).click();
   await expect.element(screen.getByLabelText('Jmax')).toHaveValue('70');
   await screen.getByLabelText('Jmax').fill('9000');
-  await expect.element(screen.getByText('Jmax is 1280 at most.').first()).toBeVisible();
+  await expect.element(screen.getByText('Jmax must be 1280 or less.').first()).toBeVisible();
 });
 
 test('without AmneziaWG there is no switch to turn', async () => {
   vi.mocked(api.loadServer).mockResolvedValue(server({ amneziawg: false }));
   const screen = await render(<RemoteAccessPage />);
-  await expect.element(screen.getByRole('switch', { name: 'Disguise (AmneziaWG)' })).toBeDisabled();
+  await expect.element(screen.getByRole('switch', { name: 'Obfuscation (AmneziaWG)' })).toBeDisabled();
 });

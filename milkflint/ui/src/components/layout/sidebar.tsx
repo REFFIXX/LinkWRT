@@ -319,7 +319,7 @@ function RebootButton({ className }: { className: string }): ReactElement {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Restart the router?</DialogTitle>
-            <DialogDescription>Internet and Wi-Fi drop for about a minute while LinkWRT restarts.</DialogDescription>
+            <DialogDescription>Restarting LinkWRT interrupts internet and Wi-Fi access for about a minute.</DialogDescription>
           </DialogHeader>
           {err !== undefined && (
             <p role="alert" className="text-sm text-destructive">

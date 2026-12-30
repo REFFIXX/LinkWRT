@@ -94,7 +94,7 @@ function StateBadge({ state }: { state: ChannelState }): ReactElement {
     case 'off-limits':
       return <Badge variant="warning">Off limits, {state.minutesLeft} min left</Badge>;
     case 'checked':
-      return <Badge variant="success">No radar heard</Badge>;
+      return <Badge variant="success">No radar detected</Badge>;
     case 'unchecked':
       return <Badge variant="secondary">Not checked yet</Badge>;
   }
@@ -217,13 +217,13 @@ function BlockRow({ block, seconds }: { block: ScanBlock; seconds: number }): Re
   const elapsed = block.elapsed ?? 0;
   const text =
     block.status === 'clear'
-      ? `Listened for ${minutes(elapsed)}: nothing the chip took for radar.`
+      ? `No radar detected during the ${minutes(elapsed)} scan.`
       : block.heard_after !== undefined
         ? `Radar heard ${String(block.heard_after)} s in${
             (block.off_limits ?? []).length > 0 ? `: ${describeChannels(block.off_limits ?? [])} off limits for 30 minutes` : ''
           }. Listened for ${minutes(elapsed)} in all.`
         : block.status === 'stopped'
-          ? `Stopped after ${minutes(elapsed)}, no radar heard by then.`
+          ? `Scan stopped after ${minutes(elapsed)}. No radar detected.`
           : block.status === 'skipped'
             ? 'The scan ended before this block.'
             : block.status === 'failed'
@@ -538,7 +538,7 @@ export function RadarScanPanel(): ReactElement {
         <Card className="gap-0">
           <CardHeading
             title="5 GHz radar channels"
-            status={radio === undefined ? 'Reading the radio…' : radarSummary(radio.radar, options)}
+            status={radio === undefined ? 'Loading radio status…' : radarSummary(radio.radar, options)}
           />
           {radio === undefined ? (
             <div className="px-5 pt-4">
@@ -547,12 +547,12 @@ export function RadarScanPanel(): ReactElement {
           ) : (
             <>
               {options.length > 0 && (
-                <ul className="mt-4 divide-y border-y" aria-label="Blocks to listen on">
+                <ul className="mt-4 divide-y border-y" aria-label="Channel blocks to scan">
                   {options.map((o) => (
                     <li key={o.key} className="flex items-center gap-3 px-5 py-3">
                       <Switch
                         id={`block-${o.key}`}
-                        aria-label={`Listen on ${blockLabel(o)}`}
+                        aria-label={`Scan ${blockLabel(o)}`}
                         checked={picked.has(o.key)}
                         onCheckedChange={(on) => {
                           setPicked((p) => {
@@ -576,7 +576,7 @@ export function RadarScanPanel(): ReactElement {
               )}
               <CardContent className="flex flex-col">
                 <div className="divide-y">
-                  <Field id="scan-duration" label="Listen on each for">
+                  <Field id="scan-duration" label="Scan duration per block">
                     <Select value={duration} onValueChange={setDuration}>
                       <SelectTrigger id="scan-duration">
                         <SelectValue />
@@ -647,7 +647,7 @@ export function RadarScanPanel(): ReactElement {
 
       <Card className="gap-0">
         <CardHeading
-          title="The chip’s radar reports"
+          title="Radar detection history"
           description="What the Wi-Fi chip took for radar, in scans and in normal use, with the pattern that matched and the pulses it measured."
         />
         <CardContent className="flex flex-col gap-3 pt-4">
@@ -659,7 +659,7 @@ export function RadarScanPanel(): ReactElement {
           {reports.error !== undefined && reports.data === undefined ? (
             <p className="text-sm text-destructive">Couldn’t read radar reports: {errorMessage(reports.error)}</p>
           ) : reports.data === undefined ? (
-            <p className="text-sm text-muted-foreground">Reading them…</p>
+            <p className="text-sm text-muted-foreground">Loading radar reports…</p>
           ) : reports.data === null ? (
             <p className="text-sm text-muted-foreground">
               This Wi-Fi driver doesn’t report the pulses. Radar is still detected and logged, without the details.

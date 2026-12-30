@@ -144,7 +144,9 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
         ((!ask && form.link === 'none') || near !== undefined) && (
           <>
             {!ask && form.link === 'none' && (
-              <span className="mt-1 block text-warning">With no compensation, the queue can build up in your modem instead.</span>
+              <span className="mt-1 block text-warning">
+                Without overhead compensation, packets can queue in the modem and increase latency.
+              </span>
             )}
             {near !== undefined && (
               <span className="mt-1 block text-warning">
@@ -180,7 +182,9 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
           ))}
           {form.link === 'custom' && (
             <SelectItem value="custom">
-              {data.linkNear === undefined ? 'Custom: see Advanced' : `Custom: near ${linkPresets[data.linkNear.preset].label}`}
+              {data.linkNear === undefined
+                ? 'Custom settings in Advanced'
+                : `Custom: near ${linkPresets[data.linkNear.preset].label}`}
             </SelectItem>
           )}
         </SelectContent>
@@ -198,9 +202,7 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
         id="mode"
         label="Mode"
         hint={
-          form.prioritise
-            ? 'Calls and games go ahead of downloads and backups.'
-            : 'One fair queue for everything. Best for most homes.'
+          form.prioritise ? 'Give calls and games priority over large transfers.' : 'Share bandwidth fairly across connections.'
         }
         why={
           form.prioritise
@@ -228,7 +230,7 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
       <Field
         id="latency"
         label="Latency target"
-        hint="Calls, games and other small flows go first at any setting."
+        hint="Small flows such as calls and games take priority at any latency setting."
         why="Low asks big downloads and uploads to slow down sooner. Their queues stay shorter, for a little less speed. CAKE’s rtt, in both directions’ options (iqdisc_opts, eqdisc_opts)."
       >
         <Select
@@ -246,15 +248,15 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
                 {t.label}
               </SelectItem>
             ))}
-            {form.latency === 'custom' && <SelectItem value="custom">Custom: see Advanced</SelectItem>}
+            {form.latency === 'custom' && <SelectItem value="custom">Custom settings in Advanced</SelectItem>}
           </SelectContent>
         </Select>
       </Field>
       <Field
         id="perDevice"
         label="Fair share per device"
-        hint="One device’s downloads can’t crowd out the others."
-        why="CAKE’s per-host isolation behind NAT: nat, dual-dsthost and ingress in the download’s options (iqdisc_opts), nat and dual-srchost in the upload’s (eqdisc_opts)."
+        hint="Prevent a single device from using all available bandwidth."
+        why="CAKE uses the NAT table to identify devices. Downloads share bandwidth by destination (nat, dual-dsthost and ingress in iqdisc_opts). Uploads share it by source (nat and dual-srchost in eqdisc_opts)."
       >
         <Switch
           id="perDevice"
@@ -353,7 +355,12 @@ export function SettingsCard({
           <Speed id="downloadMbit" label="Download speed" value={form.downloadMbit} error={errors.downloadMbit} set={set} />
           <Speed id="uploadMbit" label="Upload speed" value={form.uploadMbit} error={errors.uploadMbit} set={set} />
           {errors.multiQueue !== undefined && (
-            <Note tone="destructive" icon={<TriangleAlertIcon />} title="Multi-queue can’t run with this" className="py-3.5">
+            <Note
+              tone="destructive"
+              icon={<TriangleAlertIcon />}
+              title="Multi-queue is incompatible with this setting"
+              className="py-3.5"
+            >
               <div className="flex flex-col items-start gap-2">
                 <span>{errors.multiQueue}</span>
                 <Button
@@ -390,7 +397,7 @@ export function SettingsCard({
                       set('ackFilter', 'on');
                     }}
                   >
-                    Turn the ACK filter on
+                    Enable ACK filtering
                   </Button>
                 </div>
               )}

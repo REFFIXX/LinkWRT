@@ -1,1 +1,0 @@
-import{t as e}from"./keep-Y1JZeCbu.js";function t(t){let n=t?.release?.distribution??``,r=t?.release?.version??``;return e.test(n)?!0:r.startsWith(`25.`)}export{t};

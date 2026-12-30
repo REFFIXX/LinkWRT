@@ -118,7 +118,7 @@ test('its UDP port can’t be one in use, or one a port forward sends on', () =>
     validate(form(f), data(form(f), d))['port'];
   assert.equal(error({}), undefined);
   for (const port of ['0', '65536', 'x', '']) assert.notEqual(error({ port }), undefined, port);
-  assert.match(error({}, { portsInUse: [51820] }) ?? '', /already uses/);
+  assert.match(error({}, { portsInUse: [51820] }) ?? '', /port is already in use/);
   for (const spec of ['51820', '51000-52000', '51000:52000', '80 51820']) {
     assert.match(error({}, { forwards: [{ name: 'Game', port: spec }] }) ?? '', /“Game”/, spec);
   }
@@ -133,8 +133,8 @@ test('the router’s address: private, not an end of its network, not on another
   assert.notEqual(error({ address: '172.32.0.1' }), undefined);
   assert.notEqual(error({ address: '8.8.8.8' }), undefined);
   assert.notEqual(error({ address: 'nope' }), undefined);
-  assert.match(error({ address: '10.42.17.0' }) ?? '', /first or last/);
-  assert.match(error({ address: '10.42.17.255' }) ?? '', /first or last/);
+  assert.match(error({ address: '10.42.17.0' }) ?? '', /network and broadcast addresses are reserved/);
+  assert.match(error({ address: '10.42.17.255' }) ?? '', /network and broadcast addresses are reserved/);
   assert.match(error({ address: '192.168.1.9' }) ?? '', /home network/);
   assert.match(error({ address: '10.64.200.1' }) ?? '', /VPN network/);
 });
@@ -321,7 +321,7 @@ test('a device’s config: everything through home, or only home’s networks', 
   assert.doesNotMatch(peerConfig(peer({ presharedKey: '' }), form(), data(), true) ?? '', /PresharedKey/);
   assert.equal(
     validate(form({ peers: [peer({ presharedKey: 'nope' })] }), data())['peer-wg_in_device1-psk'],
-    'A WireGuard key, or empty.',
+    'Enter a valid WireGuard preshared key or leave this field blank.',
   );
   assert.equal(validate(form({ peers: [peer({ presharedKey: '' })] }), data())['peer-wg_in_device1-psk'], undefined);
   assert.equal(validate(form({ peers: [peer({ presharedKey: KEY })] }), data())['peer-wg_in_device1-psk'], undefined);
@@ -367,7 +367,7 @@ test('DNS servers are addresses that devices can reach', () => {
   assert.notEqual(error({ dns: 'dns.example.com' }), undefined);
   assert.notEqual(error({ dns: '9.9.9.9\nPostUp=x' }), undefined);
   assert.match(error({ dns: '2620:fe::fe' }) ?? '', /IPv4/);
-  assert.match(error({ dns: '192.168.1.80', lan: false }) ?? '', /home network/);
+  assert.match(error({ dns: '192.168.1.80', lan: false }) ?? '', /Enable LAN access.*192\.168\.1\.80/);
   assert.equal(error({ dns: '192.168.1.1', lan: false }), undefined, 'the router itself answers DNS');
   const p = [peer({ dns: 'x' })];
   assert.notEqual(validate(form({ peers: p }), data(form({ peers: p })))['peer-wg_in_device1-dns'], undefined);
@@ -390,7 +390,7 @@ test('a disguise that can’t work is refused', () => {
     const f = form({ disguise: { ...good, ...over } });
     return validate(f, data(f, d))['disguise'];
   };
-  assert.match(error({}, { amneziawg: false }) ?? '', /doesn’t have/);
+  assert.match(error({}, { amneziawg: false }) ?? '', /does not support AmneziaWG/);
   assert.match(error({ awg_s1: '20', awg_s2: '76' }) ?? '', /S1 \+ 56/);
   assert.match(error({ awg_h1: '9', awg_h2: '9' }) ?? '', /different/);
   assert.match(error({ awg_jmax: '1400' }) ?? '', /1280/);

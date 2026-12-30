@@ -30,10 +30,10 @@ test('a router that does not answer shows the time left, and the notice goes whe
   call.mockRejectedValueOnce(new Error('unreachable')).mockResolvedValue({ in_time: true });
   const screen = await render(<UndoNotice />);
   watchUndo(180, true, 10);
-  await expect.element(screen.getByText('The router doesn’t answer')).toBeVisible();
-  await expect.element(screen.getByText(/join it again now/)).toBeVisible();
+  await expect.element(screen.getByText('Connection to the router lost')).toBeVisible();
+  await expect.element(screen.getByText(/reconnect now/)).toBeVisible();
   await expect.element(screen.getByText(/^(3:00|2:5\d)$/)).toBeVisible();
-  await expect.element(screen.getByText('The router doesn’t answer'), { timeout: 4000 }).not.toBeInTheDocument();
+  await expect.element(screen.getByText('Connection to the router lost'), { timeout: 4000 }).not.toBeInTheDocument();
 });
 
 test('a change that was undone is said once, until it is dismissed', async () => {
@@ -42,10 +42,10 @@ test('a change that was undone is said once, until it is dismissed', async () =>
   );
   const screen = await render(<UndoNotice />);
   await resumeUndo();
-  await expect.element(screen.getByText(/put the network and Wi-Fi settings back/)).toBeVisible();
+  await expect.element(screen.getByText(/restored the previous network and Wi-Fi settings/)).toBeVisible();
   await screen.getByRole('button', { name: 'Dismiss' }).click();
   expect(call).toHaveBeenCalledWith('milkflint.undo', 'seen', {}, expect.anything());
-  await expect.element(screen.getByText('Your last change was undone')).not.toBeInTheDocument();
+  await expect.element(screen.getByText('Previous settings restored')).not.toBeInTheDocument();
 });
 
 test('a change on trial goes back unless the person keeps it, also after the page opened again', async () => {
@@ -61,12 +61,12 @@ test('a change on trial goes back unless the person keeps it, also after the pag
     </>,
   );
   await resumeUndo();
-  await expect.element(screen.getByText('You are trying your change')).toBeVisible();
+  await expect.element(screen.getByText('Confirm your changes')).toBeVisible();
   // the next save would take the copy of before the trial
   await expect.element(screen.getByRole('button', { name: 'Save & apply' })).toBeDisabled();
   expect(call).not.toHaveBeenCalledWith('milkflint.undo', 'confirm', expect.anything(), expect.anything());
-  await screen.getByRole('button', { name: 'Keep it' }).click();
+  await screen.getByRole('button', { name: 'Keep changes' }).click();
   expect(call).toHaveBeenCalledWith('milkflint.undo', 'confirm', { keep: true }, expect.anything());
-  await expect.element(screen.getByText('You are trying your change')).not.toBeInTheDocument();
+  await expect.element(screen.getByText('Confirm your changes')).not.toBeInTheDocument();
   await expect.element(screen.getByRole('button', { name: 'Save & apply' })).toBeEnabled();
 });

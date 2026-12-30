@@ -51,7 +51,7 @@ export function neighboursOf(band: string, networks: readonly ScannedNetwork[]):
 
 export function airText(mine: Air, others: readonly Neighbour[], scanned: boolean): string {
   if (mine.span === undefined)
-    return mine.auto ? 'Auto picks the quietest channel when the radio starts.' : 'This radio is not on the air now.';
+    return mine.auto ? 'Auto picks the quietest channel when the radio starts.' : 'This radio is not broadcasting.';
   const { span } = mine;
   const place = mine.auto ? 'Auto put this network here.' : 'This is the part of the air that this network uses.';
   if (!scanned) return `${place} Scan once to see your neighbors here.`;

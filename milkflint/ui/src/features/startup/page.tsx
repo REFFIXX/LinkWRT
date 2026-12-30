@@ -116,7 +116,10 @@ function ServicesTab({
   const rows = sortServices(services);
   return (
     <Card className="pb-0">
-      <CardHeading title="Init scripts" description="Enable and disable apply from the next boot. The other actions run now." />
+      <CardHeading
+        title="Init scripts"
+        description="Enable and Disable take effect at the next boot. Other actions take effect immediately."
+      />
       <CardContent className="border-t pt-4">
         <Note tone="warning" icon={<TriangleAlertIcon />} title="Essential services">
           Disabling or stopping network, firewall, DNS (dnsmasq / odhcpd), the web server (uhttpd), SSH (dropbear) or rpcd can

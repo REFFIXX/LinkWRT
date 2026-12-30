@@ -232,18 +232,20 @@ function FallbackCard({
   return (
     <Card>
       <CardHeading
-        title="If it stops answering"
-        description="Applies when AdGuard Home crashes or hangs. While it starts, the router always answers your devices’ lookups itself, unfiltered."
+        title="If AdGuard Home stops responding"
+        description="This setting applies if AdGuard Home stops responding. During startup, the router always answers DNS requests without filtering."
         action={
           <Switch
-            aria-label="Answer them unfiltered"
+            aria-label="Allow unfiltered DNS"
             checked={on}
             disabled={busy !== undefined}
             onCheckedChange={(v) => {
               run(
                 'fallback',
                 () => setFallback(v),
-                v ? 'Saved: the router answers lookups itself while it’s down.' : 'Saved: lookups fail while it’s down.',
+                v
+                  ? 'The router will answer DNS requests without filtering during outages.'
+                  : 'DNS requests will fail while AdGuard Home is unavailable.',
               );
             }}
           />
@@ -253,13 +255,13 @@ function FallbackCard({
         <p className="max-w-prose text-sm">
           {on ? (
             <>
-              <span className="font-medium">Answer them unfiltered.</span> The router answers your devices’ lookups itself until
-              AdGuard Home is back. The internet keeps working, but ads and trackers get through.
+              <span className="font-medium">Allow unfiltered DNS requests.</span> The router answers DNS requests until AdGuard
+              Home recovers. Devices can still load sites, but ads and trackers may no longer be blocked.
             </>
           ) : (
             <>
-              <span className="font-medium">Let them fail.</span> Your devices’ lookups fail until AdGuard Home is back. Nothing
-              gets through unfiltered, but nothing new loads either. Turn this on to let the router answer instead.
+              <span className="font-medium">Require DNS filtering.</span> DNS requests fail until AdGuard Home recovers. Devices
+              may be unable to load new sites. Enable this option to allow unfiltered requests during outages.
             </>
           )}
         </p>
@@ -285,7 +287,7 @@ function SignInCard({
   const showForm = !switchOn;
   return (
     <Card>
-      <CardHeading title="Sign-in" description="How you sign in to AdGuard Home’s web interface." />
+      <CardHeading title="Sign-in" description="Manage access to the AdGuard Home interface." />
       <CardContent className="flex flex-col gap-4 border-t pt-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -582,13 +584,13 @@ function Answer({
             </Button>
           )}
           <p className="min-w-0 text-sm text-muted-foreground">
-            Set its lists and rules at <span className="font-mono text-xs whitespace-nowrap text-foreground">{s.url}</span>, from
-            your home network
-            {around?.remoteAdmin === true ? ' and WireGuard' : ''}.{' '}
+            Manage blocklists and filtering rules at{' '}
+            <span className="font-mono text-xs whitespace-nowrap text-foreground">{s.url}</span>, from your home network
+            {around?.remoteAdmin === true ? ' or a WireGuard client with router access' : ''}.{' '}
             {routerLogin ? (
               <>
                 {offHost === undefined ? (
-                  'Open it from here to use your router sign-in.'
+                  'Open AdGuard Home here to use your router sign-in.'
                 ) : (
                   <>
                     AdGuard Home accepts the router sign-in only from the router’s home address. Open this page at{' '}
@@ -634,7 +636,7 @@ export function AdGuardHomePage(): ReactElement {
   const header = (
     <PageHeader
       title="AdGuard Home"
-      description="Blocks ads and trackers for every device on your networks, with the lists and rules you choose."
+      description="Use AdGuard Home to filter DNS requests across your networks. Choose which lists and rules to apply."
     />
   );
   if (s === undefined) {
@@ -729,8 +731,8 @@ export function AdGuardHomePage(): ReactElement {
           <Problem
             title={
               s.reason === 'stopped'
-                ? 'AdGuard Home has stopped: lookups aren’t filtered'
-                : 'AdGuard Home isn’t answering: lookups aren’t filtered'
+                ? 'AdGuard Home stopped. DNS filtering is off.'
+                : 'AdGuard Home is not responding. DNS filtering is off.'
             }
           >
             The router answers your devices’ lookups itself, with the servers on the DNS page. Filtering resumes once AdGuard Home
@@ -746,8 +748,8 @@ export function AdGuardHomePage(): ReactElement {
           <Problem
             title={
               s.reason === 'stopped'
-                ? 'AdGuard Home has stopped: your devices’ lookups fail'
-                : 'AdGuard Home isn’t answering: your devices’ lookups fail'
+                ? 'AdGuard Home has stopped. DNS requests are failing.'
+                : 'AdGuard Home is not responding. DNS requests are failing.'
             }
           >
             Lookups work again once AdGuard Home answers
@@ -849,8 +851,8 @@ export function AdGuardHomePage(): ReactElement {
                   </div>
                 )}
                 <p className="max-w-4xl text-xs text-muted-foreground">
-                  WireGuard devices can open its web interface only if WireGuard lets them open the router’s pages. Guest networks
-                  and the internet can’t open it.
+                  WireGuard clients can open AdGuard Home if they have access to the router settings. Guests and internet users
+                  can’t open it.
                 </p>
               </div>
             </MoreSettings>

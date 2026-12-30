@@ -41,7 +41,7 @@ export function BanipCard(): ReactElement {
   if (data === undefined) {
     return (
       <Widget aside={error === undefined ? undefined : link}>
-        <OffNote action={null}>{error === undefined ? 'Reading banIP’s state…' : 'banIP didn’t answer.'}</OffNote>
+        <OffNote action={null}>{error === undefined ? 'Checking banIP status…' : 'banIP didn’t answer.'}</OffNote>
       </Widget>
     );
   }
@@ -70,7 +70,7 @@ export function BanipCard(): ReactElement {
       }
     >
       <Headline
-        label="Addresses on its lists"
+        label="Listed IP addresses"
         value={data.elements === null || data.elements === undefined ? '—' : formatNumber(data.elements)}
         note={drops === undefined ? undefined : `${formatNumber(drops.hour)} blocked in the last hour`}
       />
@@ -97,7 +97,7 @@ export function AdGuardCard(): ReactElement {
   if (data === undefined) {
     return (
       <Widget aside={error === undefined ? undefined : link}>
-        <OffNote action={null}>{error === undefined ? 'Reading AdGuard Home’s state…' : 'AdGuard Home didn’t answer.'}</OffNote>
+        <OffNote action={null}>{error === undefined ? 'Checking AdGuard Home status…' : 'AdGuard Home didn’t answer.'}</OffNote>
       </Widget>
     );
   }
@@ -136,7 +136,7 @@ export function AdGuardCard(): ReactElement {
         value={share ?? '—'}
         note={
           stats === null || stats === undefined
-            ? 'No lookups counted yet'
+            ? 'No DNS requests recorded yet'
             : `${formatNumber(stats.blocked)} of ${formatNumber(stats.queries)} in ${String(stats.hours)}\u00a0h`
         }
       />

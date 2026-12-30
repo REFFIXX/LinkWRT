@@ -232,14 +232,15 @@ export function usesOtherDns(f: ServerForm, d: ServerData): boolean {
 function dnsError(typed: string, f: ServerForm, d: ServerData): string | undefined {
   const servers = splitAddresses(typed);
   if (servers.length === 0) return undefined;
-  if (servers.some((s) => ipToInt(s) === undefined && !isIpv6(s))) return 'IP addresses, separated by commas.';
+  if (servers.some((s) => ipToInt(s) === undefined && !isIpv6(s))) return 'Enter one or more IP addresses, separated by commas.';
   // the config gives a device an IPv4 address in the tunnel, and no IPv6 one
-  if (servers.every((s) => ipToInt(s) === undefined)) return 'Add an IPv4 address too: devices have no IPv6 in the tunnel.';
+  if (servers.every((s) => ipToInt(s) === undefined))
+    return 'Add an IPv4 DNS server. VPN clients only have IPv4 addresses in the tunnel.';
   const atHome = servers.find((s) => {
     const ip = ipToInt(s);
     return ip !== undefined && ip !== d.lan?.ip && inRange(ip, d.lan);
   });
-  if (atHome !== undefined && !f.lan) return `${atHome} is in your home network, which devices can’t reach: turn that on.`;
+  if (atHome !== undefined && !f.lan) return `Enable LAN access so VPN clients can reach the DNS server at ${atHome}.`;
   return undefined;
 }
 
@@ -268,14 +269,14 @@ export function newDisguise(): Disguise {
 /** Why the disguise can't be used, in plain words. */
 function serverDisguiseError(f: ServerForm, d: ServerData): string | undefined {
   if (!isDisguised(f.disguise)) return undefined;
-  if (!d.amneziawg) return 'This firmware doesn’t have AmneziaWG: turn the disguise off.';
+  if (!d.amneziawg) return 'This firmware does not support AmneziaWG. Turn off obfuscation to use WireGuard.';
   const wrong = disguiseError(f.disguise);
   if (wrong !== undefined) return wrong.replace(/^Its /, '');
   const n = (option: string): number => Number(f.disguise[`awg_${option}`] ?? 0);
   // a packet stays under the 1280 bytes that every network takes
-  if (n('jmax') > 1280) return 'Jmax is 1280 at most.';
-  if (n('s1') > 1132 || n('s2') > 1132) return 'S1 and S2 are 1132 at most.';
-  if (n('s1') + 56 === n('s2')) return 'S2 can’t be S1 + 56: two kinds of packet would have one length.';
+  if (n('jmax') > 1280) return 'Jmax must be 1280 or less.';
+  if (n('s1') > 1132 || n('s2') > 1132) return 'S1 and S2 must each be 1132 or less.';
+  if (n('s1') + 56 === n('s2')) return 'S2 cannot equal S1 + 56. The handshake packets must have different lengths.';
   return undefined;
 }
 
@@ -304,24 +305,25 @@ export function peerLabel(p: PeerForm): string {
 export function validate(f: ServerForm, d: ServerData): Errors {
   const e: Errors = {};
   const port = Number(f.port);
-  if (!/^\d+$/.test(f.port) || port < 1 || port > 65535) e['port'] = 'A port from 1 to 65535.';
-  else if (d.portsInUse.includes(port)) e['port'] = 'Something on the router already uses this UDP port.';
+  if (!/^\d+$/.test(f.port) || port < 1 || port > 65535) e['port'] = 'Enter a UDP port from 1 to 65535.';
+  else if (d.portsInUse.includes(port)) e['port'] = 'This UDP port is already in use on the router.';
   else {
     const fwd = d.forwards.find((x) => covers(x.port, port));
-    if (fwd !== undefined) e['port'] = `The port forward “${fwd.name}” already sends this port to a device.`;
+    if (fwd !== undefined) e['port'] = `This UDP port is already assigned to the port forward “${fwd.name}”.`;
   }
   const ip = ipToInt(f.address);
-  if (ip === undefined) e['address'] = 'An IPv4 address, like 10.42.17.1.';
-  else if (!isPrivate(ip)) e['address'] = 'A private address: 10.x.x.x, 172.16–31.x.x or 192.168.x.x.';
+  if (ip === undefined) e['address'] = 'Enter an IPv4 address, such as 10.42.17.1.';
+  else if (!isPrivate(ip)) e['address'] = 'Use a private IPv4 address in 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.';
   else if (ip === networkOf(ip, f.prefix) || ip === lastOf(ip, f.prefix))
-    e['address'] = `Not the first or last address of its /${String(f.prefix)}.`;
+    e['address'] = `Choose a host address in the /${String(f.prefix)} subnet. The network and broadcast addresses are reserved.`;
   else {
     const c = clashes(ip, f.prefix, d);
-    if (c !== undefined) e['address'] = `It overlaps ${c === 'your home network' ? c : `the ${c} network`}. Pick another.`;
+    if (c !== undefined)
+      e['address'] = `This subnet overlaps ${c === 'your home network' ? c : `the ${c} network`}. Choose a different subnet.`;
   }
   const endpoint = f.endpoint.trim();
   if (endpoint !== '' && ipToInt(endpoint) === undefined && !isIpv6(endpoint) && !HOSTNAME.test(endpoint))
-    e['endpoint'] = 'A hostname (home.example.com) or an address.';
+    e['endpoint'] = 'Enter a hostname (such as home.example.com) or an IP address.';
   const dns = dnsError(f.dns, f, d);
   if (dns !== undefined) e['dns'] = dns;
   const disguise = serverDisguiseError(f, d);
@@ -342,11 +344,12 @@ export function validate(f: ServerForm, d: ServerData): Errors {
       pip === networkOf(ip, f.prefix) ||
       pip === lastOf(ip, f.prefix)
     ) {
-      e[`${at}-ip`] = 'An address in the tunnel’s network.';
+      e[`${at}-ip`] = 'Enter an IP address in the tunnel subnet.';
     } else if (ips.has(pip)) e[`${at}-ip`] = 'Another device has this address.';
     if (pip !== undefined) ips.add(pip);
-    if (!isKey(p.publicKey)) e[`${at}-key`] = 'Its public key isn’t a WireGuard key.';
-    if (p.presharedKey !== '' && !isKey(p.presharedKey)) e[`${at}-psk`] = 'A WireGuard key, or empty.';
+    if (!isKey(p.publicKey)) e[`${at}-key`] = 'This device has an invalid WireGuard public key.';
+    if (p.presharedKey !== '' && !isKey(p.presharedKey))
+      e[`${at}-psk`] = 'Enter a valid WireGuard preshared key or leave this field blank.';
     const own = dnsError(p.dns, f, d);
     if (own !== undefined) e[`${at}-dns`] = own;
   }
@@ -512,35 +515,35 @@ export interface Line {
 
 /** What the settings set up, one line per part, for "What this sets up". */
 export function describe(f: ServerForm, d: ServerData): Line[] {
-  if (!f.enabled) return [{ ok: false, text: 'Off. No port is open on the internet side, and no device can connect.' }];
+  if (!f.enabled) return [{ ok: false, text: 'The WireGuard server is off. Its UDP port is closed.' }];
   const dns = dnsOf(f, d);
   return [
     {
       ok: true,
-      text: `Opens UDP port ${f.port} on the internet side, to the router only. WireGuard answers only devices with a key, so the router still looks closed to scans.`,
+      text: `The firewall allows incoming WireGuard connections on UDP port ${f.port}. Only devices with a valid key can connect.`,
     },
     {
       ok: f.internet,
       text: f.internet
-        ? 'Devices that send all their traffic home use the internet through your connection.'
-        : 'Devices can’t use the internet through home.',
+        ? 'Clients can use your home internet connection over the VPN.'
+        : 'Clients can’t use your home internet connection over the VPN.',
     },
-    ...(isDisguised(f.disguise)
-      ? [{ ok: true, text: 'Its packets are disguised, for networks that block VPNs. Devices need the AmneziaWG app.' }]
-      : []),
+    ...(isDisguised(f.disguise) ? [{ ok: true, text: 'AmneziaWG obfuscation is enabled. Clients need the AmneziaWG app.' }] : []),
     { ok: f.lan, text: f.lan ? 'Devices can reach your home network.' : 'Devices can’t reach your home network.' },
     {
       ok: f.admin,
-      text: f.admin ? 'Devices can open this router’s settings and SSH.' : 'Devices can’t open this router’s settings or SSH.',
+      text: f.admin
+        ? 'VPN clients can access the router’s web interface and SSH.'
+        : 'VPN clients cannot access the router’s web interface or SSH.',
     },
     { ok: f.between, text: f.between ? 'Devices can reach each other.' : 'Devices can’t reach each other.' },
     {
       ok: true,
       text: !dns.includes(f.address)
-        ? `Devices ask ${dns.join(' and ')} for names (DNS).`
+        ? `VPN clients use ${dns.join(' and ')} for DNS.`
         : d.dnsIntercept
-          ? 'Devices ask this router for names (DNS), even ones set to use their own DNS. The DNS page’s settings cover them.'
-          : 'Devices ask this router for names (DNS). The DNS page’s settings cover them.',
+          ? 'The router handles DNS requests from VPN clients, even if they specify a different DNS server.'
+          : 'VPN clients use the router’s DNS settings.',
     },
   ];
 }
@@ -549,48 +552,54 @@ export function describe(f: ServerForm, d: ServerData): Line[] {
 export function summary(before: ServerForm | undefined, after: ServerForm): string[] {
   const out: string[] = [];
   if (after.enabled && before?.enabled !== true)
-    out.push(`Opened UDP port ${after.port} on the internet side, to the router only.`);
+    out.push(`Opened UDP port ${after.port} on the router for incoming VPN connections.`);
   if (before?.enabled === true && !after.enabled)
-    out.push(`Closed UDP port ${before.port}. No device can connect until you turn it back on.`);
+    out.push(`Closed UDP port ${before.port}. Enable the server to accept connections again.`);
   if (before?.enabled === true && after.enabled && before.port !== after.port) {
-    out.push(`Moved the open port from UDP ${before.port} to ${after.port}. Every device needs its config again.`);
+    out.push(`Changed the UDP port from ${before.port} to ${after.port}. Import the updated profile on each device.`);
   }
   if (before !== undefined && before.address !== after.address && before.peers.length > 0) {
-    out.push(`Moved the tunnel to ${subnetOf(after.address, after.prefix)}. Every device needs its config again.`);
+    out.push(
+      `Changed the tunnel address to ${subnetOf(after.address, after.prefix)}. Import the updated profile on each device.`,
+    );
   }
   const turned = before !== undefined && isDisguised(before.disguise) !== isDisguised(after.disguise);
   if (turned || (before === undefined && isDisguised(after.disguise)))
     out.push(
       isDisguised(after.disguise)
-        ? 'Turned the disguise on: every device needs the AmneziaWG app and its config again.'
-        : 'Turned the disguise off: every device needs the WireGuard app and its config again.',
+        ? 'Obfuscation enabled. Import the updated profile in the AmneziaWG app on each device.'
+        : 'Obfuscation disabled. Import the updated profile in the WireGuard app on each device.',
     );
   else if (before !== undefined && JSON.stringify(disguiseConf(before.disguise)) !== JSON.stringify(disguiseConf(after.disguise)))
-    out.push('Changed the disguise: every device needs its config again.');
+    out.push('Obfuscation settings changed. Import the updated profile on each device.');
   if (before !== undefined && before.dns !== after.dns && after.peers.length > 0)
-    out.push('Changed the DNS server: a device uses it once it has its config again.');
+    out.push('DNS settings changed. Import the updated profile on each device to use the new settings.');
   const flag = (key: 'internet' | 'lan' | 'admin' | 'between', yes: string, no: string): void => {
     if (before !== undefined && before[key] !== after[key]) out.push(after[key] ? yes : no);
   };
-  flag('internet', 'Devices can now use the internet through home.', 'Devices can no longer use the internet through home.');
+  flag(
+    'internet',
+    'VPN clients can now use your home internet connection.',
+    'VPN clients can no longer use your home internet connection.',
+  );
   flag('lan', 'Devices can now reach your home network.', 'Devices can no longer reach your home network.');
   flag(
     'admin',
-    'Devices can now open this router’s settings and SSH.',
-    'Devices can no longer open this router’s settings or SSH.',
+    'VPN clients can now access the router’s web interface and SSH.',
+    'VPN clients can no longer access the router’s web interface or SSH.',
   );
   flag('between', 'Devices can now reach each other.', 'Devices can no longer reach each other.');
   for (const p of after.peers) {
     const old = before?.peers.find((x) => x.section === p.section);
-    if (old === undefined) out.push(`Added ${peerLabel(p)}. Show its QR code to connect it.`);
+    if (old === undefined) out.push(`Added ${peerLabel(p)}. Scan the QR code or import the configuration file on the device.`);
     else {
       if (old.enabled !== p.enabled)
-        out.push(p.enabled ? `${peerLabel(p)} can connect again.` : `Paused ${peerLabel(p)}. It can’t connect.`);
-      if (old.dns !== p.dns) out.push(`Changed the DNS server of ${peerLabel(p)}. Give it its new config to use it.`);
+        out.push(p.enabled ? `${peerLabel(p)} can connect again.` : `Connections from ${peerLabel(p)} are paused.`);
+      if (old.dns !== p.dns) out.push(`DNS settings changed for ${peerLabel(p)}. Import the updated profile on that device.`);
     }
   }
   for (const p of before?.peers ?? [])
-    if (!after.peers.some((x) => x.section === p.section)) out.push(`Removed ${peerLabel(p)}. Its key no longer works.`);
+    if (!after.peers.some((x) => x.section === p.section)) out.push(`Removed ${peerLabel(p)} and revoked its key.`);
   if (out.length === 0) out.push('Saved.');
   return out;
 }

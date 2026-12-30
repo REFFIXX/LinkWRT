@@ -135,7 +135,7 @@ export function MeshPage(): ReactElement {
   if (error !== undefined && data === undefined) {
     return (
       <>
-        <PageHeader title="Mesh" description="More routers as access points around your main one, by cable or over Wi-Fi." />
+        <PageHeader title="Mesh" description="Extend your network with access points connected by Ethernet or Wi-Fi." />
         <LoadError
           error={error}
           retry={() => {
@@ -148,7 +148,7 @@ export function MeshPage(): ReactElement {
   if (data === undefined || current === undefined) {
     return (
       <>
-        <PageHeader title="Mesh" description="More routers as access points around your main one, by cable or over Wi-Fi." />
+        <PageHeader title="Mesh" description="Extend your network with access points connected by Ethernet or Wi-Fi." />
         <FormSkeleton />
       </>
     );
@@ -171,7 +171,7 @@ export function MeshPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Mesh" description="More routers as access points around your main one, by cable or over Wi-Fi." />
+      <PageHeader title="Mesh" description="Extend your network with access points connected by Ethernet or Wi-Fi." />
 
       {!data.compatible && (
         <Alert variant="destructive" className="mb-4">
@@ -287,7 +287,7 @@ export function MeshPage(): ReactElement {
         <Card>
           <CardHeading
             title="Shared identity"
-            description="These must be the same on every router. Copy them, or use the deploy script."
+            description="Use the same settings on every router. Copy them manually or use the deployment script."
           />
           <CardContent className="flex flex-col gap-1">
             <Field

@@ -80,7 +80,7 @@ export function FirewallPage(): ReactElement {
     <>
       <PageHeader
         title="Firewall"
-        description="What may reach the router and your devices, and what they may reach."
+        description="Control traffic between the internet, the router and your local networks."
         actions={<GoLink href={href('firewall-log')}>Firewall log</GoLink>}
       />
       <div className="flex flex-col gap-4">

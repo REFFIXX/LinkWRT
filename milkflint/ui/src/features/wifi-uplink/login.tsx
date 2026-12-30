@@ -29,7 +29,7 @@ async function change(method: 'open' | 'close'): Promise<void> {
   const r = await (method === 'open'
     ? call('milkflint.wifilogin', 'open', {}, answer)
     : call('milkflint.wifilogin', 'close', {}, answer));
-  if ('error' in r) throw new Error('The router has no line to that network now. Wait until it is joined, and try again.');
+  if ('error' in r) throw new Error('The router isn’t connected to this network. Wait for it to reconnect and try again.');
 }
 
 // any page does: that network puts its own in its place
@@ -41,7 +41,7 @@ export function WifiLogin(): ReactElement | null {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   if (data?.state !== 'login') return null;
-  const network = data.ssid ?? 'The other network';
+  const network = data.ssid ?? 'the Wi-Fi network';
   const press = async (method: 'open' | 'close'): Promise<void> => {
     setBusy(true);
     setFailed(undefined);
@@ -56,20 +56,20 @@ export function WifiLogin(): ReactElement | null {
   };
   const open = data.open > 0;
   return (
-    <Note tone="warning" icon={<DoorOpenIcon />} title={`${network} wants you to sign in first`}>
+    <Note tone="warning" icon={<DoorOpenIcon />} title={`Sign in to ${network}`}>
       <div className="flex flex-col gap-2">
         <p>
           {open
-            ? `Open its page and sign in. One device is enough for your whole home. Until the internet answers, and ${String(Math.max(1, Math.ceil(data.open / 60)))} minutes at most, your devices’ lookups go to ${network}, without your encrypted DNS and filters.`
-            : 'Until then there is no internet. This lets your devices reach its sign-in page, and changes no settings.'}
+            ? `Sign in on one device to connect the router. For up to ${String(Math.max(1, Math.ceil(data.open / 60)))} min, DNS requests go to ${network} without the router’s usual encryption or filtering. Normal DNS settings resume when internet access returns.`
+            : 'Internet access requires sign-in. This temporary DNS change lets you open the sign-in page and leaves your saved settings intact.'}
         </p>
         {data.vpn && (
           <p>
-            A VPN is on. Turn it off under{' '}
+            The VPN is active. Open{' '}
             <a href={href('vpn-client')} className="font-medium link">
-              Send Through a VPN
+              WireGuard Client
             </a>{' '}
-            until you are signed in.
+            and disable the VPN until you’ve signed in.
           </p>
         )}
         <div className="flex flex-wrap gap-2">

@@ -91,9 +91,9 @@ const draw = (): ReturnType<typeof render> =>
       </div>
     </TooltipProvider>,
   );
-const answer = (): ReturnType<typeof page.getByRole> => page.getByRole('status', { name: 'The answer' });
+const answer = (): ReturnType<typeof page.getByRole> => page.getByRole('status', { name: 'Diagnostic summary' });
 const pick = async (): Promise<void> => {
-  await page.getByRole('combobox', { name: 'What is slow?' }).click();
+  await page.getByRole('combobox', { name: 'Affected device' }).click();
   await page.getByRole('option', { name: /Garden camera/ }).click();
 };
 
@@ -105,7 +105,7 @@ for (const [width, name] of [
     await page.viewport(width, 900);
     await draw();
     await pick();
-    await expect.element(answer().getByText(/hardly hears the router/)).toBeVisible();
+    await expect.element(answer().getByText(/Weak Wi-Fi signal/)).toBeVisible();
     await expect.element(answer().getByRole('link', { name: 'Wi-Fi Health' })).toHaveAttribute('href', '#/wifi-health');
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   });
@@ -113,7 +113,7 @@ for (const [width, name] of [
 test('a full line', async () => {
   router.ping = 140;
   await draw();
-  await expect.element(answer().getByText(/is full|fills the/)).toBeVisible();
+  await expect.element(answer().getByText(/near the Smart Queue limit|Heavy (download|upload) traffic/)).toBeVisible();
 });
 
 test('a limit that a person set comes before the bad Wi-Fi', async () => {
@@ -126,7 +126,7 @@ test('a limit that a person set comes before the bad Wi-Fi', async () => {
 test('Network Quality is off: it says so with a way to turn it on, and does not look for ever', async () => {
   router.quality = false;
   await draw();
-  await expect.element(answer().getByText(/one thing is missing/)).toBeVisible();
+  await expect.element(answer().getByText(/No issues detected in the available measurements/)).toBeVisible();
   await expect.element(answer().getByRole('link', { name: 'Network Quality' })).toHaveAttribute('href', '#/network-quality');
   expect(document.querySelector('.animate-spin')).toBeNull();
 });
@@ -135,5 +135,5 @@ test('a router without Wi-Fi asks for no Wi-Fi device', async () => {
   router.wifi = false;
   await draw();
   await expect.element(answer()).toBeVisible();
-  expect(page.getByRole('combobox', { name: 'What is slow?' }).query()).toBeNull();
+  expect(page.getByRole('combobox', { name: 'Affected device' }).query()).toBeNull();
 });

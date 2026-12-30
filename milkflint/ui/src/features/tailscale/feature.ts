@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'tailscale',
   title: 'Tailscale',
-  description: 'Join a tailnet. Off until you turn it on.',
+  description: 'Connect this router to your private Tailscale network.',
   icon: Share2Icon,
   group: 'vpn',
   order: 40,

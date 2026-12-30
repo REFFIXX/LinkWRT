@@ -6,7 +6,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'https',
   title: 'HTTPS',
-  description: 'HTTPS access to LinkWRT.',
+  description: 'Set up HTTPS for the router’s web interface.',
   icon: LockIcon,
   group: 'security',
   order: 70,

@@ -93,9 +93,9 @@ export function ImportDialog({
           <DialogHeader>
             <DialogTitle>Import DHCP reservations</DialogTitle>
             <DialogDescription>
-              A dhcp config from GL.iNet or OpenWrt, or a JSON list of mac, ip, and name.{' '}
+              Choose a DHCP configuration file from GL.iNet or OpenWrt, or a JSON list with mac, ip and name fields.{' '}
               {ap
-                ? 'This is an access point, so the main router gives out the addresses. Only the names are used here.'
+                ? 'The main router assigns IP addresses in access point mode. Only device names apply here.'
                 : `This LAN is ${routerIp}/${String(prefix)}.`}
             </DialogDescription>
           </DialogHeader>
@@ -126,7 +126,7 @@ export function ImportDialog({
                 setFileName(file.name);
                 if (file.size > LIMIT) {
                   setRows(undefined);
-                  setError('That file is too large. Choose etc/config/dhcp from the backup.');
+                  setError('This file is too large. Select etc/config/dhcp from the backup.');
                   return;
                 }
                 void file
@@ -143,7 +143,7 @@ export function ImportDialog({
                   })
                   .catch(() => {
                     setRows(undefined);
-                    setError('Could not read that file.');
+                    setError('Couldn’t read this file.');
                   });
               }}
             />
@@ -151,8 +151,8 @@ export function ImportDialog({
             {tally !== undefined && (
               <>
                 <p className="text-sm">
-                  {String(tally.fresh)} new, {String(tally.same)} already the same, {String(tally.conflict)} differ
-                  {tally.address > 0 ? `, ${String(tally.address)} use an address another device already has` : ''}.
+                  {String(tally.fresh)} new, {String(tally.same)} unchanged, {String(tally.conflict)} different
+                  {tally.address > 0 ? `, ${String(tally.address)} with an IP address already assigned to another device` : ''}.
                 </p>
                 {!ap && tally.outside > 0 && (
                   <Note tone="warning" icon={<TriangleAlertIcon />}>

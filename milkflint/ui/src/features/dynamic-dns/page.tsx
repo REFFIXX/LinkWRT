@@ -80,7 +80,7 @@ export function DynamicDnsPage(): ReactElement {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Dynamic DNS"
-        description="Keep your public hostname pointed at your changing internet address."
+        description="Keep a hostname up to date when your public IP address changes."
         actions={
           <Button
             disabled={state.phase === 'applying' || loaded?.installed !== true}
@@ -117,7 +117,7 @@ export function DynamicDnsPage(): ReactElement {
       ) : (
         <>
           <Card>
-            <CardHeading title="Configured services" description="Each hostname gets its own service." />
+            <CardHeading title="Configured services" description="Create a separate service for each hostname and IP version." />
             <CardContent className="flex flex-col gap-3">
               {data.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No Dynamic DNS service yet.</p>
@@ -169,7 +169,7 @@ export function DynamicDnsPage(): ReactElement {
             <Card>
               <CardHeading
                 title={existing ? `Edit ${form.name}` : 'Add Dynamic DNS service'}
-                description="Credentials stay on the router. A saved token is never sent back to this page."
+                description="Credentials stay on the router. This page never displays saved tokens."
               />
               <CardContent className="flex flex-col">
                 <Field id="ddns-name" label="Service name" hint="A short, unique name for this service.">

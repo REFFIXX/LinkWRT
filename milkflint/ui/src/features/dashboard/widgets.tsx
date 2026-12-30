@@ -285,8 +285,8 @@ export const widgets = {
     hidden: ({ ap }) => ap,
   },
   vpn: {
-    title: 'VPN',
-    description: 'Whether your devices use a VPN, and how much traffic went through it.',
+    title: 'WireGuard Client',
+    description: 'VPN connection status and data transferred through the tunnel.',
     icon: RouteIcon,
     group: 'VPN',
     sizes: [size(1, 1)],
@@ -295,8 +295,8 @@ export const widgets = {
     hidden: ({ ap }) => ap,
   },
   'remote-access': {
-    title: 'WireGuard',
-    description: 'The phones and laptops connected to the WireGuard server.',
+    title: 'WireGuard Server',
+    description: 'Devices connected to your home network over WireGuard.',
     icon: SmartphoneIcon,
     group: 'VPN',
     sizes: [size(1, 1)],

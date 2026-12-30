@@ -183,12 +183,12 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
             </section>
             <section aria-labelledby="logs-where" className="flex min-w-0 flex-col max-xl:mt-4">
               <h3 id="logs-where" className="border-b pb-2 text-sm font-semibold">
-                Where they’re kept, and how often
+                Storage and sampling
               </h3>
               <div className="divide-y">
                 <Field
                   id="logs-persist"
-                  label="Keep after a restart"
+                  label="Keep logs across restarts"
                   {...explain(
                     'Saves the system, kernel, Wi-Fi, debug and DNS logs on the router’s storage (/root/milkflint-logs). When off, they’re only in memory, and a restart or crash clears them.',
                     [uci('persist')],
@@ -205,7 +205,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
                 <Field
                   id="logs-size"
                   label="Size per log"
-                  {...explain('When a log reaches this, its older half is deleted.', [uci('size')])}
+                  {...explain('When a log reaches this size, the router removes its oldest half.', [uci('size')])}
                 >
                   <Select
                     value={form.size}
@@ -263,7 +263,7 @@ export function LogSettingsCard({ onApplied }: { onApplied: () => void }): React
           >
             <p className="py-3 text-sm text-muted-foreground">
               {form.wifi
-                ? 'What the Wi-Fi log adds to each device’s line.'
+                ? 'Choose which details to include in the Wi-Fi log.'
                 : 'What the Wi-Fi log adds to each device’s line once it’s on.'}
             </p>
             <div className="grid gap-x-10 divide-y xl:grid-cols-2 xl:divide-y-0">

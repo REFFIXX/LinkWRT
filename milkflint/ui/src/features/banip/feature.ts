@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'banip',
   title: 'banIP',
-  description: 'IP blocklists and threat filtering.',
+  description: 'Manage IP blocklists, country restrictions and exceptions.',
   icon: ShieldXIcon,
   group: 'security',
   order: 50,

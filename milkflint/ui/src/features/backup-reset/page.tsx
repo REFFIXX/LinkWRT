@@ -239,10 +239,7 @@ export function BackupResetPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title="Backup & Reset"
-        description="Save your settings to a file, restart the router, or go back to factory settings."
-      />
+      <PageHeader title="Backup & Reset" description="Back up your settings, restart the router or restore factory defaults." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {busy !== undefined && (
@@ -257,9 +254,9 @@ export function BackupResetPage(): ReactElement {
             </AlertTitle>
             <AlertDescription>
               {busy === 'restarting'
-                ? 'This usually takes about a minute. The page reloads when the router is back.'
+                ? 'This usually takes about a minute. The page will reload when the router reconnects.'
                 : busy === 'restoring'
-                  ? 'The router is applying the backup and restarting. The page reloads when it is back.'
+                  ? 'The router will restart after restoring your settings. This page will reload when it reconnects.'
                   : `${AFTER_RESET} Plug in a cable to set it up again.`}
             </AlertDescription>
           </Alert>
@@ -410,7 +407,8 @@ export function BackupResetPage(): ReactElement {
               </Button>
             }
           >
-            Internet and Wi-Fi drop for about a minute. Settings are kept; you’ll need to sign in again.
+            Internet and Wi-Fi will be unavailable for about a minute. Your settings will be kept. Sign in again after the
+            restart.
           </Action>
           <Action
             title="Factory reset"

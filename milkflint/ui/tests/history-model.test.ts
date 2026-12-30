@@ -5,10 +5,10 @@ import { byDay, configsText, optionText, stepTitle } from '@/features/history/mo
 test('a step says who made it', () => {
   const title = (id: string): string | undefined => (id === 'dns' ? 'DNS' : undefined);
   assert.equal(stepTitle({ page: 'dns' }, title), 'DNS');
-  assert.equal(stepTitle({ page: '' }, title), 'Changed outside this page');
-  assert.equal(stepTitle({ page: 'a-page-of-later' }, title), 'Changed outside this page');
-  assert.equal(stepTitle({ page: 'history' }, title), 'Went back in time');
-  assert.equal(stepTitle({ page: 'undo' }, title), 'Undone by the router');
+  assert.equal(stepTitle({ page: '' }, title), 'Unknown source');
+  assert.equal(stepTitle({ page: 'a-page-of-later' }, title), 'Unknown source');
+  assert.equal(stepTitle({ page: 'history' }, title), 'Settings restored');
+  assert.equal(stepTitle({ page: 'undo' }, title), 'Automatic rollback');
 });
 
 test('the settings in words', () => {
@@ -36,5 +36,5 @@ test('an option: old and new, and never a password', () => {
   assert.equal(optionText({ name: 'x', from: 'a', to: 'b', secret: false }), 'a → b');
   assert.equal(optionText({ name: 'x', from: null, to: 'b', secret: false }), 'b');
   assert.equal(optionText({ name: 'x', from: 'a', to: null, secret: false }), 'was a');
-  assert.equal(optionText({ name: 'key', from: null, to: null, secret: true }), 'changed (not shown)');
+  assert.equal(optionText({ name: 'key', from: null, to: null, secret: true }), 'value hidden');
 });
