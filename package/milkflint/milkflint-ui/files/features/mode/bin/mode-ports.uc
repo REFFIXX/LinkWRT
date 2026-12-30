@@ -54,3 +54,21 @@ export function wan_queues(c, port) {
 	});
 	return queues;
 };
+
+// Link counters belong to the port. CAKE can run on a VLAN or PPPoE instead.
+// These names also go into shell commands, so accept only interface names.
+export function wan_diagnostics(c, fallback) {
+	const valid = (name) => type(name) == 'string' && match(name, /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,14}$/s);
+	const physical = wan_port(c);
+	const port = valid(physical) ? physical : valid(fallback) ? fallback : 'wan';
+	const active = map(wan_queues(c, port), (id) => c.get('sqm', id, 'interface'));
+	const device = c.get('network', 'wan', 'device');
+	let upload = port;
+	if ('pppoe-wan' in active)
+		upload = 'pppoe-wan';
+	else if (valid(device) && device in active)
+		upload = device;
+
+	// sqm-scripts limits IFB names to 15 bytes.
+	return { port, upload, download: substr('ifb4' + upload, 0, 15) };
+};

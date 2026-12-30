@@ -15,7 +15,7 @@ import {
   worst,
 } from '../src/features/test-bench/checks.ts';
 import { latencyRows } from '../src/features/test-bench/latency.ts';
-import { fixture, type FixtureOptions } from './test-bench-fixture.ts';
+import { fixture, T0, type FixtureOptions } from './test-bench-fixture.ts';
 
 const checks = (o: FixtureOptions = {}, t = defaultThresholds()): Map<CheckId, Check> =>
   new Map(runChecks(fixture(o), t).map((c) => [c.id, c]));
@@ -176,4 +176,43 @@ test('a rehearsal has only its data quality', () => {
     runChecks(fixture({ dry: true }), defaultThresholds()).map((c) => c.id),
     ['quality'],
   );
+});
+
+test('a busy queue with no usable delay samples cannot pass with zero latency', () => {
+  const data = fixture();
+  for (const line of data.router) {
+    const queue = line.cake['ifb4eth1 1:'];
+    // Keep the byte counters busy but stay below the packet threshold.
+    if (queue !== undefined) queue[1] = Math.floor((line.t - T0) / 1000);
+  }
+  const results = runChecks(data, defaultThresholds());
+  const sqm = results.find((c) => c.id === 'sqm');
+  assert.equal(sqm?.status, 'skip');
+  assert.equal(sqm.value, undefined);
+  assert.equal(results.find((c) => c.id === 'shaper')?.status, 'pass');
+});
+
+test('gaps in the samples break sustained CPU and speed measurements', () => {
+  const data = fixture({ pegged: [11, 12, 14] });
+  const router = data.router.filter((r) => ![13, 17].includes((r.t - T0) / 1000));
+  const results = runChecks({ ...data, router }, defaultThresholds());
+  assert.equal(results.find((c) => c.id === 'shaper')?.status, 'skip');
+  assert.deepEqual(results.find((c) => c.id === 'cpu')?.notes, []);
+});
+
+test('a test without timing data does not report perfect clock sync', () => {
+  const data = fixture();
+  const results = runChecks({ ...data, records: new Map() }, defaultThresholds());
+  const quality = results.find((c) => c.id === 'quality');
+  assert.equal(quality?.status, 'fail');
+  assert.equal(quality.value, 'No clock measurements');
+});
+
+test('CPU readings on opposite sides of a gap are not a sustained run', () => {
+  const data = fixture({ pegged: [13, 14, 16] });
+  const router = data.router.filter((r) => r.t !== T0 + 15_000);
+  const cpu = runChecks({ ...data, router }, defaultThresholds()).find((c) => c.id === 'cpu');
+  assert.deepEqual(cpu?.notes, []);
+  const continuous = checks({ pegged: [13, 14, 15] }).get('cpu');
+  assert.ok(continuous !== undefined && continuous.notes.length > 0);
 });

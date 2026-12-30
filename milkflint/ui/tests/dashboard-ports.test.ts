@@ -3,7 +3,8 @@
 // port carries, through a bridge or a VLAN.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { BuiltinPort, NetworkDevice, NetworkInterface } from '@/lib/api/network';
+import type { DevicePort } from '@/lib/device';
+import { visiblePorts, type BuiltinPort, type NetworkDevice, type NetworkInterface } from '@/lib/api/network';
 import { fastest, linkSpeed, portLabel, portList, portName, portNetworks, portsOf, speedText } from '@/features/dashboard/ports';
 import { flint4Ports } from './flint4-ports.ts';
 
@@ -67,11 +68,11 @@ test('without numbers, "WAN" goes along with the internet', () => {
   assert.equal(portName({ role: 'lan', device: 'lan2', label: 'LAN 2' }), 'LAN 2');
 });
 
-test('the speed in the router’s own file fills in only when the port advertises none', () => {
+test('a slower transceiver does not change the rated speed printed for a known socket', () => {
   const max = (device: string, supported?: string[]): number | undefined =>
     portsOf([flint4(device)], { [device]: { 'link-supported': supported } }, [], () => undefined)[0]?.maxMbit;
   assert.equal(max('lan2'), 2500);
-  assert.equal(max('lan2', ['1000baseT-F']), 1000);
+  assert.equal(max('lan2', ['1000baseT-F']), 2500);
   assert.equal(max('sfp'), 10000);
   assert.equal(max('eth1'), undefined);
 });
@@ -148,4 +149,43 @@ test('each port’s state: a link and its speed, and traffic as the household se
       ['LAN 3', true, 100, true, undefined, undefined, undefined],
     ],
   );
+});
+
+test('Home shows known sockets without making an absent device selectable', () => {
+  const sockets = flint4Ports.map((p): DevicePort => ({
+    ...p,
+    kind: 'nic',
+    label: p.label,
+    case: p.case,
+    chip: p.chip,
+    max: p.max,
+    present: p.device === 'wan',
+  }));
+  const board = { board: 'glinet,gl-be14000', ports: sockets };
+  assert.equal(visiblePorts(board, false).length, 1);
+  assert.equal(visiblePorts({ ...board, board: 'other' }, true).length, 1);
+  const ports = visiblePorts(board, true);
+  assert.equal(ports.length, 10);
+  const states = portsOf(
+    ports,
+    { wan: { carrier: true, speed: '1000F', 'link-supported': ['1000baseT-F'] } },
+    [],
+    () => undefined,
+  );
+  assert.equal(states[1]?.mbit, 1000);
+  assert.deepEqual(
+    states.map((p) => p.maxMbit),
+    [10000, 10000, 2500, 2500, 2500, 2500, 1000, 1000, 1000, 1000],
+  );
+});
+
+test('a provider VLAN without a type can move the WAN and its counters', () => {
+  const wan = iface('wan', 'isp');
+  const live = { isp: { parent: 'lan2' }, lan2: { carrier: true, speed: '2500F' } };
+  const list = portList(flint4Ports, live, wan);
+  const ports = portsOf(list, live, [wan], (_, dir) => (dir === 'rx' ? 100 : 200));
+  assert.equal(ports[0]?.device, 'lan2');
+  assert.equal(ports[0].down, 100);
+  assert.deepEqual(ports[0].networks, ['Internet']);
+  assert.equal(ports.filter((p) => p.wan).length, 1);
 });

@@ -371,8 +371,12 @@ function internetDelays(probe: PathInput['probe']): { delays: PathStep['delays']
     // the whole way only: no first hop to take off
     return { delays: [], lines: [`Ping ${ms(probe.internet)}; the gateway doesn’t answer pings`] };
   }
+  // The gateway can give its own ping replies lower priority than forwarded packets.
+  if (probe.gateway > probe.internet) {
+    return { delays: [], lines: [`Internet ping ${ms(probe.internet)}`, `Gateway ping ${ms(probe.gateway)}`] };
+  }
   return {
-    delays: [{ label: 'Past the gateway, adds about', value: ms(Math.max(0, probe.internet - probe.gateway)) }],
+    delays: [{ label: 'Past the gateway, adds about', value: ms(probe.internet - probe.gateway) }],
     lines: [`To the gateway ${ms(probe.gateway)}`],
   };
 }

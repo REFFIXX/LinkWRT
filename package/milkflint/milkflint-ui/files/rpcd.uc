@@ -537,16 +537,17 @@ const methods = {
 				const parts = split(p, '/');
 				return parts[length(parts) - 1] ?? null;
 			};
-			for (let e in rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_BRIDGE }) ?? []) {
-				if (!e.lladdr || !e.dev || e.lladdr == '00:00:00:00:00:00')
+			const entries = rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_BRIDGE });
+			for (let e in entries ?? []) {
+				if (!e.lladdr || !e.dev || e.lladdr == '00:00:00:00:00:00' || (hex(substr(e.lladdr, 0, 2)) & 1))
 					continue;
 				// NUD_PERMANENT (0x80) entries are the router's own bridge/port MACs.
 				if (((e.state ?? 0) & 0x80) != 0)
 					continue;
 				if (is_bridge(e.dev))
 					continue;
-				const br = master_of(e.dev);
-				if (!br)
+				const br = type(e.master) == 'string' && e.master ? e.master : master_of(e.dev);
+				if (!br || e.dev == br)
 					continue;
 				fdb[br] ??= {};
 				fdb[br][lc(e.lladdr)] = e.dev;
@@ -556,9 +557,9 @@ const methods = {
 					continue;
 				const row = { ip: n.dst, mac: n.lladdr, dev: n.dev, state: n.state };
 				const table = fdb[n.dev];
-				if (table != null) {
+				if (table != null || (type(entries) == 'array' && is_bridge(n.dev))) {
 					row.bridge = true;
-					const port = table[lc(n.lladdr)];
+					const port = table?.[lc(n.lladdr)];
 					if (port != null) {
 						row.port = port;
 						row.wireless = is_wireless(port);

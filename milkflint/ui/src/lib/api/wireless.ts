@@ -11,6 +11,7 @@ const radioStatus = z.object({
   config: z
     .object({
       band: z.string().optional(),
+      radio: z.union([z.string(), z.number()]).nullish(),
       channel: z.union([z.string(), z.number()]).optional(),
       htmode: z.string().optional(),
       txpower: z.union([z.string(), z.number()]).optional(),

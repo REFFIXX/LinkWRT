@@ -378,3 +378,12 @@ test("one bogus sample can't set the bar for a busy line", () => {
   assert.equal(highRate([1, 2, 3, 4, 5, 6, 7, 8, 9, 1000]), 9);
   assert.equal(highRate([]), 0);
 });
+
+test('a slower gateway ping is not a measured zero beyond the gateway', () => {
+  const slower = pathSteps({ ...base, probe: { internet: 9, gateway: 11, gatewaySilent: false } }).shared[0];
+  assert.deepEqual(slower?.delays, []);
+  assert.ok(slower.lines.includes('Internet ping 9 ms'));
+  assert.ok(slower.lines.includes('Gateway ping 11 ms'));
+  const equal = pathSteps({ ...base, probe: { internet: 9, gateway: 9, gatewaySilent: false } }).shared[0];
+  assert.equal(equal?.delays[0]?.value, '0 ms');
+});

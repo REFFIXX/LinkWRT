@@ -77,9 +77,18 @@ const NETWORK_NAMES: Record<string, string> = { wan: 'Internet', wan6: 'Internet
 /** The port under a VLAN (lan2 for lan2.300), else the device itself. A dot alone is no VLAN: phy0.1-sta0 is a radio. */
 export function portUnder(device: string | undefined, devices: Readonly<Record<string, NetworkDevice>>): string | undefined {
   if (device === undefined) return undefined;
-  const d = devices[device];
-  if ((d?.type === '8021q' || d?.type === '8021ad') && d.parent !== undefined) return d.parent;
-  return device.replace(/\.\d+$/, '');
+  const seen = new Set<string>();
+  let name = device;
+  while (!seen.has(name)) {
+    seen.add(name);
+    const entry = devices[name];
+    const type = entry?.type?.toLowerCase();
+    if (type !== undefined && !['8021q', '8021ad', 'vlan', 'network device'].includes(type)) return name;
+    const parent = entry?.parent ?? name.replace(/\.\d+$/, '');
+    if (parent === '' || parent === name) return name;
+    name = parent;
+  }
+  return device;
 }
 
 /**
@@ -91,7 +100,7 @@ export function portNetworks(
   interfaces: readonly NetworkInterface[],
   devices: Readonly<Record<string, NetworkDevice>>,
 ): string[] {
-  const onPort = (dev: string | undefined): boolean => dev === device || (dev?.startsWith(`${device}.`) ?? false);
+  const onPort = (dev: string | undefined): boolean => dev === device || portUnder(dev, devices) === device;
   const names = interfaces
     .filter((i) => i.interface !== 'loopback')
     .filter((i) => onPort(i.device) || (devices[i.device ?? '']?.['bridge-members'] ?? []).some(onPort))
@@ -153,8 +162,8 @@ export function portsOf(
       link,
       mbit: speed?.mbit,
       half: speed?.half ?? false,
-      // what the port itself says, else the router's own file
-      maxMbit: fastest(d?.['link-supported']) ?? p.max ?? undefined,
+      // A pluggable transceiver can advertise a lower speed than the socket supports.
+      maxMbit: p.case !== undefined && p.max !== undefined ? p.max : (fastest(d?.['link-supported']) ?? p.max),
       casePort: p.case,
       chip: p.chip,
       networks: portNetworks(p.device, interfaces, devices),

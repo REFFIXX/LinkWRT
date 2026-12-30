@@ -60,6 +60,8 @@
 
 import { open, stat, rename, mkdir, readfile, writefile, popen, glob, unlink } from 'fs';
 import { connect } from 'ubus';
+import { cursor } from 'uci';
+import { wan_diagnostics } from './mode-ports.uc';
 import * as nl80211 from 'nl80211';
 import * as lan from '/usr/libexec/milkflint/lan-names.uc';
 import { lookup, query_type, failed_answer, wifi_daemon, fw_trouble as trouble_in, banip_drop } from './log-lines.uc';
@@ -97,18 +99,17 @@ const INTERVAL = setting('interval', 10, 2, 300);
 const DIR = PERSIST ? DISK : RAM;
 const START_MS = time() * 1000;
 
-// the WAN port (`ports wan`; `wan` on the Flint 4), whose
-// link, queues and CAKE the debug counters follow, and Smart Queue's ifb for
-// its downloads (before the functions that use them: a name declared later
-// is a global to them, undeclared)
+// Use the board port when the configured WAN device cannot be resolved.
 function wan_port() {
 	const p = popen('/usr/libexec/milkflint/ports wan 2>/dev/null', 'r');
 	const dev = trim(p?.read('all') ?? '');
 	p?.close();
 	return match(dev, /^[A-Za-z0-9_-]+$/s) ? dev : 'wan';
 }
-const WAN = wan_port();
-const IFB = 'ifb4' + WAN;
+const monitor = wan_diagnostics(cursor(), wan_port());
+const WAN = monitor.port;
+const UPLOAD = monitor.upload;
+const IFB = monitor.download;
 
 // ---- the log files -------------------------------------------------------
 
@@ -890,7 +891,7 @@ function sections(text) {
 	return out;
 }
 
-const TC = `echo '@ ${WAN}'; tc -s -j qdisc show dev ${WAN}; echo; echo '@ ${IFB}'; tc -s -j qdisc show dev ${IFB}`;
+const TC = `echo '@ ${UPLOAD}'; tc -s -j qdisc show dev ${UPLOAD}; echo; echo '@ ${IFB}'; tc -s -j qdisc show dev ${IFB}`;
 
 // per CPU, from /proc/stat: jiffies in all, idle (with iowait), irq, softirq
 function cpu_times() {
@@ -1030,12 +1031,12 @@ function irq_text(a, b, secs) {
 }
 
 // packets, errors and drops of each hop, from /proc/net/dev
-const HOPS = regexp(`^(${WAN}|${IFB}|br-lan|phy[0-9]+-ap[0-9]+)$`);
+const HOPS = /^(br-lan|phy[0-9]+-ap[0-9]+)$/s;
 function if_counts() {
 	const out = {};
 	for (let l in lines_of('/proc/net/dev')) {
 		const m = match(l, /^ *([^ :]+): *(.*)$/s);
-		if (!m || !match(m[1], HOPS))
+		if (!m || (m[1] != WAN && m[1] != IFB && !match(m[1], HOPS)))
 			continue;
 		const f = map(split(m[2], / +/), (x) => int(x));
 		out[m[1]] = { rx: f[1], rx_err: f[2], rx_drop: f[3], tx: f[9], tx_err: f[10], tx_drop: f[11] };
@@ -1101,11 +1102,11 @@ function tx_timeouts() {
 	return n;
 }
 
-// CAKE on the WAN port (upload) and its ifb (download), from `tc -s -j`: each
+// CAKE on the active queue device (upload) and its ifb (download), from `tc -s -j`: each
 // CAKE qdisc by "<dev> <parent>", and what each device's root is
 function cake_now(sec) {
 	const out = { q: {}, root: {} };
-	for (let dev in [ WAN, IFB ]) {
+	for (let dev in [ UPLOAD, IFB ]) {
 		let list = null;
 		try {
 			list = json(trim(sec[dev] ?? '') || '[]');
@@ -1157,7 +1158,7 @@ function cake_text(a, b, secs) {
 		push(parts, t);
 	}
 	if (!length(parts))
-		return length(keys(b.q)) ? 'idle' : `no CAKE on ${WAN} or ${IFB}`;
+		return length(keys(b.q)) ? 'idle' : `no CAKE on ${UPLOAD} or ${IFB}`;
 	return join('; ', parts);
 }
 
@@ -1267,7 +1268,7 @@ function counters(conn, minute) {
 		debug_line('info', 'counters', `pkt/s: ${if_text(p.ifs, now.ifs, secs)}`);
 	}
 	if (cake != null) {
-		for (let dev in [ WAN, IFB ])
+		for (let dev in [ UPLOAD, IFB ])
 			if (cake_prev != null && cake_prev.root[dev] != cake.root[dev])
 				debug_line('warn', 'counters', `QDISC ${dev}: ${cake_prev.root[dev] ?? 'none'} -> ${cake.root[dev] ?? 'none'} (SQM set it up again: its counters start over)`);
 		cake.t = now.t;
@@ -1410,7 +1411,7 @@ function snapshot(conn, reason) {
 		line('warn', "tc and ethtool didn't answer: the kernel's network lock (rtnl) may be stuck");
 	else {
 		const sec = sections(out);
-		for (let dev in [ WAN, IFB ]) {
+		for (let dev in [ UPLOAD, IFB ]) {
 			let list = null;
 			try {
 				list = json(trim(sec[dev] ?? '') || '[]');

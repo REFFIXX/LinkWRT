@@ -72,8 +72,22 @@ export type BuiltinPort = Pick<DevicePort, 'role' | 'device'> & Partial<Pick<Dev
 
 /** The router's own Ethernet ports: "lan1"…, and the WAN port. Not those of an old switch, which have no device. */
 export async function getBuiltinPorts(): Promise<BuiltinPort[]> {
-  const device = await getDevice();
-  return device.ports.filter((p) => p.kind !== 'switch' && p.present !== false);
+  return visiblePorts(await getDevice(), false);
+}
+
+/** Show the sockets on a Flint 4 case without offering missing ports for configuration. */
+export function visiblePorts(
+  device: { board?: string | null | undefined; ports: readonly DevicePort[] },
+  dashboard: boolean,
+): BuiltinPort[] {
+  return device.ports.filter(
+    (p) =>
+      p.kind !== 'switch' && (p.present !== false || (dashboard && device.board === 'glinet,gl-be14000' && p.case !== undefined)),
+  );
+}
+
+export async function getDashboardPorts(): Promise<BuiltinPort[]> {
+  return visiblePorts(await getDevice(), true);
 }
 
 const leaseSchema = z.object({

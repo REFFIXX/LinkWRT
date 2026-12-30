@@ -31,3 +31,16 @@ test('a device without counters does not hide the others', () => {
   assert.equal(sumKnown([undefined]), undefined);
   assert.equal(sumKnown([]), undefined);
 });
+
+test('tag stacks and named VLANs lead to their parent socket', () => {
+  const devices = {
+    isp: { parent: 'provider' },
+    provider: { type: 'vlan', parent: 'lan2.50' },
+    other: { type: 'macvlan', parent: 'lan9' },
+    cycle: { parent: 'cycle' },
+  };
+  assert.equal(portUnder('isp', devices), 'lan2');
+  assert.equal(portUnder('lan2.911.300', devices), 'lan2');
+  assert.equal(portUnder('other', devices), 'other');
+  assert.equal(portUnder('cycle', devices), 'cycle');
+});

@@ -7,7 +7,7 @@ import { usePoll } from '@/hooks/use-poll';
 import { continued } from './keep-history';
 import {
   type BuiltinPort,
-  getBuiltinPorts,
+  getDashboardPorts,
   getDevices,
   getHostHints,
   getInterfaces,
@@ -23,6 +23,7 @@ import { getSqmStatus, getStats, type Stats } from '@/lib/api/stats';
 import { getBoard, getInfo, memoryInUse, type Board, type SystemInfo } from '@/lib/api/system';
 import { getConfig, list, str } from '@/lib/api/uci';
 import { snrOf } from '@/lib/snr';
+import { sensorRadio, type SensorRadio } from '@/lib/temperature';
 import {
   apBand,
   apsOnRadio,
@@ -36,8 +37,9 @@ import {
 import { getMeshLinks } from '../clients/mesh';
 import { deviceName } from '../clients/model';
 import { directionsOf, type DirectionSummary, summarize } from '../sqm/cake';
-import { larger, radioOff, sumKnown, wiredDevices } from './model';
-import { type Port, portList, portsOf, portUnder } from './ports';
+import { radioOff, sumKnown, wiredDevices } from './model';
+import { type Port, portList, portsOf } from './ports';
+import { rate, type StationCounters, wanCounterDevice, wirelessRates } from './throughput';
 
 export const POLL_MS = 2000;
 export const HISTORY = 60; // samples: 2 minutes
@@ -88,7 +90,7 @@ async function dhcpNow(): Promise<Awaited<ReturnType<typeof getConfig>>> {
 /** The board's Ethernet ports: they don't change, so they're asked for once (undefined: the router can't say). */
 let builtinPorts: Promise<BuiltinPort[] | undefined> | undefined;
 function builtinPortsOnce(): Promise<BuiltinPort[] | undefined> {
-  builtinPorts ??= getBuiltinPorts().catch(() => undefined);
+  builtinPorts ??= getDashboardPorts().catch(() => undefined);
   return builtinPorts;
 }
 
@@ -179,6 +181,7 @@ export interface Dashboard {
   wan6: NetworkInterface | undefined;
   lan: NetworkInterface | undefined;
   radios: Radio[];
+  sensorRadios: SensorRadio[];
   clients: Client[];
   /** Devices online on the LAN's cables (answering, and not on the Wi-Fi); undefined when the router can't say. */
   wired: number | undefined;
@@ -196,7 +199,7 @@ interface Counters {
   /** bytes through each CAKE direction, by device */
   cake: Map<string, number>;
   /** bytes each Wi-Fi device has sent and received, by MAC */
-  stations: Map<string, { tx: number | undefined; rx: number | undefined }>;
+  stations: StationCounters;
 }
 
 function cpuUse(prev: Stats['cpu'][number] | undefined, cur: Stats['cpu'][number]): number | undefined {
@@ -204,23 +207,6 @@ function cpuUse(prev: Stats['cpu'][number] | undefined, cur: Stats['cpu'][number
   const total = cur.total - prev.total;
   const idle = cur.idle - prev.idle;
   return total > 0 ? Math.max(0, Math.min(1, 1 - idle / total)) : undefined;
-}
-
-/** Two answers that arrive almost together (after a stalled poll) give no rate: over a near-zero interval it would be absurd. */
-const MIN_RATE_SECONDS = 0.5;
-
-function rate(prev: number | undefined, cur: number | undefined, seconds: number): number | undefined {
-  if (prev === undefined || cur === undefined || seconds < MIN_RATE_SECONDS || cur < prev) return undefined;
-  return ((cur - prev) * 8) / seconds;
-}
-
-function sum(values: readonly (number | undefined)[]): number | undefined {
-  let total = 0;
-  for (const v of values) {
-    if (v === undefined) return undefined;
-    total += v;
-  }
-  return total;
 }
 
 // Not in the page: it has to be there when a person comes back from another one.
@@ -268,8 +254,10 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
     const rateOf = (dev: string | undefined, dir: 'rx' | 'tx'): number | undefined =>
       dev === undefined ? undefined : rate(prev?.bytes.get(dev)?.[dir], bytes.get(dev)?.[dir], seconds);
 
+    const wifiRates = wirelessRates(live, prev?.stations, seconds, rateOf);
     const bandName = (band: string | undefined): string | undefined =>
       band === '2g' ? '2.4 GHz' : band === '5g' ? '5 GHz' : band === '6g' ? '6 GHz' : band === '60g' ? '60 GHz' : band;
+    const sensorRadios = Object.values(wireless).map(sensorRadio);
     const radios: Radio[] = Object.entries(wireless)
       .filter(([, r]) => r.disabled !== true)
       .map(([name, r]) => {
@@ -295,8 +283,8 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
           ssids: [...mine, ...mlo].flatMap((l) => (l.ssid !== undefined ? [l.ssid] : [])),
           clients: mine.reduce((n, l) => n + l.stations.length, 0),
           // an access point's tx is what its devices download
-          rateDown: mine.length === 0 ? undefined : sum(mine.map((l) => rateOf(l.ifname, 'tx'))),
-          rateUp: mine.length === 0 ? undefined : sum(mine.map((l) => rateOf(l.ifname, 'rx'))),
+          rateDown: mine.length === 0 ? undefined : sumKnown(mine.map((l) => wifiRates.radios.get(l.ifname)?.down)),
+          rateUp: mine.length === 0 ? undefined : sumKnown(mine.map((l) => wifiRates.radios.get(l.ifname)?.up)),
         };
       });
 
@@ -308,8 +296,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
     );
     const seen = new Map<string, number>();
     // One row per MAC. A client can appear on several radios (MLO / multi-AP);
-    // keep the strongest link for display, but sum byte counters so Home rates
-    // stay sane across polls when the winning radio changes.
+    // Keep the strongest link for display. Rates use independent counters for each association.
     const byMac = new Map<string, Client>();
     for (const l of live) {
       for (const s of l.stations) {
@@ -413,8 +400,8 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
     generations.current = seen;
     const uniqueClients = [...byMac.values()].map((c) => ({
       ...c,
-      down: rate(prev?.stations.get(c.mac)?.tx, c.txBytes, seconds),
-      up: rate(prev?.stations.get(c.mac)?.rx, c.rxBytes, seconds),
+      down: wifiRates.clients.get(c.mac)?.down,
+      up: wifiRates.clients.get(c.mac)?.up,
     }));
     uniqueClients.sort((a, b) => (b.signal ?? -200) - (a.signal ?? -200));
 
@@ -447,22 +434,21 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       cpu: stats.cpu,
       bytes,
       cake: new Map(cake.map((c) => [c.dev, c.bytes])),
-      stations: new Map(uniqueClients.map((c) => [c.mac, { tx: c.txBytes, rx: c.rxBytes }])),
+      stations: wifiRates.counters,
     };
 
-    const wanDev = line?.l3_device ?? line?.device;
-    const wanPort = portUnder(line?.device ?? line?.l3_device, devices);
+    const wanDev = wanCounterDevice(line, devices, interfaces);
     const memory = memoryInUse(info.memory) / info.memory.total;
     const sample: Sample = {
       t: Date.now() / 1000,
       cpu,
       memory,
       // The router's WAN rx is the household's download.
-      wanDown: larger(rateOf(wanDev, 'rx'), rateOf(wanPort, 'rx')),
-      wanUp: larger(rateOf(wanDev, 'tx'), rateOf(wanPort, 'tx')),
+      wanDown: rateOf(wanDev, 'rx'),
+      wanUp: rateOf(wanDev, 'tx'),
       // An access point's tx is what clients download.
-      wifiDown: larger(sum(live.map((ap) => rateOf(ap.ifname, 'tx'))), sumKnown(uniqueClients.map((c) => c.down))),
-      wifiUp: larger(sum(live.map((ap) => rateOf(ap.ifname, 'rx'))), sumKnown(uniqueClients.map((c) => c.up))),
+      wifiDown: live.length === 0 ? 0 : sumKnown(live.map((ap) => wifiRates.radios.get(ap.ifname)?.down)),
+      wifiUp: live.length === 0 ? 0 : sumKnown(live.map((ap) => wifiRates.radios.get(ap.ifname)?.up)),
       devices: uniqueClients.length + (wired ?? 0),
     };
     history.current = continued(history.current, sample, POLL_MS / 1000, HISTORY);
@@ -470,7 +456,9 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
     // `pnpm dev` on the VM, which has no sensors: sample ones, so the Temperatures card shows (never in the built UI)
     if (import.meta.env.DEV && stats.temperatures.length === 0) {
       const { sampleTemperatures } = await import('@/dev/sample-sensors');
-      const phys = radios.flatMap((r) => (r.phy === undefined ? [] : [r.phy]));
+      const phys = sensorRadios.flatMap(({ phy, index }) =>
+        phy === undefined ? [] : [index === undefined ? phy : `${phy}.${index}`],
+      );
       stats.temperatures = sampleTemperatures(phys, wan?.device);
     }
 
@@ -485,6 +473,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       wan6,
       lan,
       radios,
+      sensorRadios,
       clients: uniqueClients,
       wired,
       ports,

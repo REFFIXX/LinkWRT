@@ -132,11 +132,22 @@ export function ports(board, devices, own) {
 		else if (devices[device].physical && !devices[device].conduit)
 			add(device, 'other');
 
+	// A partial board listing can omit the SFP+ cage or the switch. Keep
+	// those case labels for display even if a device is not available.
+	if (board.model?.id == 'glinet,gl-be14000' && length(own?.ports)) {
+		const wan = length(filter(out, (q) => q.role == 'wan')) == 0;
+		for (let p in own.ports)
+			if (!seen[p.device] && !behind[p.device] && is_socket(p.device)) {
+				add(p.device, wan && p.device == 'wan' ? 'wan' : 'lan');
+				if (!devices?.[p.device])
+					out[-1].present = false;
+			}
+	}
 	for (let p in own?.ports ?? [])
 		for (let q in out)
 			if (q.device == p.device)
 				for (let k in [ 'label', 'case', 'max', 'chip' ])
-					q[k] = k == 'max' ? (q.max ?? p.max) : (p[k] ?? q[k]);
+					q[k] = k == 'max' && p.case == null ? (q.max ?? p.max) : (p[k] ?? q[k]);
 	if (length(own?.ports))
 		sort(out, (a, b) => (a.case ?? 100) - (b.case ?? 100));
 	return distinct([ ...out, ...old ]);

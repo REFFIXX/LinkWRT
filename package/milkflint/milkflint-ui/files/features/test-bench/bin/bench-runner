@@ -15,6 +15,8 @@
 
 import { glob, open, popen, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
 import { connect } from 'ubus';
+import { cursor } from 'uci';
+import { wan_diagnostics } from './mode-ports.uc';
 
 let nl80211 = null, rtnl = null;
 try {
@@ -97,8 +99,10 @@ function wan_port() {
 	p?.close();
 	return match(dev, /^[A-Za-z0-9_-]+$/s) ? dev : 'wan';
 }
-const WAN = wan_port();
-const IFB = 'ifb4' + WAN;
+const monitor = wan_diagnostics(cursor(), wan_port());
+const WAN = monitor.port;
+const UPLOAD = monitor.upload;
+const IFB = monitor.download;
 
 // ---- Once a second ----
 
@@ -166,12 +170,12 @@ function proc_ticks(p, children) {
 }
 
 // the network's interfaces: the WAN port, its ifb, the bridge, the switch's ports, the Wi-Fi APs
-const IFACES = regexp(`^(${WAN}|${IFB}|eth[0-9]+|lan[0-9]+|br-lan|phy[0-9]+-ap[0-9]+|wlan[0-9.-]+)$`);
+const IFACES = /^(eth[0-9]+|lan[0-9]+|br-lan|phy[0-9]+-ap[0-9]+|wlan[0-9.-]+)$/s;
 function if_counts() {
 	const out = {};
 	for (let l in lines_of('/proc/net/dev')) {
 		const m = match(l, /^ *([^ :]+): *(.*)$/s);
-		if (!m || !match(m[1], IFACES))
+		if (!m || (m[1] != WAN && m[1] != IFB && !match(m[1], IFACES)))
 			continue;
 		const f = map(split(m[2], / +/), (x) => int(x));
 		// rx bytes, tx bytes, rx packets, tx packets, rx drops, tx drops, rx errors, tx errors
@@ -219,14 +223,14 @@ function sections(text) {
 	return out;
 }
 
-const TC = `echo '@ ${WAN}'; tc -s -j qdisc show dev ${WAN}; echo; echo '@ ${IFB}'; tc -s -j qdisc show dev ${IFB}`;
+const TC = `echo '@ ${UPLOAD}'; tc -s -j qdisc show dev ${UPLOAD}; echo; echo '@ ${IFB}'; tc -s -j qdisc show dev ${IFB}`;
 
-// each CAKE qdisc on the WAN port (upload) and its ifb (download), by
+// each CAKE qdisc on the active queue device (upload) and its ifb (download), by
 // "<dev> <handle or parent>": its counters and, per tin, sent bytes, drops,
 // ECN marks, backlog and its delays (target, peak, average, sparse), µs
 function cake_now(sec) {
 	const out = {};
-	for (let dev in [ WAN, IFB ]) {
+	for (let dev in [ UPLOAD, IFB ]) {
 		let list = null;
 		try {
 			list = json(trim(sec[dev] ?? '') || '[]');
@@ -431,7 +435,7 @@ function sample(t, n) {
 	cur.dns = dns > 0 ? proc_ticks(dns, false) : null;
 	const tc = sections(bounded(TC, 2000));
 	const line = { t: r3(t), cake: cake_now(tc), ct: int(trim(readfile('/proc/sys/net/netfilter/nf_conntrack_count') ?? '0')) };
-	// the first sample names the WAN port (its download queue is IFB)
+	// The first sample names the physical WAN port.
 	if (n == 0)
 		line.wan = WAN;
 	if (prev && t > prev.t) {

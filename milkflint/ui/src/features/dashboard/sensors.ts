@@ -3,6 +3,7 @@
 // records (every 10 s, kept in RAM), so it's there when the page opens.
 import { type Poll, usePoll } from '@/hooks/use-poll';
 import type { Stats } from '@/lib/api/stats';
+import { sensorLabel as label } from '@/lib/temperature';
 import { sharedCall } from '@/lib/shared-call';
 import { getSensorHistory, SAMPLE_SENSOR, type SensorHistory, type SensorSample } from './api';
 import type { Dashboard } from './use-dashboard';
@@ -12,31 +13,8 @@ export const STEP_S = 10;
 
 type Sensor = Stats['temperatures'][number];
 
-/**
- * The band that a radio's sensor belongs to. The Flint 4's three radios are one phy, and the
- * driver ends each sensor's name with the radio's number: mt7996_phy0.1 is 5 GHz.
- */
-export function sensorBand(
-  t: Pick<Sensor, 'name' | 'wiphy'>,
-  radios: readonly { phy: string | undefined; band: string | undefined }[],
-): string | undefined {
-  const radio = /^mt7996_phy\d+\.(\d)$/.exec(t.name)?.[1];
-  if (radio !== undefined) return ['2.4 GHz', '5 GHz', '6 GHz'][Number(radio)];
-  return radios.find((r) => r.phy === t.wiphy)?.band;
-}
-
-/** "WAN port", "LAN 1 port", "Wi-Fi 5 GHz", "CPU": what the sensor measures, rather than its driver's name. */
-export function sensorLabel(t: Sensor, d: Pick<Dashboard, 'wan' | 'wanPort' | 'radios'>): string {
-  if (typeof t.port === 'string') {
-    if (t.port === d.wan?.device || t.port === d.wan?.l3_device || t.port === d.wanPort) return 'WAN port';
-    const lan = /^lan(\d+)$/.exec(t.port);
-    return lan === null ? `Port ${t.port}` : `LAN ${lan[1] ?? ''} port`;
-  }
-  if (typeof t.wiphy === 'string') {
-    const band = sensorBand(t, d.radios);
-    return band === undefined ? `Wi-Fi (${t.wiphy})` : `Wi-Fi ${band}`;
-  }
-  return /cpu/i.test(t.name) ? 'CPU' : t.name;
+export function sensorLabel(t: Sensor, d: Pick<Dashboard, 'wan' | 'wanPort' | 'sensorRadios'>): string {
+  return label(t, d.wan, d.sensorRadios, d.wanPort);
 }
 
 /** One value per `step` seconds over the window, oldest first; gaps where nothing was recorded. */

@@ -178,6 +178,7 @@ export function dashboard(s: Scenario): Dashboard {
   return {
     board,
     info: info(busy),
+    sensorRadios: ['2.4 GHz', '5 GHz', '6 GHz'].map((band, index) => ({ phy: 'phy0', index: String(index), band })),
     stats: {
       cpu: [{ name: 'cpu', total: 9_000_000, idle: 8_100_000 }],
       temperatures: s === 'quiet' ? [] : sensors,

@@ -312,7 +312,11 @@ function sqm(x: Context): Check {
     const full = secs.filter((s) => s.mbit * 1000 >= 0.9 * kbit);
     if (full.length >= 5) {
       const delays = full.flatMap((s) => (s.avgMs === undefined ? [] : [s.avgMs])).sort((a, b) => a - b);
-      const delay = percentile(delays, 0.5) ?? 0;
+      const delay = percentile(delays, 0.5);
+      if (delay === undefined || delays.length < 5) {
+        notes.push(`${arrow[dir]} CAKE reported fewer than five usable delay measurements.`);
+        continue;
+      }
       const signals = full.reduce((a, s) => a + s.drops + s.marks, 0);
       const st = grade('sqmDelay', delay, x.t);
       statuses.push(signals === 0 && st === 'pass' ? 'warn' : st);
@@ -344,9 +348,13 @@ function sqm(x: Context): Check {
         ? 'CAKE’s average delay while it sent at 90% of its rate or more, weighted by what each queue sent.'
         : status === 'info'
           ? 'The line never came near the shaped rate, so Smart Queue wasn’t the limit.'
-          : 'The line was never full long enough to judge.',
+          : 'Too few usable delay readings while the line was full.',
     notes,
   };
+}
+
+function consecutive(previous: number, current: number): boolean {
+  return current > previous && current - previous < 1500;
 }
 
 function shaperReach(x: Context): Check {
@@ -368,11 +376,13 @@ function shaperReach(x: Context): Check {
     const secs = cakeSeconds(x.data.router, x.t0, dir).filter((s) => inAny(s.t + x.t0, ws));
     if (kbit <= 0 || secs.length === 0) continue;
     // the most it kept up for 5 s
-    let best = 0;
-    for (let i = 0; i < secs.length; i++) {
+    let best: number | undefined;
+    for (let i = 0; i + 5 <= secs.length; i++) {
       const run = secs.slice(i, i + 5);
-      if (run.length === 5 || secs.length < 5) best = Math.max(best, run.reduce((a, s) => a + s.mbit, 0) / run.length);
+      if (run.some((s, j) => j > 0 && !consecutive(run[j - 1]?.t ?? s.t, s.t))) continue;
+      best = Math.max(best ?? 0, run.reduce((a, s) => a + s.mbit, 0) / run.length);
     }
+    if (best === undefined) continue;
     const share = (best * 1000) / kbit;
     statuses.push(grade('shaperReach', share * 100, x.t));
     values.push(`${arrow[dir]} ${pct(share)}`);
@@ -381,7 +391,7 @@ function shaperReach(x: Context): Check {
     );
   }
   const status = worst(statuses);
-  if (status === 'skip') return skip({ ...base, detail: 'CAKE wasn’t seen while the line was loaded.' });
+  if (status === 'skip') return skip({ ...base, detail: 'No five consecutive samples while the line was loaded.' });
   return {
     ...base,
     status,
@@ -405,7 +415,7 @@ function cpu(x: Context): Check {
   const busiest = x.data.router.flatMap((l) => {
     if (!inAny(l.t, ws)) return [];
     const c = (l.cpu ?? []).flatMap((v) => (v === null ? [] : [v[0]]));
-    return c.length === 0 ? [] : [Math.max(...c)];
+    return c.length === 0 ? [] : [{ t: l.t, busy: Math.max(...c) }];
   });
   if (busiest.length === 0)
     return skip({
@@ -415,21 +425,21 @@ function cpu(x: Context): Check {
   const warnAt = (x.t.cpu.warn ?? 95) / 100;
   let run = 0;
   let longest = 0;
-  for (const b of busiest) {
-    run = b >= warnAt ? run + 1 : 0;
+  let previous: number | undefined;
+  for (const { t, busy } of busiest) {
+    if (previous !== undefined && !consecutive(previous, t)) run = 0;
+    previous = t;
+    run = busy >= warnAt ? run + 1 : 0;
     longest = Math.max(longest, run);
   }
-  const p95 =
-    percentile(
-      [...busiest].sort((a, b) => a - b),
-      0.95,
-    ) ?? 0;
+  const usage = busiest.map((s) => s.busy).sort((a, b) => a - b);
+  const p95 = percentile(usage, 0.95) ?? 0;
   const pegged = longest >= 3;
   return {
     ...base,
     status: pegged ? 'fail' : grade('cpu', p95 * 100, x.t),
     value: `${pct(p95)} (p95)`,
-    detail: `The busiest core each second under load: ${pct(p95)} at the 95th percentile, ${pct(Math.max(...busiest))} at most.`,
+    detail: `The busiest core each second under load: ${pct(p95)} at the 95th percentile, ${pct(Math.max(...usage))} at most.`,
     notes: pegged ? [`A core stayed at ${pct(warnAt)} or more for ${count(longest)} s in a row.`] : [],
   };
 }
@@ -705,7 +715,7 @@ function quality(x: Context): Check {
   const reached = phasesReached(reportRun(x.data), x.data.meta.schedule.phases);
   const statuses: Status[] = [];
   const notes: string[] = [];
-  let clock = 0;
+  let clock: number | undefined;
   for (const m of x.data.meta.members) {
     const recs = x.data.records.get(m.id) ?? [];
     if (recs.length === 0) {
@@ -714,13 +724,13 @@ function quality(x: Context): Check {
       continue;
     }
     const t = memberTiming(recs, reached);
-    clock = Math.max(clock, t.uncertainty ?? 0);
+    if (t.uncertainty !== undefined) clock = Math.max(clock ?? 0, t.uncertainty);
     if (t.marked < t.phases) notes.push(`${m.name} started ${count(t.marked)} of its ${count(t.phases)} phases.`);
     if (t.hidden) notes.push(`${m.name}’s page was hidden for part of the run, so its loads stopped meanwhile.`);
     if (t.lost) notes.push(`${m.name} lost the router for a while.`);
     if (t.marked < t.phases || t.hidden || t.lost) statuses.push('warn');
   }
-  statuses.push(grade('clock', clock, x.t));
+  statuses.push(clock === undefined ? 'warn' : grade('clock', clock, x.t));
   const ended = x.data.end?.reason;
   if (ended !== undefined && ended !== 'completed') {
     statuses.push('warn');
@@ -729,7 +739,7 @@ function quality(x: Context): Check {
   return {
     ...base,
     status: worst(statuses),
-    value: `clock ±${ms(clock)}`,
+    value: clock === undefined ? 'No clock measurements' : `clock ±${ms(clock)}`,
     detail:
       'How far a device’s clock could be off at worst, and whether every device started its phases, stayed in front and kept in touch.',
     notes,
