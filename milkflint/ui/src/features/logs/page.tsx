@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The Logs page: one log at a time under its tab, newest at the bottom and
 // followed live every 5 s, with a filter, the number of lines and a
 // download; then what gets logged. Debug counters, the snapshot and the
@@ -36,15 +37,75 @@ import { LogSettingsCard } from './settings';
 type LogTab = LogKind | 'firewall';
 
 const kinds: { id: LogTab; label: string; title: string }[] = [
-  { id: 'system', label: 'System', title: 'System log' },
-  { id: 'kernel', label: 'Kernel', title: 'Kernel log' },
-  { id: 'wifi', label: 'Wi-Fi', title: 'Wi-Fi log' },
-  { id: 'radar', label: 'Radar', title: 'Radar log' },
-  { id: 'debug', label: 'Debug', title: 'Debug log' },
-  { id: 'dns', label: 'DNS', title: 'DNS log' },
-  { id: 'banip', label: 'banIP', title: 'banIP log' },
-  { id: 'firewall', label: 'Firewall', title: 'Firewall dropped connections' },
-  { id: 'crash', label: 'Crashes', title: 'Crash reports' },
+  {
+    id: 'system',
+    label: 'System',
+    get title(): string {
+      return tr('System log');
+    },
+  },
+  {
+    id: 'kernel',
+    label: 'Kernel',
+    get title(): string {
+      return tr('Kernel log');
+    },
+  },
+  {
+    id: 'wifi',
+    get label(): string {
+      return tr('Wi-Fi');
+    },
+    get title(): string {
+      return tr('Wi-Fi log');
+    },
+  },
+  {
+    id: 'radar',
+    label: 'Radar',
+    get title(): string {
+      return tr('Radar log');
+    },
+  },
+  {
+    id: 'debug',
+    get label(): string {
+      return tr('Debug');
+    },
+    get title(): string {
+      return tr('Debug log');
+    },
+  },
+  {
+    id: 'dns',
+    label: 'DNS',
+    get title(): string {
+      return tr('DNS log');
+    },
+  },
+  {
+    id: 'banip',
+    label: 'banIP',
+    get title(): string {
+      return tr('banIP log');
+    },
+  },
+  {
+    id: 'firewall',
+    label: 'Firewall',
+    get title(): string {
+      return tr('Firewall dropped connections');
+    },
+  },
+  {
+    id: 'crash',
+    get label(): string {
+      return tr('Crashes');
+    },
+    get title(): string {
+      return tr('Crash reports');
+    },
+  },
 ];
 
 const placeholders: Record<LogKind, string> = {
@@ -77,13 +138,19 @@ function source(kind: LogKind, status: LogStatus | undefined): string {
   if (kind === 'radar') {
     if (status.radar === false) return 'off';
     const bytes = status.radar_bytes ?? null;
-    return `kept across restarts${bytes === null ? '' : `, ${formatBytes(bytes)} saved`}`;
+    return tr('kept across restarts{0}', bytes === null ? '' : tr(', {0} saved', formatBytes(bytes)));
   }
   if (kind === 'banip')
-    return `banIP’s runs${status.persist ? ', kept across restarts' : ', since the last restart'}. What it blocked is on the banIP page`;
+    return tr(
+      'banIP’s runs{0}. What it blocked is on the banIP page',
+      status.persist ? tr(', kept across restarts') : tr(', since the last restart'),
+    );
   if (kind === 'crash') {
-    if (status.kfence_active === false) return 'crashes, kept until the router loses power (the memory error checker is off)';
-    return `crashes, kept until the router loses power, and memory errors ${status.persist ? 'with the saved logs' : 'since the last restart'}`;
+    if (status.kfence_active === false) return tr('crashes, kept until the router loses power (the memory error checker is off)');
+    return tr(
+      'crashes, kept until the router loses power, and memory errors {0}',
+      status.persist ? tr('with the saved logs') : tr('since the last restart'),
+    );
   }
   const bytes =
     kind === 'wifi'
@@ -93,37 +160,39 @@ function source(kind: LogKind, status: LogStatus | undefined): string {
         : kind === 'dns'
           ? (status.dns_bytes ?? null)
           : status.system_bytes;
-  if (status.persist) return `kept across restarts${bytes === null ? '' : `, ${formatBytes(bytes)} saved`}`;
-  return 'since the last restart';
+  if (status.persist) return tr('kept across restarts{0}', bytes === null ? '' : tr(', {0} saved', formatBytes(bytes)));
+  return tr('since the last restart');
 }
 
 /** Why the log shown is quiet, and where to turn it on. */
 function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | undefined; empty: boolean }): ReactElement | null {
   if (kind === 'wifi' && status?.wifi === false) {
     return (
-      <Note tone="info" icon={<WifiOffIcon />} title="The Wi-Fi log is off">
-        Turn it on under What gets logged, below. Older lines are still shown.
+      <Note tone="info" icon={<WifiOffIcon />} title={tr('The Wi-Fi log is off')}>
+        {tr('Turn it on under What gets logged, below. Older lines are still shown.')}
       </Note>
     );
   }
   if (kind === 'radar' && status?.radar === false) {
     return (
-      <Note tone="info" icon={<SatelliteDishIcon />} title="The radar log is off">
-        Turn it on under What gets logged, below. Older lines are still shown.
+      <Note tone="info" icon={<SatelliteDishIcon />} title={tr('The radar log is off')}>
+        {tr('Turn it on under What gets logged, below. Older lines are still shown.')}
       </Note>
     );
   }
   if (kind === 'debug' && status !== undefined && !debugOn(status)) {
     return (
-      <Note tone="info" icon={<BugOffIcon />} title="The debug log is off">
-        To track down a dropout, turn on its counters or its snapshot under What gets logged, below. Older lines are still shown.
+      <Note tone="info" icon={<BugOffIcon />} title={tr('The debug log is off')}>
+        {tr(
+          'To track down a dropout, turn on its counters or its snapshot under What gets logged, below. Older lines are still shown.',
+        )}
       </Note>
     );
   }
   if (kind === 'dns' && status !== undefined && status.dns !== true) {
     return (
-      <Note tone="info" icon={<ServerOffIcon />} title="The DNS log is off">
-        To track down slow pages or apps, turn it on under What gets logged, below. Older lines are still shown.
+      <Note tone="info" icon={<ServerOffIcon />} title={tr('The DNS log is off')}>
+        {tr('To track down slow pages or apps, turn it on under What gets logged, below. Older lines are still shown.')}
       </Note>
     );
   }
@@ -131,15 +200,17 @@ function OffNote({ kind, status, empty }: { kind: LogKind; status: LogStatus | u
     return (
       <div className="flex flex-col gap-3">
         {empty && (
-          <Note tone="success" icon={<ShieldCheckIcon />} title="No crash reports">
-            If the kernel crashes, its last lines show here after the restart, until the router loses power. Memory errors that
-            the checker (KFENCE) catches show here too, when it’s on.
+          <Note tone="success" icon={<ShieldCheckIcon />} title={tr('No crash reports')}>
+            {tr(
+              'If the kernel crashes, its last lines show here after the restart, until the router loses power. Memory errors that the checker (KFENCE) catches show here too, when it’s on.',
+            )}
           </Note>
         )}
         {status?.kfence_active === false && (
-          <Note tone="info" icon={<ShieldOffIcon />} title="The memory error checker is off">
-            To track down a crash, turn it on under What gets logged, below. The kernel then reports memory it misuses here, with
-            the code that did it. Crashes are kept either way.
+          <Note tone="info" icon={<ShieldOffIcon />} title={tr('The memory error checker is off')}>
+            {tr(
+              'To track down a crash, turn it on under What gets logged, below. The kernel then reports memory it misuses here, with the code that did it. Crashes are kept either way.',
+            )}
           </Note>
         )}
       </div>
@@ -164,14 +235,14 @@ function FirewallEventsTab(): ReactElement {
     <CardContent className="flex flex-col gap-4 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">Firewall dropped connections</h2>
+          <h2 className="text-base font-semibold">{tr('Firewall dropped connections')}</h2>
           <p className="text-sm text-muted-foreground">
-            Recent probes from the internet. The Firewall Log page has country flags, filters and MaxMind settings.
+            {tr('Recent probes from the internet. The Firewall Log page has country flags, filters and MaxMind settings.')}
           </p>
         </div>
         <Button variant="outline" size="sm" asChild>
           <a href={href('firewall-log')}>
-            Open Firewall Log <ChevronRightIcon />
+            {tr('Open Firewall Log')} <ChevronRightIcon />
           </a>
         </Button>
       </div>
@@ -179,19 +250,19 @@ function FirewallEventsTab(): ReactElement {
         <LoadError error={error} retry={refresh} />
       ) : data === undefined ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Loading recent firewall events…
+          {tr('Loading recent firewall events…')}
         </div>
       ) : uninstalled ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Firewall Log is not installed in this image.
+          {tr('Firewall Log is not installed in this image.')}
         </div>
       ) : disabled ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Firewall Log is off. Turn it on from the Firewall Log page to record inbound probes.
+          {tr('Firewall Log is off. Turn it on from the Firewall Log page to record inbound probes.')}
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          No firewall events logged yet.
+          {tr('No firewall events logged yet.')}
         </div>
       ) : (
         <>
@@ -199,11 +270,11 @@ function FirewallEventsTab(): ReactElement {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-4">Time</TableHead>
-                  <TableHead>Verdict</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Port / Proto</TableHead>
-                  <TableHead className="pr-4">Country</TableHead>
+                  <TableHead className="pl-4">{tr('Time')}</TableHead>
+                  <TableHead>{tr('Verdict')}</TableHead>
+                  <TableHead>{tr('Source')}</TableHead>
+                  <TableHead>{tr('Port / Proto')}</TableHead>
+                  <TableHead className="pr-4">{tr('Country')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -314,16 +385,16 @@ export function LogsPage(): ReactElement {
     refreshStatus();
     refresh();
   }, [refreshStatus, refresh]);
-  const title = kinds.find((k) => k.id === tab)?.title ?? 'Log';
+  const title = kinds.find((k) => k.id === tab)?.title ?? tr('Log');
 
   return (
     <>
-      <PageHeader title="Logs" description="What the router has logged, newest at the bottom, updated live." />
+      <PageHeader title={tr('Logs')} description={tr('What the router has logged, newest at the bottom, updated live.')} />
       <div className="flex flex-col gap-4">
         <Card className="gap-0 pt-4 pb-5">
           <div className="px-5">
             <Tabs
-              label="Log"
+              label={tr('Log')}
               prefix="logs"
               value={tab}
               onChange={setKind}
@@ -335,7 +406,7 @@ export function LogsPage(): ReactElement {
                       {k.label}
                       <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive-subtle px-1.5 text-xs font-medium text-destructive tabular">
                         {String(reports)}
-                        <span className="sr-only"> reports</span>
+                        <span className="sr-only"> {tr('reports')}</span>
                       </span>
                     </span>
                   ) : (
@@ -355,8 +426,14 @@ export function LogsPage(): ReactElement {
                   <h2 className="text-base font-semibold">{title}</h2>
                   <p className="text-sm text-muted-foreground tabular">
                     {data === undefined
-                      ? 'Loading…'
-                      : `${String(shown.length)} of ${String(data.lines.length)} lines${data.truncated === true ? ', the newest that fit in one reply' : ''}${where === '' ? '' : `, ${where}`}`}
+                      ? tr('Loading…')
+                      : tr(
+                          '{0} of {1} lines{2}{3}',
+                          String(shown.length),
+                          String(data.lines.length),
+                          data.truncated === true ? tr(', the newest that fit in one reply') : '',
+                          where === '' ? '' : `, ${where}`,
+                        )}
                   </p>
                 </div>
                 <OffNote kind={kind} status={status} empty={data?.lines.length === 0} />
@@ -367,7 +444,7 @@ export function LogsPage(): ReactElement {
                       aria-hidden
                     />
                     <Input
-                      aria-label="Filter lines"
+                      aria-label={tr('Filter lines')}
                       placeholder={placeholders[kind]}
                       className="pl-9"
                       value={query}
@@ -377,13 +454,13 @@ export function LogsPage(): ReactElement {
                     />
                   </div>
                   <Select value={lines} onValueChange={setLines}>
-                    <SelectTrigger className="w-40" aria-label="Lines">
+                    <SelectTrigger className="w-40" aria-label={tr('Lines')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {['200', '500', '2000', '5000'].map((n) => (
                         <SelectItem key={n} value={n}>
-                          Last {n} lines
+                          {trNodes('Last {0} lines', n)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -396,7 +473,7 @@ export function LogsPage(): ReactElement {
                     }}
                   >
                     {follow ? <PauseIcon /> : <PlayIcon />}
-                    {follow ? 'Pause' : 'Follow'}
+                    {follow ? tr('Pause') : tr('Follow')}
                   </Button>
                   <Button variant="outline" onClick={download} disabled={data === undefined}>
                     <DownloadIcon /> Download

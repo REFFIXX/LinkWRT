@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // "The newest OpenWrt, with your packages": LinkUI only. See ./build.ts.
 import { CheckCircle2Icon, LoaderCircleIcon, PackageIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
@@ -72,21 +73,23 @@ export function BuildCard({
   return (
     <Card>
       <CardHeading
-        title="New OpenWrt, with your packages"
-        description="OpenWrt’s build service makes an image for this router with the packages you have now. Your settings stay, and LinkWRT comes back by itself."
+        title={tr('New OpenWrt, with your packages')}
+        description={tr(
+          'OpenWrt’s build service makes an image for this router with the packages you have now. Your settings stay, and LinkWRT comes back by itself.',
+        )}
       />
       <CardContent className="flex flex-col gap-4">
         {offer !== undefined && (
           <>
-            <Note tone="info" icon={<SparklesIcon />} title={`OpenWrt ${offer.version} is out`}>
-              This router runs {board.release?.version}.{' '}
+            <Note tone="info" icon={<SparklesIcon />} title={tr('OpenWrt {0} is out', offer.version)}>
+              {tr('This router runs')} {board.release?.version}.{' '}
               <a
                 href={`https://openwrt.org/releases/${offer.version.split('.').slice(0, 2).join('.')}/notes-${offer.version}`}
                 target="_blank"
                 rel="noreferrer"
                 className="font-medium link"
               >
-                What is new
+                {tr('What is new')}
               </a>
             </Note>
             <details className="rounded-lg border px-4 py-3 text-sm">
@@ -99,39 +102,42 @@ export function BuildCard({
               </p>
             </details>
             {offer.plan.missing.length > 0 && (
-              <Note tone="warning" icon={<TriangleAlertIcon />} title="OpenWrt does not have these packages">
-                <span className="font-mono">{offer.plan.missing.join(', ')}</span>. They are not in the image. Before the install,
-                this page shows which of them the router can’t put back by itself.
+              <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('OpenWrt does not have these packages')}>
+                <span className="font-mono">{offer.plan.missing.join(', ')}</span>
+                {tr(
+                  '. They are not in the image. Before the install, this page shows which of them the router can’t put back by itself.',
+                )}
               </Note>
             )}
           </>
         )}
         {result?.kind === 'newest' && (
-          <Note tone="success" icon={<CheckCircle2Icon />} title="You have the newest OpenWrt">
-            {result.version} is the latest release.
+          <Note tone="success" icon={<CheckCircle2Icon />} title={tr('You have the newest OpenWrt')}>
+            {result.version} {tr('is the latest release.')}
           </Note>
         )}
         {result?.kind === 'other' && (
-          <Note tone="info" icon={<TriangleAlertIcon />} title="Not a finished release of OpenWrt">
+          <Note tone="info" icon={<TriangleAlertIcon />} title={tr('Not a finished release of OpenWrt')}>
             This works only from one OpenWrt release to the next. This router runs{' '}
-            {result.version === '' ? 'something else' : result.version}, so upload an image below.
+            {result.version === '' ? tr('something else') : result.version}
+            {tr(', so upload an image below.')}
           </Note>
         )}
         {result?.kind === 'unknown' && (
           <Note
             tone="warning"
             icon={<TriangleAlertIcon />}
-            title={`OpenWrt ${result.version} is out, but not found for this model`}
+            title={tr('OpenWrt {0} is out, but not found for this model', result.version)}
           >
-            Look for your model in the{' '}
+            {tr('Look for your model in the')}{' '}
             <a href={OPENWRT_IMAGES} target="_blank" rel="noreferrer" className="font-medium link">
-              OpenWrt firmware selector
+              {tr('OpenWrt firmware selector')}
             </a>
             .
           </Note>
         )}
         {work.kind === 'failed' && (
-          <Note tone="destructive" icon={<TriangleAlertIcon />} title="That did not work">
+          <Note tone="destructive" icon={<TriangleAlertIcon />} title={tr('That did not work')}>
             {work.message}
           </Note>
         )}
@@ -146,14 +152,14 @@ export function BuildCard({
                 stop.current?.abort();
               }}
             >
-              Stop
+              {tr('Stop')}
             </Button>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
           {offer !== undefined ? (
             <Button disabled={busy} onClick={() => void make()}>
-              Build and download
+              {tr('Build and download')}
             </Button>
           ) : (
             <Button variant="outline" disabled={busy} onClick={() => void check()}>
@@ -163,8 +169,10 @@ export function BuildCard({
           )}
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
             {offer !== undefined
-              ? 'You see the image and confirm before anything is installed.'
-              : 'This asks sysupgrade.openwrt.org only when you press the button. A build sends your model and the names of your packages.'}
+              ? tr('You see the image and confirm before anything is installed.')
+              : tr(
+                  'This asks sysupgrade.openwrt.org only when you press the button. A build sends your model and the names of your packages.',
+                )}
           </p>
         </div>
       </CardContent>

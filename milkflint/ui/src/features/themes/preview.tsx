@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A theme drawn small, in its own colours: the menu, a page heading and a
 // panel with text, a chart, the accent and the state colours. Any element
 // carrying data-theme and data-darkmode gets that theme's tokens
@@ -89,22 +90,24 @@ export function ThemeSample({ themeId, dark, label }: { themeId: string; dark: b
       <div inert className="flex w-full">
         <div className="flex w-[34%] flex-col gap-0.5 border-r border-sidebar-border bg-sidebar p-2 text-sidebar-foreground">
           <span className="px-2 py-1 font-semibold">LinkWRT</span>
-          <span className="rounded-md bg-sidebar-primary px-2 py-1 font-medium text-sidebar-primary-foreground">Home</span>
-          <span className="rounded-md bg-sidebar-accent px-2 py-1 text-sidebar-accent-foreground">Wi-Fi</span>
-          <span className="px-2 py-1">Devices</span>
+          <span className="rounded-md bg-sidebar-primary px-2 py-1 font-medium text-sidebar-primary-foreground">
+            {tr('Home')}
+          </span>
+          <span className="rounded-md bg-sidebar-accent px-2 py-1 text-sidebar-accent-foreground">{tr('Wi-Fi')}</span>
+          <span className="px-2 py-1">{tr('Devices')}</span>
           <span className="px-2 py-1 text-xs text-sidebar-muted-foreground">System</span>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3 p-3">
           <div>
-            <p className="font-semibold">Responsiveness</p>
-            <p className="text-xs text-muted-foreground">Ping to 1.1.1.1</p>
+            <p className="font-semibold">{tr('Responsiveness')}</p>
+            <p className="text-xs text-muted-foreground">{tr('Ping to 1.1.1.1')}</p>
           </div>
           <div className="flex flex-col gap-2.5 rounded-lg border bg-card p-3 text-card-foreground shadow-xs">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-2xl font-semibold tabular">
                 9.4<span className="ml-0.5 text-sm font-medium text-muted-foreground">ms</span>
               </span>
-              <Badge variant="success">Steady</Badge>
+              <Badge variant="success">{tr('Steady')}</Badge>
             </div>
             {/* the six chart colours, a line each in a band of its own so each can be told apart */}
             <svg viewBox="0 0 120 42" preserveAspectRatio="none" className="h-10 w-full" aria-hidden="true">
@@ -130,19 +133,19 @@ export function ThemeSample({ themeId, dark, label }: { themeId: string; dark: b
             </div>
             <Input defaultValue="milkflint" className="h-8" />
             <div className="flex flex-wrap gap-1.5">
-              <Button size="sm">Save</Button>
+              <Button size="sm">{tr('Save')}</Button>
               <Button size="sm" variant="outline">
-                Discard
+                {tr('Discard')}
               </Button>
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Badge variant="warning">Warm</Badge>
-              <Badge variant="destructive">Down</Badge>
-              <Badge variant="info">Note</Badge>
-              <Badge>Accent</Badge>
+              <Badge variant="destructive">{tr('Down')}</Badge>
+              <Badge variant="info">{tr('Note')}</Badge>
+              <Badge>{tr('Accent')}</Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              Secondary text, and a <span className="font-medium text-primary underline">link</span>.
+              {tr('Secondary text, and a')} <span className="font-medium text-primary underline">link</span>.
             </p>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // DHCP reservations from a GL.iNet or OpenWrt `etc/config/dhcp`, or a JSON
 // list of { mac, ip, name }. A backup archive is refused: open it and pick
 // the dhcp file. Sections without a valid MAC and IPv4 are skipped.
@@ -104,14 +105,14 @@ function parseJson(text: string): ParsedReservations {
   try {
     data = JSON.parse(text) as unknown;
   } catch {
-    return { hosts: [], error: 'This is not a DHCP config or a JSON list.' };
+    return { hosts: [], error: tr('This is not a DHCP config or a JSON list.') };
   }
   const rows = Array.isArray(data)
     ? data
     : data !== null && typeof data === 'object' && Array.isArray((data as { hosts?: unknown }).hosts)
       ? (data as { hosts: unknown[] }).hosts
       : undefined;
-  if (rows === undefined) return { hosts: [], error: 'JSON should be a list of { mac, ip, name }.' };
+  if (rows === undefined) return { hosts: [], error: tr('JSON should be a list of { mac, ip, name }.') };
   const hosts: ParsedHost[] = [];
   for (const row of rows) {
     if (row === null || typeof row !== 'object') continue;
@@ -127,10 +128,10 @@ function parseJson(text: string): ParsedReservations {
 export function parseReservationText(text: string): ParsedReservations {
   if (text.includes('\0') || (text.charCodeAt(0) === 0x1f && text.charCodeAt(1) === 0x8b)) return { hosts: [], error: ARCHIVE };
   const trimmed = text.trim();
-  if (trimmed === '') return { hosts: [], error: 'The file is empty.' };
+  if (trimmed === '') return { hosts: [], error: tr('The file is empty.') };
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) return parseJson(trimmed);
   if (!/\bconfig\s+host\b/.test(trimmed))
-    return { hosts: [], error: 'No DHCP host sections in this file. Open the backup and choose etc/config/dhcp.' };
+    return { hosts: [], error: tr('No DHCP host sections in this file. Open the backup and choose etc/config/dhcp.') };
   return { hosts: parseUci(trimmed) };
 }
 

@@ -1,13 +1,39 @@
+import { tr } from '@/lib/i18n';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 
 export type Mwan3Tab = 'overview' | 'interfaces' | 'members' | 'policies' | 'rules';
 
 export const MWAN3_TABS: readonly { id: Mwan3Tab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'interfaces', label: 'WAN Interfaces' },
-  { id: 'members', label: 'Members' },
-  { id: 'policies', label: 'Policies' },
-  { id: 'rules', label: 'Traffic Rules' },
+  {
+    id: 'overview',
+    get label(): string {
+      return tr('Overview');
+    },
+  },
+  {
+    id: 'interfaces',
+    get label(): string {
+      return tr('WAN Interfaces');
+    },
+  },
+  {
+    id: 'members',
+    get label(): string {
+      return tr('Members');
+    },
+  },
+  {
+    id: 'policies',
+    get label(): string {
+      return tr('Policies');
+    },
+  },
+  {
+    id: 'rules',
+    get label(): string {
+      return tr('Traffic Rules');
+    },
+  },
 ];
 
 export interface Mwan3Interface {

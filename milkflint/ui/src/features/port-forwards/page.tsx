@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The Port forwards page: what the internet can reach at home. It opens on
 // the answer (which ports are open to which devices, and whether anything on
 // the internet can reach the router at all), then the forwards themselves:
@@ -34,48 +35,52 @@ function Reachable({ s }: { s: ForwardsSummary }): ReactElement {
   const body =
     s.reach === 'public'
       ? {
-          badge: <Badge variant="success">Reachable</Badge>,
+          badge: <Badge variant="success">{tr('Reachable')}</Badge>,
           text: (
             <>
-              The router’s internet address is <span className="font-mono">{address}</span>. Open ports answer there.
+              {tr('The router’s internet address is')} <span className="font-mono">{address}</span>
+              {tr('. Open ports answer there.')}
             </>
           ),
         }
       : s.reach === 'none'
         ? {
-            badge: <Badge variant="secondary">No address</Badge>,
+            badge: <Badge variant="secondary">{tr('No address')}</Badge>,
             text: (
               <>
-                The router has no IPv4 internet address right now, so nothing from the internet reaches it.{' '}
+                {tr('The router has no IPv4 internet address right now, so nothing from the internet reaches it.')}{' '}
                 <a href={href('internet')} className="font-medium link underline-offset-4">
-                  Check the internet connection
+                  {tr('Check the internet connection')}
                 </a>
               </>
             ),
           }
         : s.reach === 'cgnat'
           ? {
-              badge: <Badge variant="warning">Not reachable</Badge>,
+              badge: <Badge variant="warning">{tr('Not reachable')}</Badge>,
               text: (
                 <>
-                  The router’s internet address, <span className="font-mono">{address}</span>, is one your provider shares between
-                  customers (CGNAT). Ask them for a public address, or use IPv6 or a VPN service instead.
+                  {tr('The router’s internet address,')} <span className="font-mono">{address}</span>
+                  {tr(
+                    ', is one your provider shares between customers (CGNAT). Ask them for a public address, or use IPv6 or a VPN service instead.',
+                  )}
                 </>
               ),
             }
           : {
-              badge: <Badge variant="warning">Not reachable</Badge>,
+              badge: <Badge variant="warning">{tr('Not reachable')}</Badge>,
               text: (
                 <>
-                  The router’s internet address, <span className="font-mono">{address}</span>, is a private one. Your router is
-                  behind another router, like your provider’s. Forward the same port on that router to this one, or put it in
-                  bridge (modem) mode.
+                  {tr('The router’s internet address,')} <span className="font-mono">{address}</span>
+                  {tr(
+                    ', is a private one. Your router is behind another router, like your provider’s. Forward the same port on that router to this one, or put it in bridge (modem) mode.',
+                  )}
                 </>
               ),
             };
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium text-muted-foreground">From the internet</h3>
+      <h3 className="text-sm font-medium text-muted-foreground">{tr('From the internet')}</h3>
       <div>{body.badge}</div>
       <p className="text-sm text-foreground">{body.text}</p>
     </div>
@@ -93,7 +98,7 @@ function Answer({
   actions: Actions;
 }): ReactElement {
   const s = forwardsSummary(data.cfg, data.wanAddress, data.upnp, mappings);
-  const name = (ip: string | undefined): string => (ip === undefined ? 'This router' : (data.names.byIp.get(ip) ?? ip));
+  const name = (ip: string | undefined): string => (ip === undefined ? tr('This router') : (data.names.byIp.get(ip) ?? ip));
   const sub = [
     s.forwards > 0 || s.off > 0
       ? `${plural(s.forwards, 'port forward')} on${s.off > 0 ? `, ${String(s.off)} off` : ''}`
@@ -119,11 +124,11 @@ function Answer({
                 actions.editForward(undefined);
               }}
             >
-              <DoorOpenIcon /> Open a port
+              <DoorOpenIcon /> {tr('Open a port')}
             </Button>
           </div>
           {s.destinations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No port forward is on and no device has opened a port.</p>
+            <p className="text-sm text-muted-foreground">{tr('No port forward is on and no device has opened a port.')}</p>
           ) : (
             <ul className="flex flex-col divide-y rounded-lg border">
               {s.destinations.map((d) => (
@@ -190,8 +195,8 @@ export function PortForwardsPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Port Forwards"
-        description="Let something on the internet reach a device at home, such as a game console or a camera."
+        title={tr('Port Forwards')}
+        description={tr('Let something on the internet reach a device at home, such as a game console or a camera.')}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
@@ -207,11 +212,12 @@ export function PortForwardsPage(): ReactElement {
               <LivePicture title="What gets in" now={sceneOf(data, mappings.data)} next={sceneOf(data, mappings.data)} />
               <ForwardsTable data={data} counters={counters.data} mappings={mappings.data} actions={actions} />
               <p className="text-sm text-muted-foreground">
-                Rules for what may reach the router and your devices are on the{' '}
-                <a href={href('firewall')} className="font-medium link underline-offset-4">
-                  Firewall
-                </a>{' '}
-                page.
+                {trNodes(
+                  'Rules for what may reach the router and your devices are on the {0} page.',
+                  <a href={href('firewall')} className="font-medium link underline-offset-4">
+                    Firewall
+                  </a>,
+                )}
               </p>
               <FirewallDialogs
                 dialog={dialog}

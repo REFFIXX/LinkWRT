@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The DNS page's settings and the UCI changes that make them: what dnsmasq
 // and dnsproxy forward to, the devices' DNS server, and the redirects that
 // catch devices with their own DNS.
@@ -301,7 +302,7 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
   if (data.lanDhcp !== undefined) changes.push(...deviceDnsChanges(data.lanDhcp['.name'], data.lanDhcp, f.devices));
   changes.push(
     ...dnsServerRuleChanges(
-      { section: LAN_SERVER_RULE, label: 'Home network', zone: 'lan' },
+      { section: LAN_SERVER_RULE, label: tr('Home network'), zone: 'lan' },
       f.devices.own ? splitAddresses(f.devices.ipv4) : [],
       data.otherSubnets,
       data.serverRule,

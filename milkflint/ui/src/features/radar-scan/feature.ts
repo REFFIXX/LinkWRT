@@ -1,11 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { SatelliteDishIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'radar-scan',
-  title: 'Radar Scan',
-  description: 'Listen for radar on the 5 GHz radar channels, and see what the Wi-Fi chip reports.',
+  get title(): string {
+    return tr('Radar Scan');
+  },
+  get description(): string {
+    return tr('Listen for radar on the 5 GHz radar channels, and see what the Wi-Fi chip reports.');
+  },
   icon: SatelliteDishIcon,
   group: 'wifi',
   order: 40,

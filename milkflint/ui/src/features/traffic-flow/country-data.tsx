@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // LinkUI's own country list: how old it is, and whether it stays up to date by itself. The images
 // bring theirs, and look after it on Firewall Log.
 import { LoaderCircleIcon, RefreshCwIcon } from 'lucide-react';
@@ -46,18 +47,18 @@ export function CountryData(): ReactElement | null {
   return (
     <details className="mt-1 border-t pt-2 text-xs text-muted-foreground">
       <summary className="cursor-pointer">
-        Country list
-        {s.made > 0 && ` of ${new Date(s.made * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })}`}
-        {s.days > OLD_DAYS && <span className="text-warning"> · old</span>}
+        {tr('Country list')}
+        {s.made > 0 && tr(' of {0}', new Date(s.made * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' }))}
+        {s.days > OLD_DAYS && <span className="text-warning"> {tr('· old')}</span>}
       </summary>
       <div className="mt-2 flex flex-col gap-2.5">
         <p>
-          {formatBytes(s.country_bytes)} for the countries
-          {s.network_bytes > 0 && `, ${formatBytes(s.network_bytes)} for the names of networks`}. It is from DB-IP, and all
-          look-ups stay on the router.
+          {formatBytes(s.country_bytes)} {tr('for the countries')}
+          {s.network_bytes > 0 && tr(', {0} for the names of networks', formatBytes(s.network_bytes))}
+          {tr('. It is from DB-IP, and all look-ups stay on the router.')}
         </p>
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor="geo-auto">Keep it up to date, once a month</label>
+          <label htmlFor="geo-auto">{tr('Keep it up to date, once a month')}</label>
           <Switch
             id="geo-auto"
             checked={s.auto}
@@ -67,7 +68,7 @@ export function CountryData(): ReactElement | null {
           />
         </div>
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor="geo-networks">Also the names of networks</label>
+          <label htmlFor="geo-networks">{tr('Also the names of networks')}</label>
           <Switch
             id="geo-networks"
             checked={s.networks}
@@ -86,7 +87,8 @@ export function CountryData(): ReactElement | null {
             act(getCountryList());
           }}
         >
-          {busy ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />} {busy ? 'Getting it…' : 'Get a new one now'}
+          {busy ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}{' '}
+          {busy ? tr('Getting it…') : tr('Get a new one now')}
         </Button>
       </div>
     </details>

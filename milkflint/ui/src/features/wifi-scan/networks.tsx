@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Nearby networks' first tab: the answer for each band (how crowded its
 // channel is, where it's quietest) with the scan and its cost, then the radar
 // of what the router hears, each band's channels by how crowded they are, and
@@ -134,7 +135,7 @@ export function NearbyNetworks(): ReactElement {
     [networks, radios],
   );
   const own = useMemo(
-    (): OwnChannel[] => radios.flatMap((r) => (r.span === undefined ? [] : [{ band: r.band, span: r.span, label: 'YOU' }])),
+    (): OwnChannel[] => radios.flatMap((r) => (r.span === undefined ? [] : [{ band: r.band, span: r.span, label: tr('YOU') }])),
     [radios],
   );
 
@@ -216,35 +217,37 @@ export function NearbyNetworks(): ReactElement {
       {startError !== undefined && (
         <Alert variant="destructive" role="alert">
           <TriangleAlertIcon />
-          <AlertTitle>The scan didn’t start</AlertTitle>
+          <AlertTitle>{tr('The scan didn’t start')}</AlertTitle>
           <AlertDescription>{startError}</AlertDescription>
         </Alert>
       )}
       {state?.state === 'failed' && (
         <Alert variant="destructive">
           <TriangleAlertIcon />
-          <AlertTitle>The scan didn’t finish</AlertTitle>
-          <AlertDescription>The router gave up on it. Try again in a moment.</AlertDescription>
+          <AlertTitle>{tr('The scan didn’t finish')}</AlertTitle>
+          <AlertDescription>{tr('The router gave up on it. Try again in a moment.')}</AlertDescription>
         </Alert>
       )}
       {!scanning && failed.length > 0 && (
         <Alert variant="warning">
           <TriangleAlertIcon />
-          <AlertTitle>Not every band scanned</AlertTitle>
+          <AlertTitle>{tr('Not every band scanned')}</AlertTitle>
           <AlertDescription>{failed.map((r) => `${bandLabel(r.band ?? r.phy)}: ${scanProblem(r)}`).join(' ')}</AlertDescription>
         </Alert>
       )}
       {radiosPoll.data !== undefined && scannable.length === 0 && (
         <Alert variant="info">
           <InfoIcon />
-          <AlertTitle>{radios.some((r) => r.staOnly === true) ? 'Client-only Wi-Fi radio' : 'No band is on air'}</AlertTitle>
+          <AlertTitle>
+            {radios.some((r) => r.staOnly === true) ? tr('Client-only Wi-Fi radio') : tr('No band is on air')}
+          </AlertTitle>
           <AlertDescription>
             <p>
               {radios.some((r) => r.staOnly === true)
-                ? 'This radio has no access point to scan from. Turn one on in '
-                : 'A band scans from its own network, so turn one on in '}
+                ? tr('This radio has no access point to scan from. Turn one on in ')
+                : tr('A band scans from its own network, so turn one on in ')}
               <a href={href('wifi')} className="font-medium text-primary underline underline-offset-4">
-                Networks &amp; Radios
+                {tr('Networks & Radios')}
               </a>{' '}
               first.
             </p>
@@ -270,9 +273,9 @@ export function NearbyNetworks(): ReactElement {
 
         <Card className="lg:col-span-3">
           <CardHeading
-            title="Around the router"
+            title={tr('Around the router')}
             description={
-              finishedAgo === undefined || scanning ? 'This router in the middle, the Wi-Fi it hears around it.' : undefined
+              finishedAgo === undefined || scanning ? tr('This router in the middle, the Wi-Fi it hears around it.') : undefined
             }
             status={
               finishedAgo === undefined || scanning
@@ -299,25 +302,29 @@ export function NearbyNetworks(): ReactElement {
               />
             )}
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-              <Legend swatch="size-2.5 rounded-full bg-primary">On your channels</Legend>
-              <Legend swatch="size-2.5 rounded-full bg-foreground/50">Elsewhere</Legend>
-              <Legend swatch="size-2.5 rounded-full border-[1.5px] border-muted-foreground">Hidden name</Legend>
-              <Legend swatch="h-2.5 w-4 rounded-sm border-t-2 border-primary bg-primary/10">Your channels</Legend>
+              <Legend swatch="size-2.5 rounded-full bg-primary">{tr('On your channels')}</Legend>
+              <Legend swatch="size-2.5 rounded-full bg-foreground/50">{tr('Elsewhere')}</Legend>
+              <Legend swatch="size-2.5 rounded-full border-[1.5px] border-muted-foreground">{tr('Hidden name')}</Legend>
+              <Legend swatch="h-2.5 w-4 rounded-sm border-t-2 border-primary bg-primary/10">{tr('Your channels')}</Legend>
             </div>
             <p className="mx-auto max-w-md text-center text-xs text-balance text-muted-foreground">
-              The nearer the middle, the stronger a network is here (the rings are dBm). Its place on the rim is its channel. Its
-              arc is the channels it covers.
+              {tr(
+                'The nearer the middle, the stronger a network is here (the rings are dBm). Its place on the rim is its channel. Its arc is the channels it covers.',
+              )}
             </p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeading title="Channel crowding" description="Each channel by the networks on it, loud ones counting most." />
+        <CardHeading
+          title={tr('Channel crowding')}
+          description={tr('Each channel by the networks on it, loud ones counting most.')}
+        />
         <CardContent>
           {shown === undefined ? (
             <p className="text-sm text-muted-foreground">
-              {state === undefined ? 'Reading the last scan…' : 'Scan to see how crowded each channel is.'}
+              {state === undefined ? tr('Reading the last scan…') : tr('Scan to see how crowded each channel is.')}
             </p>
           ) : (
             <div
@@ -339,13 +346,13 @@ export function NearbyNetworks(): ReactElement {
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
                       <h3 className="shrink-0 text-sm font-semibold whitespace-nowrap">{bandLabel(b)}</h3>
                       <span className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-                        <Legend swatch="size-2 rounded-sm bg-primary">Yours</Legend>
+                        <Legend swatch="size-2 rounded-sm bg-primary">{tr('Yours')}</Legend>
                         {best !== undefined && radio !== undefined && (
                           <Legend swatch="size-2 rounded-sm bg-success">{quietestLabel(b, radio.width, best.channels)}</Legend>
                         )}
                         {free !== undefined && (
                           <Legend swatch="size-2 rounded-sm bg-success/40">
-                            Empty at {free.width} MHz: {free.blocks.map(blockLabel).join(', ')}
+                            {trNodes('Empty at {0} MHz: {1}', free.width, free.blocks.map(blockLabel).join(', '))}
                           </Legend>
                         )}
                       </span>
@@ -360,7 +367,9 @@ export function NearbyNetworks(): ReactElement {
                         marks={b === '5g' ? [36, 64, 100, 120, 144, 165] : [1, 61, 121, 181, 233]}
                       />
                     ) : (
-                      <p className="text-sm text-muted-foreground">The last scan didn’t listen on {bandLabel(b)}.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {trNodes('The last scan didn’t listen on {0}.', bandLabel(b))}
+                      </p>
                     )}
                   </section>
                 );
@@ -372,7 +381,7 @@ export function NearbyNetworks(): ReactElement {
 
       <Card className="gap-0 pb-0">
         <CardHeading
-          title="Networks"
+          title={tr('Networks')}
           status={
             networks.length === 0
               ? 'What the scan hears shows here.'

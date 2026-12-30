@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // AdGuard Home: ad and tracker blocking for every device, set up in its own
 // web interface. LinkWRT turns it on and off, keeps the DNS chain around it
 // (the router side's monitor sends devices' lookups to it while it answers).
@@ -134,14 +135,18 @@ function RouterPasswordNote(): ReactElement | null {
   return (
     <Alert variant="warning">
       <TriangleAlertIcon />
-      <AlertTitle>{old ? 'Your router still uses the default password' : 'Your router has no admin password yet'}</AlertTitle>
+      <AlertTitle>
+        {old ? tr('Your router still uses the default password') : tr('Your router has no admin password yet')}
+      </AlertTitle>
       <AlertDescription>
         <p>
-          Anyone who can sign in here can open AdGuard Home too. {old ? 'Change it' : 'Set one'} on{' '}
-          <a href={href('admin-password')} className={link}>
-            Router Access
-          </a>
-          .
+          {trNodes(
+            'Anyone who can sign in here can open AdGuard Home too. {0} on {1}.',
+            old ? tr('Change it') : tr('Set one'),
+            <a href={href('admin-password')} className={link}>
+              {tr('Router Access')}
+            </a>,
+          )}
         </p>
       </AlertDescription>
     </Alert>
@@ -175,7 +180,7 @@ function CredentialsForm({
         if (Object.keys(errors).length === 0) onSubmit(c);
       }}
     >
-      <Field id="agh-user" label="Username" error={show('user')}>
+      <Field id="agh-user" label={tr('Username')} error={show('user')}>
         <Input
           id="agh-user"
           autoComplete="username"
@@ -186,7 +191,7 @@ function CredentialsForm({
           }}
         />
       </Field>
-      <Field id="agh-password" label="Password" hint="At least 8 characters." error={show('password')}>
+      <Field id="agh-password" label={tr('Password')} hint={tr('At least 8 characters.')} error={show('password')}>
         <Input
           id="agh-password"
           type="password"
@@ -197,7 +202,7 @@ function CredentialsForm({
           }}
         />
       </Field>
-      <Field id="agh-again" label="Password again" error={show('again')}>
+      <Field id="agh-again" label={tr('Password again')} error={show('again')}>
         <Input
           id="agh-again"
           type="password"
@@ -232,11 +237,13 @@ function FallbackCard({
   return (
     <Card>
       <CardHeading
-        title="If it stops answering"
-        description="Applies when AdGuard Home crashes or hangs. While it starts, the router always answers your devices’ lookups itself, unfiltered."
+        title={tr('If it stops answering')}
+        description={tr(
+          'Applies when AdGuard Home crashes or hangs. While it starts, the router always answers your devices’ lookups itself, unfiltered.',
+        )}
         action={
           <Switch
-            aria-label="Answer them unfiltered"
+            aria-label={tr('Answer them unfiltered')}
             checked={on}
             disabled={busy !== undefined}
             onCheckedChange={(v) => {
@@ -253,13 +260,17 @@ function FallbackCard({
         <p className="max-w-prose text-sm">
           {on ? (
             <>
-              <span className="font-medium">Answer them unfiltered.</span> The router answers your devices’ lookups itself until
-              AdGuard Home is back. The internet keeps working, but ads and trackers get through.
+              <span className="font-medium">{tr('Answer them unfiltered.')}</span>{' '}
+              {tr(
+                'The router answers your devices’ lookups itself until AdGuard Home is back. The internet keeps working, but ads and trackers get through.',
+              )}
             </>
           ) : (
             <>
-              <span className="font-medium">Let them fail.</span> Your devices’ lookups fail until AdGuard Home is back. Nothing
-              gets through unfiltered, but nothing new loads either. Turn this on to let the router answer instead.
+              <span className="font-medium">{tr('Let them fail.')}</span>{' '}
+              {tr(
+                'Your devices’ lookups fail until AdGuard Home is back. Nothing gets through unfiltered, but nothing new loads either. Turn this on to let the router answer instead.',
+              )}
             </>
           )}
         </p>
@@ -285,17 +296,23 @@ function SignInCard({
   const showForm = !switchOn;
   return (
     <Card>
-      <CardHeading title="Sign-in" description="How you sign in to AdGuard Home’s web interface." />
+      <CardHeading title={tr('Sign-in')} description={tr('How you sign in to AdGuard Home’s web interface.')} />
       <CardContent className="flex flex-col gap-4 border-t pt-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <Label htmlFor="agh-router-login">Use router sign-in</Label>
+            <Label htmlFor="agh-router-login">{tr('Use router sign-in')}</Label>
             <p className="max-w-prose text-xs text-muted-foreground">
               {switchOn
-                ? 'Opening AdGuard Home from this page signs you in for an hour. Signing out here signs you out there too. You can’t sign in directly at its address.'
+                ? tr(
+                    'Opening AdGuard Home from this page signs you in for an hour. Signing out here signs you out there too. You can’t sign in directly at its address.',
+                  )
                 : routerLogin
-                  ? 'Router sign-in stays on until you save a separate username and password below. Turn the switch back on to keep it.'
-                  : 'Turn on to use your router sign-in from this page instead of a separate password. You then can’t sign in directly at its address.'}
+                  ? tr(
+                      'Router sign-in stays on until you save a separate username and password below. Turn the switch back on to keep it.',
+                    )
+                  : tr(
+                      'Turn on to use your router sign-in from this page instead of a separate password. You then can’t sign in directly at its address.',
+                    )}
             </p>
           </div>
           <Switch
@@ -319,8 +336,12 @@ function SignInCard({
           <div className="flex flex-col gap-3 border-t pt-4">
             <p className="max-w-prose text-sm text-muted-foreground">
               {routerLogin
-                ? 'Set a username and password for AdGuard Home’s web interface and third-party apps. Saving turns off router sign-in and restarts AdGuard Home. The router answers lookups meanwhile.'
-                : 'Change the username or password for AdGuard Home’s web interface and third-party apps. Saving restarts AdGuard Home. The router answers lookups meanwhile.'}
+                ? tr(
+                    'Set a username and password for AdGuard Home’s web interface and third-party apps. Saving turns off router sign-in and restarts AdGuard Home. The router answers lookups meanwhile.',
+                  )
+                : tr(
+                    'Change the username or password for AdGuard Home’s web interface and third-party apps. Saving restarts AdGuard Home. The router answers lookups meanwhile.',
+                  )}
             </p>
             <CredentialsForm
               key={s.user ?? ''}
@@ -356,16 +377,17 @@ function SetupSection({
   return (
     <div className="flex flex-col gap-4 border-t px-5 pt-4 pb-5">
       <p className="max-w-prose text-sm">
-        The router sends your devices’ lookups through AdGuard Home. You choose the lists in its web interface. If it stops
-        answering, lookups fail until it’s back, unless you let the router answer them meanwhile.
+        {tr(
+          'The router sends your devices’ lookups through AdGuard Home. You choose the lists in its web interface. If it stops answering, lookups fail until it’s back, unless you let the router answer them meanwhile.',
+        )}
       </p>
       <div className="flex items-start justify-between gap-4 border-t pt-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Label htmlFor="agh-setup-router-login">Use router sign-in</Label>
+          <Label htmlFor="agh-setup-router-login">{tr('Use router sign-in')}</Label>
           <p className="max-w-prose text-xs text-muted-foreground">
             {routerLogin
-              ? 'Open AdGuard Home from this page to use your router sign-in. You can’t sign in directly at its address.'
-              : 'Set a separate username and password for AdGuard Home’s web interface and third-party apps.'}
+              ? tr('Open AdGuard Home from this page to use your router sign-in. You can’t sign in directly at its address.')
+              : tr('Set a separate username and password for AdGuard Home’s web interface and third-party apps.')}
           </p>
         </div>
         <Switch
@@ -417,14 +439,16 @@ function OwnersCard({ s, header }: { s: AdGuardStatus; header: ReactElement }): 
         <div className="flex flex-col items-start gap-3 p-5">
           <Badge variant={BADGE[state.tone]}>{state.label}</Badge>
           <div className="flex min-w-0 flex-col gap-1">
-            <h2 className="text-lg font-semibold tracking-tight">Your own AdGuard Home is running</h2>
+            <h2 className="text-lg font-semibold tracking-tight">{tr('Your own AdGuard Home is running')}</h2>
             <p className="max-w-prose text-sm text-muted-foreground">{state.text}</p>
           </div>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t px-5 py-4 sm:grid-cols-3">
-          <Stat label="Memory">{s.memory_kb === null || s.memory_kb === undefined ? '–' : formatBytes(s.memory_kb * 1024)}</Stat>
+          <Stat label={tr('Memory')}>
+            {s.memory_kb === null || s.memory_kb === undefined ? '–' : formatBytes(s.memory_kb * 1024)}
+          </Stat>
           <Stat label="Version">{versionLabel(s.version)}</Stat>
-          <Stat label="Its settings">
+          <Stat label={tr('Its settings')}>
             <span className="font-mono text-xs break-all">{s.theirs?.file}</span>
           </Stat>
         </dl>
@@ -432,13 +456,14 @@ function OwnersCard({ s, header }: { s: AdGuardStatus; header: ReactElement }): 
           {url !== undefined && (
             <Button asChild>
               <a href={url} target="_blank" rel="noreferrer">
-                Open AdGuard Home <ExternalLinkIcon />
+                {tr('Open AdGuard Home')} <ExternalLinkIcon />
               </a>
             </Button>
           )}
           <p className="max-w-prose min-w-0 text-sm text-muted-foreground">
-            Its lists, rules and numbers are there. Content Filtering and the numbers on Home need an AdGuard Home that this page
-            set up.
+            {tr(
+              'Its lists, rules and numbers are there. Content Filtering and the numbers on Home need an AdGuard Home that this page set up.',
+            )}
           </p>
         </div>
       </Card>
@@ -448,21 +473,21 @@ function OwnersCard({ s, header }: { s: AdGuardStatus; header: ReactElement }): 
 
 /** What it's doing now, in one line over the state's sentence. */
 function headline(s: AdGuardStatus): string {
-  if (s.mode === 'ap') return 'Not used in access point mode';
-  if (s.configured !== true) return 'Not set up yet';
-  if (s.enabled !== true) return 'Lookups aren’t filtered';
+  if (s.mode === 'ap') return tr('Not used in access point mode');
+  if (s.configured !== true) return tr('Not set up yet');
+  if (s.enabled !== true) return tr('Lookups aren’t filtered');
   const share = blockedShare(s.stats);
   switch (s.state ?? 'starting') {
     case 'active':
-      return share === undefined ? 'Filtering your devices’ lookups' : `Blocking ${share} of lookups`;
+      return share === undefined ? tr('Filtering your devices’ lookups') : tr('Blocking {0} of lookups', share);
     case 'starting':
-      return 'Starting up';
+      return tr('Starting up');
     case 'fallback':
-      return 'Not filtering right now';
+      return tr('Not filtering right now');
     case 'blocking':
-      return 'Your devices’ lookups are failing';
+      return tr('Your devices’ lookups are failing');
     case 'off':
-      return 'Lookups aren’t filtered';
+      return tr('Lookups aren’t filtered');
   }
 }
 
@@ -525,7 +550,7 @@ function Answer({
           >
             <Switch
               id="adguard-enabled"
-              aria-label="AdGuard Home on"
+              aria-label={tr('AdGuard Home on')}
               checked={on}
               disabled={busy !== undefined}
               onCheckedChange={(v) => {
@@ -536,20 +561,23 @@ function Answer({
         )}
         {configured && !ap && !on && (
           <p className="max-w-prose text-sm">
-            Turning it on starts AdGuard Home with the lists you chose in it. It uses some of the router’s memory. Until it
-            answers, the router answers lookups itself, unfiltered.
+            {tr(
+              'Turning it on starts AdGuard Home with the lists you chose in it. It uses some of the router’s memory. Until it answers, the router answers lookups itself, unfiltered.',
+            )}
           </p>
         )}
       </div>
       {configured && !ap && on && (
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t px-5 py-4 sm:grid-cols-4">
-          <Stat label={`Lookups, last ${String(stats?.hours ?? 24)} hours`}>
+          <Stat label={tr('Lookups, last {0} hours', String(stats?.hours ?? 24))}>
             {stats === undefined ? '–' : formatNumber(stats.queries)}
           </Stat>
-          <Stat label="Blocked">
+          <Stat label={tr('Blocked')}>
             {stats === undefined ? '–' : `${formatNumber(stats.blocked)}${share === undefined ? '' : ` (${share})`}`}
           </Stat>
-          <Stat label="Memory">{s.memory_kb === null || s.memory_kb === undefined ? '–' : formatBytes(s.memory_kb * 1024)}</Stat>
+          <Stat label={tr('Memory')}>
+            {s.memory_kb === null || s.memory_kb === undefined ? '–' : formatBytes(s.memory_kb * 1024)}
+          </Stat>
           <Stat label="Version">{versionLabel(s.version)}</Stat>
         </dl>
       )}
@@ -560,45 +588,47 @@ function Answer({
               offHost !== undefined ? (
                 // the sign-in cookie can't reach AdGuard Home from this address: this page at the home address can
                 <Button asChild>
-                  <a href={`http://${offHost}/${href('adguardhome')}`}>Open this page at {offHost}</a>
+                  <a href={`http://${offHost}/${href('adguardhome')}`}>{trNodes('Open this page at {0}', offHost)}</a>
                 </Button>
               ) : (
                 <Button disabled={busy !== undefined} onClick={openWithRouterLogin}>
                   {busy?.what === 'open' ? <LoaderCircleIcon className="animate-spin" /> : null}
-                  Open AdGuard Home <ExternalLinkIcon />
+                  {tr('Open AdGuard Home')} <ExternalLinkIcon />
                 </Button>
               )
             ) : (
               <Button asChild>
                 <a href={s.url} target="_blank" rel="noreferrer">
-                  Open AdGuard Home <ExternalLinkIcon />
+                  {tr('Open AdGuard Home')} <ExternalLinkIcon />
                 </a>
               </Button>
             )
           ) : (
             // nothing answers there while it's off or not running
             <Button disabled>
-              Open AdGuard Home <ExternalLinkIcon />
+              {tr('Open AdGuard Home')} <ExternalLinkIcon />
             </Button>
           )}
           <p className="min-w-0 text-sm text-muted-foreground">
             Set its lists and rules at <span className="font-mono text-xs whitespace-nowrap text-foreground">{s.url}</span>, from
             your home network
-            {around?.remoteAdmin === true ? ' and WireGuard' : ''}.{' '}
+            {around?.remoteAdmin === true ? tr(' and WireGuard') : ''}.{' '}
             {routerLogin ? (
               <>
                 {offHost === undefined ? (
-                  'Open it from here to use your router sign-in.'
+                  tr('Open it from here to use your router sign-in.')
                 ) : (
                   <>
-                    AdGuard Home accepts the router sign-in only from the router’s home address. Open this page at{' '}
-                    <span className="font-mono text-xs text-foreground">http://{offHost}/</span> and sign in there, then open
-                    AdGuard Home.
+                    {tr('AdGuard Home accepts the router sign-in only from the router’s home address. Open this page at')}{' '}
+                    <span className="font-mono text-xs text-foreground">http://{offHost}/</span>{' '}
+                    {tr('and sign in there, then open AdGuard Home.')}
                   </>
                 )}
               </>
             ) : (
-              <>Sign in as {s.user ?? 'your user'}.</>
+              <>
+                {tr('Sign in as')} {s.user ?? tr('your user')}.
+              </>
             )}
           </p>
         </div>
@@ -634,7 +664,7 @@ export function AdGuardHomePage(): ReactElement {
   const header = (
     <PageHeader
       title="AdGuard Home"
-      description="Blocks ads and trackers for every device on your networks, with the lists and rules you choose."
+      description={tr('Blocks ads and trackers for every device on your networks, with the lists and rules you choose.')}
     />
   );
   if (s === undefined) {
@@ -657,21 +687,22 @@ export function AdGuardHomePage(): ReactElement {
         >
           <Alert>
             <PackageIcon />
-            <AlertTitle>Not in this firmware</AlertTitle>
+            <AlertTitle>{tr('Not in this firmware')}</AlertTitle>
             <AlertDescription>
               <p>
-                AdGuard Home isn’t installed on this router. LinkWRT’s releases include it, so upgrade to get it. Until then, you
-                can choose a filtering DNS service on the DNS page.
+                {tr(
+                  'AdGuard Home isn’t installed on this router. LinkWRT’s releases include it, so upgrade to get it. Until then, you can choose a filtering DNS service on the DNS page.',
+                )}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" asChild>
                   <a href={href('upgrade')}>
-                    Upgrade <ChevronRightIcon />
+                    {tr('Upgrade')} <ChevronRightIcon />
                   </a>
                 </Button>
                 <Button size="sm" variant="outline" asChild>
                   <a href={href('dns')}>
-                    DNS page <ChevronRightIcon />
+                    {tr('DNS page')} <ChevronRightIcon />
                   </a>
                 </Button>
               </div>
@@ -700,7 +731,7 @@ export function AdGuardHomePage(): ReactElement {
         run('repair', repairAdGuard, 'Put back. AdGuard Home restarted, and the router answered lookups itself meanwhile.');
       }}
     >
-      {busy?.what === 'repair' ? <LoaderCircleIcon className="animate-spin" /> : <WrenchIcon />} Put back
+      {busy?.what === 'repair' ? <LoaderCircleIcon className="animate-spin" /> : <WrenchIcon />} {tr('Put back')}
     </Button>
   );
 
@@ -713,14 +744,15 @@ export function AdGuardHomePage(): ReactElement {
         {ap && (
           <Alert variant="info">
             <InfoIcon />
-            <AlertTitle>Not used in access point mode</AlertTitle>
+            <AlertTitle>{tr('Not used in access point mode')}</AlertTitle>
             <AlertDescription>
               <p>
-                The main router gives your devices their addresses and answers their DNS lookups, so AdGuard Home would filter
-                nothing here. Run it on the main router, or on another server your devices use.
+                {tr(
+                  'The main router gives your devices their addresses and answers their DNS lookups, so AdGuard Home would filter nothing here. Run it on the main router, or on another server your devices use.',
+                )}
               </p>
               <a href={href('mode')} className={`mt-1 inline-flex items-center gap-0.5 ${link}`}>
-                Operating Mode <ChevronRightIcon className="size-4" />
+                {tr('Operating Mode')} <ChevronRightIcon className="size-4" />
               </a>
             </AlertDescription>
           </Alert>
@@ -729,15 +761,16 @@ export function AdGuardHomePage(): ReactElement {
           <Problem
             title={
               s.reason === 'stopped'
-                ? 'AdGuard Home has stopped: lookups aren’t filtered'
-                : 'AdGuard Home isn’t answering: lookups aren’t filtered'
+                ? tr('AdGuard Home has stopped: lookups aren’t filtered')
+                : tr('AdGuard Home isn’t answering: lookups aren’t filtered')
             }
           >
             The router answers your devices’ lookups itself, with the servers on the DNS page. Filtering resumes once AdGuard Home
             answers
-            {s.reason === 'stopped' ? '. The router tries to start it every few minutes' : ''}. AdGuard Home’s messages are on the{' '}
+            {s.reason === 'stopped' ? tr('. The router tries to start it every few minutes') : ''}. AdGuard Home’s messages are on
+            the{' '}
             <a href={href('logs')} className={link}>
-              Logs page
+              {tr('Logs page')}
             </a>
             .
           </Problem>
@@ -746,21 +779,21 @@ export function AdGuardHomePage(): ReactElement {
           <Problem
             title={
               s.reason === 'stopped'
-                ? 'AdGuard Home has stopped: your devices’ lookups fail'
-                : 'AdGuard Home isn’t answering: your devices’ lookups fail'
+                ? tr('AdGuard Home has stopped: your devices’ lookups fail')
+                : tr('AdGuard Home isn’t answering: your devices’ lookups fail')
             }
           >
             Lookups work again once AdGuard Home answers
-            {s.reason === 'stopped' ? '. The router tries to start it every 30 seconds' : ''}. To keep DNS working meanwhile, turn
-            on “Answer them unfiltered” below. AdGuard Home’s messages are on the{' '}
+            {s.reason === 'stopped' ? tr('. The router tries to start it every 30 seconds') : ''}. To keep DNS working meanwhile,
+            turn on “Answer them unfiltered” below. AdGuard Home’s messages are on the{' '}
             <a href={href('logs')} className={link}>
-              Logs page
+              {tr('Logs page')}
             </a>
             .
           </Problem>
         )}
         {!ap && on && broken.length > 0 && (
-          <Problem title="A setting changed in AdGuard Home breaks the DNS chain" action={repair}>
+          <Problem title={tr('A setting changed in AdGuard Home breaks the DNS chain')} action={repair}>
             <ul className="mt-1 list-disc pl-4">
               {broken.map((b) => (
                 <li key={b.key}>{b.what}</li>
@@ -771,7 +804,7 @@ export function AdGuardHomePage(): ReactElement {
         {!ap && on && broken.length === 0 && notes.length > 0 && (
           <Alert variant="info">
             <InfoIcon />
-            <AlertTitle>Changed in AdGuard Home</AlertTitle>
+            <AlertTitle>{tr('Changed in AdGuard Home')}</AlertTitle>
             <AlertDescription>
               <ul className="mt-1 list-disc pl-4">
                 {notes.map((b) => (
@@ -783,11 +816,12 @@ export function AdGuardHomePage(): ReactElement {
           </Alert>
         )}
         {!ap && on && around?.ownServer === true && (
-          <Problem title="Your devices use another DNS server">
-            The DNS page tells your home network’s devices to ask another server on your network first. AdGuard Home on the router
-            filters only the lookups from guest networks and WireGuard.{' '}
+          <Problem title={tr('Your devices use another DNS server')}>
+            {tr(
+              'The DNS page tells your home network’s devices to ask another server on your network first. AdGuard Home on the router filters only the lookups from guest networks and WireGuard.',
+            )}{' '}
             <a href={href('dns')} className={link}>
-              DNS page
+              {tr('DNS page')}
             </a>
           </Problem>
         )}
@@ -810,28 +844,31 @@ export function AdGuardHomePage(): ReactElement {
 
         <Card className="py-2">
           <CardContent>
-            <MoreSettings title="How it works with the rest of the router" className="border-t-0">
+            <MoreSettings title={tr('How it works with the rest of the router')} className="border-t-0">
               <div className="flex flex-col gap-4 py-4">
                 <ul className="flex max-w-4xl list-disc flex-col gap-2 pl-4 text-sm text-muted-foreground">
                   <li>
-                    Your devices ask the router, which hands their lookups to AdGuard Home. What AdGuard Home doesn’t block goes
-                    to the router’s DNS, which uses the{' '}
+                    {tr(
+                      'Your devices ask the router, which hands their lookups to AdGuard Home. What AdGuard Home doesn’t block goes to the router’s DNS, which uses the',
+                    )}{' '}
                     <a href={href('dns')} className={link}>
-                      DNS page
+                      {tr('DNS page')}
                     </a>
-                    ’s servers, cache and rebinding protection. Change those there, not in AdGuard Home.
+                    {tr('’s servers, cache and rebinding protection. Change those there, not in AdGuard Home.')}
                   </li>
                   <li>
-                    Names on your network (name.lan) and custom names come from the DNS page too. AdGuard Home’s own DNS rewrites
-                    work, but keep names in one place.
+                    {tr(
+                      'Names on your network (name.lan) and custom names come from the DNS page too. AdGuard Home’s own DNS rewrites work, but keep names in one place.',
+                    )}
                   </li>
                   <li>
-                    AdGuard Home knows devices by address. To give a device its own rules, give it an address that doesn’t change
-                    (a reservation on the{' '}
+                    {tr(
+                      'AdGuard Home knows devices by address. To give a device its own rules, give it an address that doesn’t change (a reservation on the',
+                    )}{' '}
                     <a href={href('clients')} className={link}>
-                      All Devices page
+                      {tr('All Devices page')}
                     </a>
-                    ). To give a whole network its own rules, use its subnet:
+                    {tr('). To give a whole network its own rules, use its subnet:')}
                   </li>
                 </ul>
                 {rows.length > 0 && (
@@ -849,25 +886,26 @@ export function AdGuardHomePage(): ReactElement {
                   </div>
                 )}
                 <p className="max-w-4xl text-xs text-muted-foreground">
-                  WireGuard devices can open its web interface only if WireGuard lets them open the router’s pages. Guest networks
-                  and the internet can’t open it.
+                  {tr(
+                    'WireGuard devices can open its web interface only if WireGuard lets them open the router’s pages. Guest networks and the internet can’t open it.',
+                  )}
                 </p>
               </div>
             </MoreSettings>
-            <MoreSettings title="License">
+            <MoreSettings title={tr('License')}>
               <div className="flex flex-col gap-2 py-4 text-sm text-muted-foreground">
                 <p className="max-w-4xl">
-                  AdGuard Home is free software, under the GNU General Public License version 3. LinkWRT packages AdGuard’s
-                  official release, unchanged, with its own service settings; LinkWRT isn’t made or endorsed by AdGuard, whose
-                  trademark the name is.
+                  {tr(
+                    'AdGuard Home is free software, under the GNU General Public License version 3. LinkWRT packages AdGuard’s official release, unchanged, with its own service settings; LinkWRT isn’t made or endorsed by AdGuard, whose trademark the name is.',
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   <a href={s.licenses?.license} target="_blank" rel="noreferrer" className={link}>
-                    License (GPL-3.0)
+                    {tr('License (GPL-3.0)')}
                   </a>
                   {s.licenses?.notices !== null && s.licenses?.notices !== undefined && s.licenses.notices !== '' && (
                     <a href={s.licenses.notices} target="_blank" rel="noreferrer" className={link}>
-                      Third-party notices
+                      {tr('Third-party notices')}
                     </a>
                   )}
                   {version !== undefined && (
@@ -877,7 +915,7 @@ export function AdGuardHomePage(): ReactElement {
                       rel="noreferrer"
                       className={link}
                     >
-                      Source code (v{version})
+                      {trNodes('Source code (v{0})', version)}
                     </a>
                   )}
                 </div>

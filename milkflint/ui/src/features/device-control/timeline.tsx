@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A week of internet time as seven bars, Monday first: each day from
 // midnight to midnight, its time off drawn solid on a quiet track, a line at
 // the router's time now on today's bar. Screen readers get the same as a
@@ -69,7 +70,7 @@ export function WeekTimeline({
         {FULL.map((d, i) => (
           <li key={d}>
             {d}
-            {i === today ? ' (today)' : ''}: {spansText(spans[i] ?? [])}
+            {i === today ? tr(' (today)') : ''}: {spansText(spans[i] ?? [])}
           </li>
         ))}
       </ul>

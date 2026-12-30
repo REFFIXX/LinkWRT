@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Themes: how the interface looks. The theme in use is the router's, so every
 // device that opens the interface shows it; light or dark is each device's
 // own. Built-in themes can be customised into your own, kept on the router.
@@ -39,15 +40,15 @@ function SchemePicker(): ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-muted-foreground" id="themes-scheme-label">
-        On this device
+        {tr('On this device')}
       </span>
       <Segmented<SchemeChoice>
-        label="Light or dark on this device"
+        label={tr('Light or dark on this device')}
         value={choice}
         options={[
-          { value: 'light', label: 'Light' },
-          { value: 'system', label: 'Match device' },
-          { value: 'dark', label: 'Dark' },
+          { value: 'light', label: tr('Light') },
+          { value: 'system', label: tr('Match device') },
+          { value: 'dark', label: tr('Dark') },
         ]}
         onChange={setTheme}
       />
@@ -93,19 +94,19 @@ export function ThemesPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Themes"
-        description="How the interface looks on every device. Light or dark is each device’s own choice."
+        title={tr('Themes')}
+        description={tr('How the interface looks on every device. Light or dark is each device’s own choice.')}
         actions={<SchemePicker />}
       />
       <div className="flex flex-col gap-8">
         {path !== '' && (
           <Note tone="warning" icon={<TriangleAlertIcon />}>
-            That theme isn’t on this router anymore. These are the ones that are.
+            {tr('That theme isn’t on this router anymore. These are the ones that are.')}
           </Note>
         )}
         <section aria-labelledby="themes-built-in" className="flex flex-col gap-3">
           <h2 id="themes-built-in" className="text-base font-semibold">
-            Built in
+            {tr('Built in')}
           </h2>
           <ThemeGrid
             themes={view.builtIn}
@@ -122,10 +123,12 @@ export function ThemesPage(): ReactElement {
         </section>
         <section aria-labelledby="themes-yours" className="flex flex-col gap-3">
           <h2 id="themes-yours" className="text-base font-semibold">
-            Your themes
+            {tr('Your themes')}
           </h2>
           {view.custom.length === 0 ? (
-            <p className="max-w-prose text-sm text-muted-foreground">None yet. Customize a theme above to make your own.</p>
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {tr('None yet. Customize a theme above to make your own.')}
+            </p>
           ) : (
             <ThemeGrid
               themes={view.custom.map((c) => c.theme)}

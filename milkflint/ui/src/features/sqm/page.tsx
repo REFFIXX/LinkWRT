@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Smart Queue page: SQM with CAKE on the internet connection. It opens on
 // the answer (whether the line is shaped, at what speeds, and how long
 // packets wait in CAKE, every 2 s), or, while it's off, on what it does and
@@ -87,7 +88,7 @@ function AdvancedButton({ why, onClick }: { why: string | undefined; onClick: ()
       }}
     >
       <SlidersHorizontalIcon />
-      Advanced
+      {tr('Advanced')}
     </Button>
   );
   if (why === undefined) return button;
@@ -173,7 +174,7 @@ export function SqmPage(): ReactElement {
     <>
       <PageHeader
         title="Smart Queue"
-        description="Keeps latency low when the line is busy (SQM with CAKE)."
+        description={tr('Keeps latency low when the line is busy (SQM with CAKE).')}
         actions={
           <>
             {form !== undefined && (
@@ -239,9 +240,9 @@ export function SqmPage(): ReactElement {
               >
                 <Alert variant="warning">
                   <TriangleAlertIcon />
-                  <AlertTitle>SQM isn&apos;t installed</AlertTitle>
+                  <AlertTitle>{tr("SQM isn't installed")}</AlertTitle>
                   <AlertDescription>
-                    This firmware has no sqm-scripts package. Install it with apk, or upgrade to a LinkWRT image.
+                    {tr('This firmware has no sqm-scripts package. Install it with apk, or upgrade to a LinkWRT image.')}
                   </AlertDescription>
                 </Alert>
               </NeedsPackage>
@@ -249,10 +250,11 @@ export function SqmPage(): ReactElement {
             {offloadOn && form.enabled && !form.offloadOff && (
               <Alert variant="warning">
                 <TriangleAlertIcon />
-                <AlertTitle>Hardware flow offloading bypasses Smart Queue</AlertTitle>
+                <AlertTitle>{tr('Hardware flow offloading bypasses Smart Queue')}</AlertTitle>
                 <AlertDescription>
-                  Hardware offloading forwards packets past CAKE, so shaping doesn’t work. Software offloading is fine with Smart
-                  Queue.
+                  {tr(
+                    'Hardware offloading forwards packets past CAKE, so shaping doesn’t work. Software offloading is fine with Smart Queue.',
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
@@ -261,7 +263,7 @@ export function SqmPage(): ReactElement {
                       set('offloadOff', true);
                     }}
                   >
-                    Turn hardware offloading off when I save
+                    {tr('Turn hardware offloading off when I save')}
                   </Button>
                 </AlertDescription>
               </Alert>
@@ -269,11 +271,14 @@ export function SqmPage(): ReactElement {
             {form.enabled && data.pppoe !== undefined && form.device !== data.pppoe && (
               <Alert variant="warning">
                 <TriangleAlertIcon />
-                <AlertTitle>Smart Queue shapes the port under PPPoE</AlertTitle>
+                <AlertTitle>{tr('Smart Queue shapes the port under PPPoE')}</AlertTitle>
                 <AlertDescription>
-                  Your internet connection is PPPoE, but Smart Queue shapes {form.device}, where CAKE sees only PPPoE frames and
-                  can’t read the packets inside. Fair share per device, ECN marks, the upload ACK filter and priorities don’t work
-                  there. The session’s own device, {data.pppoe}, carries the same traffic as plain IP packets.
+                  Your internet connection is PPPoE, but Smart Queue shapes {form.device}
+                  {tr(
+                    ', where CAKE sees only PPPoE frames and can’t read the packets inside. Fair share per device, ECN marks, the upload ACK filter and priorities don’t work there. The session’s own device,',
+                  )}{' '}
+                  {data.pppoe}
+                  {tr(', carries the same traffic as plain IP packets.')}
                   <Button
                     size="sm"
                     variant="outline"
@@ -282,7 +287,7 @@ export function SqmPage(): ReactElement {
                       if (data.pppoe !== undefined) set('device', data.pppoe);
                     }}
                   >
-                    Shape {data.pppoe} instead
+                    {tr('Shape')} {data.pppoe} instead
                   </Button>
                 </AlertDescription>
               </Alert>

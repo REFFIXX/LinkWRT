@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Upgrade page: what the router runs now, then the image to install.
 // An image is uploaded to the router's RAM and checked there; nothing is
 // installed until Install is confirmed. Keeping the settings starts on when
@@ -80,20 +81,20 @@ function UpgradeCountdown({ since, phase }: { since: number; phase: RestartPhase
           <span className="text-sm font-medium">{PHASES[phase]}</span>
           <span className="text-xs text-muted-foreground">
             {phase === 'back'
-              ? 'Sign in again to see the new firmware.'
+              ? tr('Sign in again to see the new firmware.')
               : left > 0
-                ? 'Usually back in about 2 minutes.'
-                : 'Taking a little longer than usual. Still checking.'}
+                ? tr('Usually back in about 2 minutes.')
+                : tr('Taking a little longer than usual. Still checking.')}
           </span>
         </div>
         <span
           className="text-2xl font-semibold tabular"
-          aria-label={`${String(Math.floor(left / 60))} minutes ${String(left % 60)} seconds left`}
+          aria-label={tr('{0} minutes {1} seconds left', String(Math.floor(left / 60)), String(left % 60))}
         >
           {String(Math.floor(left / 60))}:{String(left % 60).padStart(2, '0')}
         </span>
       </div>
-      <Progress value={phase === 'back' ? 100 : (elapsed / UPGRADE_SECONDS) * 100} aria-label="Upgrade progress" />
+      <Progress value={phase === 'back' ? 100 : (elapsed / UPGRADE_SECONDS) * 100} aria-label={tr('Upgrade progress')} />
     </div>
   );
 }
@@ -121,9 +122,9 @@ function RunningNow({
       {outcome !== undefined && (
         <div className="border-b px-5 py-4">
           {outcome.restarted ? (
-            <Note tone="success" icon={<CheckCircle2Icon />} title="Upgrade finished">
-              The router restarted {formatDuration(outcome.uptime)} ago and runs{' '}
-              {firmwareName(board?.release) ?? 'the new firmware'}.
+            <Note tone="success" icon={<CheckCircle2Icon />} title={tr('Upgrade finished')}>
+              {tr('The router restarted')} {formatDuration(outcome.uptime)} {tr('ago and runs')}{' '}
+              {firmwareName(board?.release) ?? tr('the new firmware')}.
               {!ADDON && /^\d+\.\d+\.\d+$/.test(board?.release?.version ?? '') && (
                 <>
                   {' '}
@@ -133,25 +134,25 @@ function RunningNow({
                     rel="noreferrer"
                     className="font-medium link"
                   >
-                    What is new
+                    {tr('What is new')}
                   </a>
                 </>
               )}
             </Note>
           ) : (
-            <Note tone="warning" icon={<TriangleAlertIcon />} title="The router didn’t restart">
-              The new firmware wasn’t installed. Upload the image again to retry. The{' '}
+            <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('The router didn’t restart')}>
+              {tr('The new firmware wasn’t installed. Upload the image again to retry. The')}{' '}
               <a href={href('logs')} className="font-medium link">
-                system log
+                {tr('system log')}
               </a>{' '}
-              may say what stopped it.
+              {tr('may say what stopped it.')}
             </Note>
           )}
         </div>
       )}
       <dl className="grid divide-y md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:divide-x md:divide-y-0">
-        <Cell label="Running now">{firmwareName(board?.release) ?? '—'}</Cell>
-        <Cell label="Model">{board?.model ?? '—'}</Cell>
+        <Cell label={tr('Running now')}>{firmwareName(board?.release) ?? '—'}</Cell>
+        <Cell label={tr('Model')}>{board?.model ?? '—'}</Cell>
         <Cell label="Kernel">{board?.kernel ?? '—'}</Cell>
       </dl>
     </Card>
@@ -232,7 +233,7 @@ export function UpgradePage(): ReactElement {
   const upload = useCallback(
     async (file: File): Promise<void> => {
       if (file.size > MAX_IMAGE_BYTES) {
-        setStage({ kind: 'error', message: `${file.name} is ${formatBytes(file.size)}, too big for a firmware image.` });
+        setStage({ kind: 'error', message: tr('{0} is {1}, too big for a firmware image.', file.name, formatBytes(file.size)) });
         return;
       }
       try {
@@ -337,11 +338,13 @@ export function UpgradePage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Upgrade"
+        title={tr('Upgrade')}
         description={
           ADDON
-            ? 'Update LinkUI, or OpenWrt below it. LinkUI comes back by itself after an upgrade of OpenWrt that keeps your settings.'
-            : 'Install a new firmware image. Upgrading from LinkWRT keeps your settings, unless you choose to erase them.'
+            ? tr(
+                'Update LinkUI, or OpenWrt below it. LinkUI comes back by itself after an upgrade of OpenWrt that keeps your settings.',
+              )
+            : tr('Install a new firmware image. Upgrading from LinkWRT keeps your settings, unless you choose to erase them.')
         }
       />
       <div className="flex flex-col gap-4">
@@ -358,19 +361,23 @@ export function UpgradePage(): ReactElement {
 
         <Card>
           <CardHeading
-            title="Firmware image"
+            title={tr('Firmware image')}
             description={
               ADDON
-                ? 'A sysupgrade image of OpenWrt for this router.'
-                : 'A sysupgrade image for this router: a LinkWRT release, your own build, or one from openwrt.org.'
+                ? tr('A sysupgrade image of OpenWrt for this router.')
+                : tr('A sysupgrade image for this router: a LinkWRT release, your own build, or one from openwrt.org.')
             }
           />
           <CardContent className="flex flex-col gap-4">
             {stage.kind === 'upgrading' ? (
               <>
-                <Note tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title="Upgrading… don’t unplug the router">
+                <Note
+                  tone="info"
+                  icon={<LoaderCircleIcon className="animate-spin" />}
+                  title={tr('Upgrading… don’t unplug the router')}
+                >
                   This takes about 2 minutes. The lights may flash. The page reloads when the router is back
-                  {keep ? '' : ' (at http://192.168.1.1/, with factory settings)'}.
+                  {keep ? '' : tr(' (at http://192.168.1.1/, with factory settings)')}.
                 </Note>
                 <UpgradeCountdown since={stage.since} phase={stage.phase} />
               </>
@@ -380,30 +387,32 @@ export function UpgradePage(): ReactElement {
                   <FileIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 truncate font-medium">{stage.name}</span>
                   <span className="ml-auto shrink-0 text-muted-foreground">
-                    {stage.kind === 'uploading' ? 'Uploading…' : 'Checking the image…'}
+                    {stage.kind === 'uploading' ? tr('Uploading…') : tr('Checking the image…')}
                   </span>
                 </div>
                 <Progress
                   value={stage.kind === 'uploading' ? stage.progress * 100 : 100}
-                  aria-label={stage.kind === 'uploading' ? 'Upload progress' : 'Checking the image'}
+                  aria-label={stage.kind === 'uploading' ? tr('Upload progress') : tr('Checking the image')}
                 />
               </div>
             ) : ready !== undefined ? (
               <div className="flex flex-col gap-4">
                 <dl className="divide-y border-y">
-                  <Detail label="File">{ready.name}</Detail>
-                  <Detail label="Size">{ready.check.size === undefined ? '—' : formatBytes(ready.check.size)}</Detail>
+                  <Detail label={tr('File')}>{ready.name}</Detail>
+                  <Detail label={tr('Size')}>{ready.check.size === undefined ? '—' : formatBytes(ready.check.size)}</Detail>
                   <Detail label="SHA-256">
                     <span className="font-mono text-xs font-normal">{ready.check.sha256 ?? '—'}</span>
                   </Detail>
                 </dl>
                 {ready.validation.valid ? (
-                  <Note tone="success" icon={<CheckCircle2Icon />} title="The image fits this router">
+                  <Note tone="success" icon={<CheckCircle2Icon />} title={tr('The image fits this router')}>
                     {ORIGINS[ready.from]}
                   </Note>
                 ) : (
-                  <Note tone="destructive" icon={<XCircleIcon />} title="This image doesn’t look right for this router">
-                    {failedTests.length > 0 ? `Failed checks: ${failedTests.join(', ')}.` : 'It failed the image checks.'}
+                  <Note tone="destructive" icon={<XCircleIcon />} title={tr('This image doesn’t look right for this router')}>
+                    {failedTests.length > 0
+                      ? tr('Failed checks: {0}.', failedTests.join(', '))
+                      : tr('It failed the image checks.')}
                     {ready.check.test_output !== undefined && ready.check.test_output !== '' && (
                       <pre className="mt-1 max-h-32 overflow-auto font-mono text-xs whitespace-pre-wrap">
                         {ready.check.test_output}
@@ -414,35 +423,38 @@ export function UpgradePage(): ReactElement {
                 <div className="divide-y border-t">
                   <Field
                     id="up-keep"
-                    label="Keep settings"
+                    label={tr('Keep settings')}
                     // why it can't be kept is the switch's state, so it shows in every theme
                     hint={ready.choice.allowed ? ready.choice.reason : undefined}
                     status={ready.choice.allowed ? undefined : ready.choice.reason}
                     why={
                       <div className="flex flex-col gap-1.5">
                         <p>
-                          With this on, the router comes back with the same address, admin password and Wi-Fi. With this off,
-                          every setting is erased. {erasedText(ready.choice.kind)}
+                          {tr(
+                            'With this on, the router comes back with the same address, admin password and Wi-Fi. With this off, every setting is erased.',
+                          )}{' '}
+                          {erasedText(ready.choice.kind)}
                         </p>
                         <p>
-                          Settings from another firmware or version may not suit the image, so only a LinkWRT image keeps them by
-                          default.
+                          {tr(
+                            'Settings from another firmware or version may not suit the image, so only a LinkWRT image keeps them by default.',
+                          )}
                         </p>
                         <p className="text-muted-foreground">
-                          Erasing is <code className="font-mono text-foreground">sysupgrade -n</code>.
+                          {tr('Erasing is')} <code className="font-mono text-foreground">sysupgrade -n</code>.
                         </p>
                       </div>
                     }
                   >
                     <div className="flex items-center gap-3">
                       <Switch id="up-keep" checked={keep} disabled={!ready.choice.allowed} onCheckedChange={setKeep} />
-                      <span className="text-sm">{keep ? 'Kept' : 'Erased'}</span>
+                      <span className="text-sm">{keep ? tr('Kept') : tr('Erased')}</span>
                     </div>
                   </Field>
                   {!ready.validation.valid && ready.validation.forceable === true && (
                     <Field
                       id="up-force"
-                      label="Install anyway"
+                      label={tr('Install anyway')}
                       {...explain(
                         'Only if you know this image is right for this router, because the wrong one can stop the router from starting.',
                         [],
@@ -454,16 +466,17 @@ export function UpgradePage(): ReactElement {
                   )}
                 </div>
                 {keep && lost.length > 0 && (
-                  <Note tone="warning" icon={<TriangleAlertIcon />} title="These packages do not come back by themselves">
-                    <span className="font-mono">{lost.join(', ')}</span>. To keep them, go to{' '}
+                  <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('These packages do not come back by themselves')}>
+                    <span className="font-mono">{lost.join(', ')}</span>
+                    {tr('. To keep them, go to')}{' '}
                     <a href={href('packages')} className="font-medium link">
-                      Software & Packages
+                      {tr('Software & Packages')}
                     </a>{' '}
-                    before you install this.
+                    {tr('before you install this.')}
                   </Note>
                 )}
                 {erasing && (
-                  <Note tone="warning" icon={<TriangleAlertIcon />} title="Installing this erases every setting">
+                  <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Installing this erases every setting')}>
                     {erasedText(ready.choice.kind)}
                   </Note>
                 )}
@@ -471,7 +484,7 @@ export function UpgradePage(): ReactElement {
             ) : (
               <>
                 {stage.kind === 'error' && (
-                  <Note tone="destructive" icon={<TriangleAlertIcon />} title="Couldn’t check the image">
+                  <Note tone="destructive" icon={<TriangleAlertIcon />} title={tr('Couldn’t check the image')}>
                     {stage.message}
                   </Note>
                 )}
@@ -483,21 +496,24 @@ export function UpgradePage(): ReactElement {
                 >
                   <CloudUploadIcon className={cn('size-6 text-muted-foreground', dragging && 'text-primary')} aria-hidden />
                   <span className="text-sm font-medium">
-                    {dragging ? 'Drop it to upload' : 'Choose a firmware file, or drop it here'}
+                    {dragging ? tr('Drop it to upload') : tr('Choose a firmware file, or drop it here')}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    The router checks the file after the upload. Nothing is installed yet.
+                    {tr('The router checks the file after the upload. Nothing is installed yet.')}
                   </span>
                   <input type="file" className="sr-only" accept=".bin,.img,.gz,.itb" onChange={choose} />
                 </label>
                 <p className="text-sm text-muted-foreground">
-                  {ADDON ? 'Find the image for your model in the ' : 'LinkWRT’s images are on its '}
+                  {ADDON ? tr('Find the image for your model in the ') : tr('LinkWRT’s images are on its ')}
                   <a href={ADDON ? OPENWRT_IMAGES : RELEASES} target="_blank" rel="noreferrer" className="font-medium link">
-                    {ADDON ? 'OpenWrt firmware selector' : 'releases page'}
+                    {ADDON ? tr('OpenWrt firmware selector') : tr('releases page')}
                   </a>
                   {ADDON
-                    ? ': take the one named sysupgrade.'
-                    : `: take the one ending in ${board?.board_name === undefined ? '' : `${board.board_name.replace(',', '_')}-squashfs-`}sysupgrade.bin.`}
+                    ? tr(': take the one named sysupgrade.')
+                    : tr(
+                        ': take the one ending in {0}sysupgrade.bin.',
+                        board?.board_name === undefined ? '' : `${board.board_name.replace(',', '_')}-squashfs-`,
+                      )}
                 </p>
               </>
             )}
@@ -506,7 +522,7 @@ export function UpgradePage(): ReactElement {
             <CardFooter className="justify-end">
               <Button variant="ghost" disabled={discarding} onClick={() => void discard()}>
                 {discarding && <LoaderCircleIcon className="animate-spin" />}
-                {discarding ? 'Discarding…' : 'Discard'}
+                {discarding ? tr('Discarding…') : tr('Discard')}
               </Button>
               <Button
                 disabled={!installable}
@@ -514,7 +530,7 @@ export function UpgradePage(): ReactElement {
                   setConfirming(true);
                 }}
               >
-                Install…
+                {tr('Install…')}
               </Button>
             </CardFooter>
           )}
@@ -524,29 +540,29 @@ export function UpgradePage(): ReactElement {
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{erasing ? 'Install and erase every setting?' : 'Install and keep your settings?'}</DialogTitle>
+            <DialogTitle>{erasing ? tr('Install and erase every setting?') : tr('Install and keep your settings?')}</DialogTitle>
             <DialogDescription>
-              The router installs <span className="font-mono text-xs break-all text-foreground">{ready?.name}</span> and restarts.
-              It’s offline for about 2 minutes. Don’t unplug it while it upgrades.
+              {tr('The router installs')} <span className="font-mono text-xs break-all text-foreground">{ready?.name}</span>{' '}
+              {tr('and restarts. It’s offline for about 2 minutes. Don’t unplug it while it upgrades.')}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4 text-sm">
             {erasing ? (
-              <Note tone="destructive" icon={<TriangleAlertIcon />} title="All settings are erased">
+              <Note tone="destructive" icon={<TriangleAlertIcon />} title={tr('All settings are erased')}>
                 {erasedText(ready?.choice.kind ?? 'unknown')} A backup brings them back, on{' '}
                 <a href={href('backup-reset')} className="font-medium link">
-                  Backup &amp; reset
+                  {tr('Backup & reset')}
                 </a>
                 .
               </Note>
             ) : (
-              <Note tone="success" icon={<CheckCircle2Icon />} title="Settings are kept">
-                It comes back with the same address, admin password and Wi-Fi.
+              <Note tone="success" icon={<CheckCircle2Icon />} title={tr('Settings are kept')}>
+                {tr('It comes back with the same address, admin password and Wi-Fi.')}
               </Note>
             )}
             {force && (
-              <Note tone="warning" icon={<TriangleAlertIcon />} title="It failed the image checks">
-                You chose to install it anyway. A wrong image can stop the router from starting.
+              <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('It failed the image checks')}>
+                {tr('You chose to install it anyway. A wrong image can stop the router from starting.')}
               </Note>
             )}
             <BackupFirst />
@@ -558,10 +574,10 @@ export function UpgradePage(): ReactElement {
                 setConfirming(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button variant={erasing || force ? 'destructive' : 'default'} onClick={() => void upgrade()}>
-              {erasing ? 'Erase and install' : 'Install and restart'}
+              {erasing ? tr('Erase and install') : tr('Install and restart')}
             </Button>
           </DialogFooter>
         </DialogContent>

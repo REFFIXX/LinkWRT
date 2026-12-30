@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useEffect } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -20,11 +21,11 @@ export function LoadError({ error, retry }: { error: unknown; retry: () => void 
   return (
     <Alert variant="destructive">
       <TriangleAlertIcon />
-      <AlertTitle>Couldn&apos;t load the settings</AlertTitle>
+      <AlertTitle>{tr("Couldn't load the settings")}</AlertTitle>
       <AlertDescription>
         {text}
         <Button variant="outline" size="sm" onClick={retry} className="mt-2">
-          Try again
+          {tr('Try again')}
         </Button>
       </AlertDescription>
     </Alert>

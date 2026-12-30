@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The banIP page's Protection tab: how much to block (the presets, each with
 // what it costs), every list in banIP's catalogue by what it holds, the
 // countries and networks (ASNs) to block, and when the lists are updated.
@@ -76,15 +77,49 @@ const KEYS: readonly OptionName[] = [
 ];
 
 const DIRECTIONS: readonly { value: Direction; label: string; title: string }[] = [
-  { value: 'in', label: 'In', title: 'Blocks connections coming in from these addresses' },
-  { value: 'out', label: 'Out', title: 'Blocks your devices reaching these addresses' },
-  { value: 'inout', label: 'Both', title: 'Both ways' },
+  {
+    value: 'in',
+    get label(): string {
+      return tr('In');
+    },
+    get title(): string {
+      return tr('Blocks connections coming in from these addresses');
+    },
+  },
+  {
+    value: 'out',
+    get label(): string {
+      return tr('Out');
+    },
+    get title(): string {
+      return tr('Blocks your devices reaching these addresses');
+    },
+  },
+  {
+    value: 'inout',
+    get label(): string {
+      return tr('Both');
+    },
+    get title(): string {
+      return tr('Both ways');
+    },
+  },
 ];
 
 const RISK: Record<Risk, { label: string; variant: 'secondary' | 'warning' | 'destructive' } | null> = {
   low: null,
-  some: { label: 'Some false positives', variant: 'warning' },
-  high: { label: 'Many false positives', variant: 'destructive' },
+  some: {
+    get label(): string {
+      return tr('Some false positives');
+    },
+    variant: 'warning',
+  },
+  high: {
+    get label(): string {
+      return tr('Many false positives');
+    },
+    variant: 'destructive',
+  },
 };
 
 const RISK_ORDER: Record<Risk, number> = { low: 0, some: 1, high: 2 };
@@ -122,7 +157,13 @@ function MemoryMeter({ c, opts }: { c: BanipConfig; opts: Options }): ReactEleme
       <div
         className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
         role="img"
-        aria-label={`Memory: ${mb(est.keptKb)} kept for the lists, ${mb(est.loadKb)} more while loading, ${mb(check.leftKb)} left of ${mb(total)}`}
+        aria-label={tr(
+          'Memory: {0} kept for the lists, {1} more while loading, {2} left of {3}',
+          mb(est.keptKb),
+          mb(est.loadKb),
+          mb(check.leftKb),
+          mb(total),
+        )}
       >
         <div className="h-full bg-muted-foreground/35" style={{ width: w(used) }} />
         <div className={cn('h-full', check.ok ? 'bg-primary' : 'bg-destructive')} style={{ width: w(est.keptKb) }} />
@@ -130,11 +171,25 @@ function MemoryMeter({ c, opts }: { c: BanipConfig; opts: Options }): ReactEleme
       </div>
       <p className={cn('text-xs', check.ok ? 'text-muted-foreground' : 'text-destructive')}>
         {est.entries === 0
-          ? 'No lists chosen.'
-          : `About ${formatNumber(Math.round(est.entries / 100) * 100)} addresses: ${mb(est.keptKb)} kept, and ${mb(est.loadKb)} more while banIP loads them. `}
+          ? tr('No lists chosen.')
+          : tr(
+              'About {0} addresses: {1} kept, and {2} more while banIP loads them. ',
+              formatNumber(Math.round(est.entries / 100) * 100),
+              mb(est.keptKb),
+              mb(est.loadKb),
+            )}
         {check.ok
-          ? `${mb(check.leftKb)} of the router’s ${mb(total)} stays free while it loads; each update downloads about ${mb(est.downloadKb)}.`
-          : `Only ${mb(check.leftKb)} would stay free while loading, under the ${mb(check.reserveKb)} the router keeps for everything else. Choose fewer lists, or a split size (Advanced, Firewall).`}
+          ? tr(
+              '{0} of the router’s {1} stays free while it loads; each update downloads about {2}.',
+              mb(check.leftKb),
+              mb(total),
+              mb(est.downloadKb),
+            )
+          : tr(
+              'Only {0} would stay free while loading, under the {1} the router keeps for everything else. Choose fewer lists, or a split size (Advanced, Firewall).',
+              mb(check.leftKb),
+              mb(check.reserveKb),
+            )}
       </p>
     </div>
   );
@@ -154,7 +209,7 @@ function PresetPicker({
   return (
     <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <span id={`${id}-label`} className="sr-only">
-        How much to block
+        {tr('How much to block')}
       </span>
       {PRESETS.map((p) => {
         const on = p.id === value;
@@ -196,8 +251,8 @@ function PresetPicker({
             <span className="text-xs text-muted-foreground">{p.text}</span>
             {cost !== null && (
               <span className="mt-auto pt-1 text-xs tabular">
-                {p.feeds.length} lists, about {formatNumber(Math.round(cost.entries / 1000))} thousand addresses:{' '}
-                {mb(cost.keptKb)} of memory, {mb(cost.downloadKb)} to download at each update
+                {p.feeds.length} {tr('lists, about')} {formatNumber(Math.round(cost.entries / 1000))} {tr('thousand addresses:')}{' '}
+                {mb(cost.keptKb)} {tr('of memory,')} {mb(cost.downloadKb)} to download at each update
               </span>
             )}
           </button>
@@ -251,8 +306,8 @@ function FeedRow({
             {f.name}
           </label>
           {risk !== null && <Badge variant={risk.variant}>{risk.label}</Badge>}
-          {f.own && <Badge variant="secondary">yours</Badge>}
-          {f.changed && !f.own && <Badge variant="outline">changed</Badge>}
+          {f.own && <Badge variant="secondary">{tr('yours')}</Badge>}
+          {f.changed && !f.own && <Badge variant="outline">{tr('changed')}</Badge>}
         </div>
         <p id={`${id}-text`} className="text-sm text-muted-foreground">
           {info?.text ?? f.descr ?? ''}
@@ -262,39 +317,41 @@ function FeedRow({
               {' '}
               It needs an Auth-Key
               {info?.keyFrom === undefined ? (
-                ' from the list’s provider'
+                tr(' from the list’s provider')
               ) : (
                 <>
-                  , free from{' '}
+                  {tr(', free from')}{' '}
                   <a href={info.keyFrom.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
                     {info.keyFrom.name}
                   </a>
                 </>
               )}
-              . banIP skips it until one is set.
+              {tr('. banIP skips it until one is set.')}
             </span>
           )}
         </p>
         <p className="text-xs text-muted-foreground tabular">
           {entries !== undefined && entries > 0
-            ? `${known ? '' : 'about '}${formatNumber(entries)} addresses`
-            : 'size unknown until loaded'}
-          {limit !== null && !reset ? `, on ${limitText(limit)} only` : ''}
-          {on && loaded && result === undefined ? ', loaded' : ''}
-          {result !== undefined && <span className="text-warning">, last update: {RESULTS[result] ?? result}</span>}
+            ? tr('{0}{1} addresses', known ? '' : tr('about '), formatNumber(entries))
+            : tr('size unknown until loaded')}
+          {limit !== null && !reset ? tr(', on {0} only', limitText(limit)) : ''}
+          {on && loaded && result === undefined ? tr(', loaded') : ''}
+          {result !== undefined && (
+            <span className="text-warning">{trNodes(', last update: {0}', RESULTS[result] ?? result)}</span>
+          )}
         </p>
         {authKey !== undefined && on && <AuthKeyField name={f.name} {...authKey} />}
         {limit !== null && on && (
           <label className="flex w-fit items-center gap-2 text-xs text-muted-foreground">
-            <Switch checked={reset} onCheckedChange={onReset} className="scale-90" aria-label={`${f.name}: every port`} />
+            <Switch checked={reset} onCheckedChange={onReset} className="scale-90" aria-label={tr('{0}: every port', f.name)} />
             Every port, not only {limit.ports.join(', ')}
           </label>
         )}
       </div>
       <div className="col-start-2 flex items-center gap-2 sm:col-start-3 sm:row-start-1">
-        <Segmented label={`${f.name}: direction`} value={dir} options={DIRECTIONS} onChange={onDirection} disabled={!on} />
+        <Segmented label={tr('{0}: direction', f.name)} value={dir} options={DIRECTIONS} onChange={onDirection} disabled={!on} />
         {onEdit !== undefined && (
-          <Button variant="ghost" size="icon" className="size-8" aria-label={`Edit ${f.name}`} onClick={onEdit}>
+          <Button variant="ghost" size="icon" className="size-8" aria-label={tr('Edit {0}', f.name)} onClick={onEdit}>
             <PencilIcon />
           </Button>
         )}
@@ -312,7 +369,7 @@ function AuthKeyField({ name, value, onChange }: { name: string; value: string; 
   return (
     <div className="flex max-w-sm flex-col gap-1">
       <label htmlFor={id} className="text-xs text-muted-foreground">
-        Auth-Key {value === '' && <span className="text-warning">(not set: {name} is skipped)</span>}
+        Auth-Key {value === '' && <span className="text-warning">{trNodes('(not set: {0} is skipped)', name)}</span>}
       </label>
       <Input
         id={id}
@@ -326,7 +383,7 @@ function AuthKeyField({ name, value, onChange }: { name: string; value: string; 
           onChange(e.target.value.trim());
         }}
       />
-      {bad && <p className="text-xs text-destructive">Letters, digits, - and _ only.</p>}
+      {bad && <p className="text-xs text-destructive">{tr('Letters, digits, - and _ only.')}</p>}
     </div>
   );
 }
@@ -376,8 +433,10 @@ function Catalogue({
     <Card>
       <CardHeading
         icon={ListIcon}
-        title="Lists"
-        description="banIP downloads each list and keeps it up to date. In blocks connections from its addresses. Out blocks your devices from reaching them."
+        title={tr('Lists')}
+        description={tr(
+          'banIP downloads each list and keeps it up to date. In blocks connections from its addresses. Out blocks your devices from reaching them.',
+        )}
         action={
           <Button
             size="sm"
@@ -386,7 +445,7 @@ function Catalogue({
               setEditing('new');
             }}
           >
-            <PlusIcon /> Add a list
+            <PlusIcon /> {tr('Add a list')}
           </Button>
         }
       />
@@ -395,8 +454,8 @@ function Catalogue({
           <div className="relative min-w-0 flex-1 sm:max-w-xs">
             <SearchIcon className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
             <Input
-              aria-label="Find a list"
-              placeholder="Find a list"
+              aria-label={tr('Find a list')}
+              placeholder={tr('Find a list')}
               className="pl-8"
               value={q}
               onChange={(e) => {
@@ -405,8 +464,9 @@ function Catalogue({
             />
           </div>
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Switch checked={onlyOn} onCheckedChange={setOnlyOn} aria-label="Only the lists that are on" />
-            Only the ones on ({feeds.filter((f) => f !== 'country' && f !== 'asn').length})
+            <Switch checked={onlyOn} onCheckedChange={setOnlyOn} aria-label={tr('Only the lists that are on')} />
+            {tr('Only the ones on (')}
+            {feeds.filter((f) => f !== 'country' && f !== 'asn').length})
           </label>
         </div>
         {CATEGORIES.map((cat) => {
@@ -427,7 +487,9 @@ function Catalogue({
                   <h3 className="text-sm font-semibold">
                     {cat.title}
                     <span className="ml-2 text-xs font-normal text-muted-foreground tabular">
-                      {chosen > 0 ? `${String(chosen)} of ${String(rows.length)} on` : `${String(rows.length)} lists`}
+                      {chosen > 0
+                        ? tr('{0} of {1} on', String(chosen), String(rows.length))
+                        : tr('{0} lists', String(rows.length))}
                     </span>
                   </h3>
                   <p className="text-xs text-muted-foreground">{cat.text}</p>
@@ -493,13 +555,15 @@ function Catalogue({
         })}
         {shown.filter(match).length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {q.trim() === '' ? 'No lists here.' : `No list matches “${q}”.`}
+            {q.trim() === '' ? tr('No lists here.') : tr('No list matches “{0}”.', q)}
           </p>
         )}
         {c.custom?.state === 'edited' && (
           <p className="flex items-start gap-2 text-sm text-warning">
-            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" /> banIP’s custom feed file was changed outside this page. To
-            add lists here, take it over or reset it (Advanced, Downloads).
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />{' '}
+            {tr(
+              'banIP’s custom feed file was changed outside this page. To add lists here, take it over or reset it (Advanced, Downloads).',
+            )}
           </p>
         )}
       </CardContent>
@@ -586,19 +650,23 @@ function Countries({
     <Card>
       <CardHeading
         icon={GlobeIcon}
-        title="Countries"
+        title={tr('Countries')}
         description={
           mode === 'allow'
-            ? 'New connections from the internet get in only from the countries you pick. The LAN and traffic your devices start are not limited.'
-            : 'Coming in covers the router and port forwards. Out stops your devices reaching those addresses, and works with the ipdeny lists only.'
+            ? tr(
+                'New connections from the internet get in only from the countries you pick. The LAN and traffic your devices start are not limited.',
+              )
+            : tr(
+                'Coming in covers the router and port forwards. Out stops your devices reaching those addresses, and works with the ipdeny lists only.',
+              )
         }
         action={
           <Segmented
-            label="Countries: block or allow"
+            label={tr('Countries: block or allow')}
             value={mode}
             options={[
               { value: 'block', label: 'Block these' },
-              { value: 'allow', label: 'Allow only these' },
+              { value: 'allow', label: tr('Allow only these') },
             ]}
             onChange={(next) => {
               setGeo({ mode: next, allow });
@@ -608,7 +676,7 @@ function Countries({
       />
       <CardContent className="flex flex-col gap-4">
         <Segmented
-          label="Country lists"
+          label={tr('Country lists')}
           value={source}
           options={[
             { value: 'ipdeny', label: 'ipdeny' },
@@ -620,7 +688,7 @@ function Countries({
         {mode === 'block' && (
           <Field
             id="banip-wg-through"
-            label="Let WireGuard through country blocks"
+            label={tr('Let WireGuard through country blocks')}
             {...explain(
               'Accepts WireGuard’s UDP port from every country. When off, a phone in a blocked country can’t open the tunnel. Has no effect with Allow only these.',
               ['milkflint.banip.wg_through'],
@@ -632,7 +700,7 @@ function Countries({
         )}
         {mode === 'block' && source === 'ipdeny' && countryFeed !== undefined && (
           <Segmented
-            label="Countries: direction"
+            label={tr('Countries: direction')}
             value={feedDirection('country', countryFeed, opts)}
             options={DIRECTIONS}
             disabled={blocked.size === 0}
@@ -642,17 +710,18 @@ function Countries({
           />
         )}
         {mode === 'allow' && (
-          <Note tone="info" icon={<InfoIcon />} title="Inbound only">
-            With an empty list nothing is blocked, so you are not locked out. A WireGuard phone in a country that is not on the
-            list cannot connect.
+          <Note tone="info" icon={<InfoIcon />} title={tr('Inbound only')}>
+            {tr(
+              'With an empty list nothing is blocked, so you are not locked out. A WireGuard phone in a country that is not on the list cannot connect.',
+            )}
           </Note>
         )}
         {mode === 'block' && blocked.size > 0 && (
-          <Note tone="info" icon={<InfoIcon />} title={through ? undefined : 'A blocked country includes WireGuard'}>
+          <Note tone="info" icon={<InfoIcon />} title={through ? undefined : tr('A blocked country includes WireGuard')}>
             {through
               ? ''
-              : 'A phone in a blocked country cannot open the WireGuard tunnel. Turn on the switch above if it should. '}
-            The exit address of a commercial VPN is often registered in a different country from the one the app shows.
+              : tr('A phone in a blocked country cannot open the WireGuard tunnel. Turn on the switch above if it should. ')}
+            {tr('The exit address of a commercial VPN is often registered in a different country from the one the app shows.')}
           </Note>
         )}
         {blocked.size > 0 && (
@@ -662,7 +731,7 @@ function Countries({
                 {REGIONS.find((x) => x.id === r)?.title ?? r}
                 <button
                   type="button"
-                  aria-label={`Stop ${verb} ${r}`}
+                  aria-label={tr('Stop {0} {1}', verb, r)}
                   className="-mr-0.5 flex size-6 items-center justify-center rounded-full hover:bg-foreground/10"
                   onClick={() => {
                     if (mode === 'allow') {
@@ -685,7 +754,7 @@ function Countries({
                 {byCode.get(code)?.name ?? code}
                 <button
                   type="button"
-                  aria-label={`Stop ${verb} ${byCode.get(code)?.name ?? code}`}
+                  aria-label={tr('Stop {0} {1}', verb, byCode.get(code)?.name ?? code)}
                   className="-mr-0.5 flex size-6 items-center justify-center rounded-full hover:bg-foreground/10"
                   onClick={() => {
                     if (mode === 'allow') {
@@ -708,20 +777,25 @@ function Countries({
           <p className="flex items-start gap-2 text-sm text-warning">
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
             {home === ''
-              ? 'This router has no Wi-Fi country saved, so this page cannot check that your own country is allowed.'
-              : `This router is in ${byCode.get(home)?.name ?? home} (its Wi-Fi country), which is not on the allow list. New connections from there are dropped.`}
+              ? tr('This router has no Wi-Fi country saved, so this page cannot check that your own country is allowed.')
+              : tr(
+                  'This router is in {0} (its Wi-Fi country), which is not on the allow list. New connections from there are dropped.',
+                  byCode.get(home)?.name ?? home,
+                )}
           </p>
         )}
         {warn.length > 0 && (
           <p className="flex items-start gap-2 text-sm text-warning">
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-            {byCode.get(warn[0] ?? '')?.name ?? warn[0]} is this router’s Wi-Fi country. Blocking it also blocks your own
-            provider’s other customers and, outbound, most local sites.
+            {byCode.get(warn[0] ?? '')?.name ?? warn[0]}{' '}
+            {tr(
+              'is this router’s Wi-Fi country. Blocking it also blocks your own provider’s other customers and, outbound, most local sites.',
+            )}
           </p>
         )}
         <Input
-          aria-label="Find a country"
-          placeholder="Find a country"
+          aria-label={tr('Find a country')}
+          placeholder={tr('Find a country')}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -751,16 +825,16 @@ function Countries({
                     <span className="shrink-0 text-xs text-muted-foreground tabular">
                       {whole
                         ? mode === 'allow'
-                          ? 'all allowed'
-                          : 'all blocked'
-                        : `${String(members.filter((x) => blocked.has(x.code)).length)} of ${String(members.length)}`}
+                          ? tr('all allowed')
+                          : tr('all blocked')
+                        : tr('{0} of {1}', String(members.filter((x) => blocked.has(x.code)).length), String(members.length))}
                     </span>
                   </summary>
                   <div className="flex flex-col gap-3 pb-3 pl-6">
                     <label className="flex w-fit items-center gap-2 text-sm text-muted-foreground">
                       <Switch
                         checked={whole}
-                        aria-label={`The whole region: ${r.title}`}
+                        aria-label={tr('The whole region: {0}', r.title)}
                         onCheckedChange={(v) => {
                           if (mode === 'allow') {
                             setAllow(
@@ -773,7 +847,8 @@ function Countries({
                           set(chosen, v ? [...regions, r.id] : regions.filter((x) => x !== r.id));
                         }}
                       />
-                      The whole region ({r.id})
+                      {tr('The whole region (')}
+                      {r.id})
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {members.map((x) => {
@@ -814,12 +889,12 @@ function Countries({
           <div className="flex w-fit items-center gap-2 text-sm text-muted-foreground">
             <Switch
               checked={effective(opts, 'ban_countrysplit') === '1'}
-              aria-label="A set per country"
+              aria-label={tr('A set per country')}
               onCheckedChange={(v) => {
                 setOpts({ ...opts, ban_countrysplit: v ? '1' : '0' });
               }}
             />
-            A set per country (each counted on its own in Activity)
+            {tr('A set per country (each counted on its own in Activity)')}
           </div>
         )}
       </CardContent>
@@ -845,12 +920,14 @@ function Asns({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o
     <Card>
       <CardHeading
         icon={BuildingIcon}
-        title="Networks by number (ASN)"
-        description="Every address of a provider or company, by its autonomous system number (ipinfo.app’s lists). Who is it? in a lookup shows the number."
+        title={tr('Networks by number (ASN)')}
+        description={tr(
+          'Every address of a provider or company, by its autonomous system number (ipinfo.app’s lists). Who is it? in a lookup shows the number.',
+        )}
         action={
           asnFeed !== undefined && (
             <Segmented
-              label="Networks: direction"
+              label={tr('Networks: direction')}
               value={feedDirection('asn', asnFeed, opts)}
               options={DIRECTIONS}
               disabled={asns.length === 0}
@@ -871,8 +948,8 @@ function Asns({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o
           }}
         >
           <Input
-            aria-label="An AS number"
-            placeholder="AS number, e.g. 64496"
+            aria-label={tr('An AS number')}
+            placeholder={tr('AS number, e.g. 64496')}
             className="tabular sm:max-w-xs"
             value={v}
             aria-invalid={bad}
@@ -881,10 +958,10 @@ function Asns({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o
             }}
           />
           <Button type="submit" variant="outline" disabled={n === '' || bad}>
-            <PlusIcon /> Add
+            <PlusIcon /> {tr('Add')}
           </Button>
         </form>
-        {bad && <p className="text-xs text-destructive">A number from 1 to 4294967295.</p>}
+        {bad && <p className="text-xs text-destructive">{tr('A number from 1 to 4294967295.')}</p>}
         {asns.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {asns.map((a) => (
@@ -892,7 +969,7 @@ function Asns({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o
                 AS{a}
                 <button
                   type="button"
-                  aria-label={`Remove AS${a}`}
+                  aria-label={tr('Remove AS{0}', a)}
                   className="-mr-0.5 flex size-6 items-center justify-center rounded-full hover:bg-foreground/10"
                   onClick={() => {
                     set(asns.filter((x) => x !== a));
@@ -907,12 +984,12 @@ function Asns({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o
         <div className="flex w-fit items-center gap-2 text-sm text-muted-foreground">
           <Switch
             checked={effective(opts, 'ban_asnsplit') === '1'}
-            aria-label="A set per network"
+            aria-label={tr('A set per network')}
             onCheckedChange={(x) => {
               setOpts({ ...opts, ban_asnsplit: x ? '1' : '0' });
             }}
           />
-          A set per network (each counted on its own)
+          {tr('A set per network (each counted on its own)')}
         </div>
       </CardContent>
     </Card>
@@ -920,11 +997,36 @@ function Asns({ c, opts, setOpts }: { c: BanipConfig; opts: Options; setOpts: (o
 }
 
 const SCHEDULES = [
-  { value: 'daily', label: 'Every day' },
-  { value: '12h', label: 'Twice a day' },
-  { value: '6h', label: 'Every 6 hours' },
-  { value: 'weekly', label: 'Once a week' },
-  { value: 'off', label: 'Only when I ask' },
+  {
+    value: 'daily',
+    get label(): string {
+      return tr('Every day');
+    },
+  },
+  {
+    value: '12h',
+    get label(): string {
+      return tr('Twice a day');
+    },
+  },
+  {
+    value: '6h',
+    get label(): string {
+      return tr('Every 6 hours');
+    },
+  },
+  {
+    value: 'weekly',
+    get label(): string {
+      return tr('Once a week');
+    },
+  },
+  {
+    value: 'off',
+    get label(): string {
+      return tr('Only when I ask');
+    },
+  },
 ];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -936,11 +1038,11 @@ function Updates({ m, setM }: { m: Record<string, string>; setM: (m: Record<stri
     <Card>
       <CardHeading
         icon={CalendarClockIcon}
-        title="Updates"
-        description="The lists change by the hour. If a download fails, banIP keeps the last copy."
+        title={tr('Updates')}
+        description={tr('The lists change by the hour. If a download fails, banIP keeps the last copy.')}
       />
       <CardContent className="divide-y">
-        <Field id="banip-schedule" label="Update the lists">
+        <Field id="banip-schedule" label={tr('Update the lists')}>
           <Select
             value={schedule}
             onValueChange={(v) => {
@@ -962,9 +1064,9 @@ function Updates({ m, setM }: { m: Record<string, string>; setM: (m: Record<stri
         {schedule !== 'off' && (
           <Field
             id="banip-time"
-            label={schedule === '6h' || schedule === '12h' ? 'Starting at' : 'At'}
-            hint="In the router’s time. Early morning is a quiet time for it."
-            error={timeOk ? undefined : 'A time such as 04:30.'}
+            label={schedule === '6h' || schedule === '12h' ? tr('Starting at') : tr('At')}
+            hint={tr('In the router’s time. Early morning is a quiet time for it.')}
+            error={timeOk ? undefined : tr('A time such as 04:30.')}
           >
             <Input
               id="banip-time"
@@ -978,7 +1080,7 @@ function Updates({ m, setM }: { m: Record<string, string>; setM: (m: Record<stri
           </Field>
         )}
         {schedule === 'weekly' && (
-          <Field id="banip-day" label="On">
+          <Field id="banip-day" label={tr('On')}>
             <Select
               value={m['day'] ?? '0'}
               onValueChange={(v) => {
@@ -1092,13 +1194,13 @@ export function ProtectionTab({
           phase: 'done',
           nothingChanged: false,
           note: turnOn
-            ? 'banIP is on and is downloading and loading the lists.'
+            ? tr('banIP is on and is downloading and loading the lists.')
             : turnOff
-              ? 'banIP is off. Nothing is blocked.'
+              ? tr('banIP is off. Nothing is blocked.')
               : enabled && Object.keys(changes).length > 0
-                ? 'banIP is loading the lists again. It downloads only the new ones.'
+                ? tr('banIP is loading the lists again. It downloads only the new ones.')
                 : !enabled && Object.keys(changes).length > 0
-                  ? 'Saved. banIP is off. Choose a preset or turn it on at the top to start blocking.'
+                  ? tr('Saved. banIP is off. Choose a preset or turn it on at the top to start blocking.')
                   : undefined,
         });
         setPicked(undefined);
@@ -1113,13 +1215,17 @@ export function ProtectionTab({
     <div className="flex flex-col gap-4">
       <ApplyStatus state={state} />
       <Card>
-        <CardHeading icon={GaugeIcon} title="How much to block" description="A starting point. You can change the lists below." />
+        <CardHeading
+          icon={GaugeIcon}
+          title={tr('How much to block')}
+          description={tr('A starting point. You can change the lists below.')}
+        />
         <CardContent className="flex flex-col gap-4">
           <PresetPicker value={ap ? 'off' : preset} onChange={choosePreset} c={c} />
           {!ap && preset !== 'off' && <MemoryMeter c={c} opts={draft.options} />}
           {ap && (
             <p className="text-sm text-muted-foreground">
-              In access point mode the main router faces the internet, so banIP stays off.
+              {tr('In access point mode the main router faces the internet, so banIP stays off.')}
             </p>
           )}
         </CardContent>

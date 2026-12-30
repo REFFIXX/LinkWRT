@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Airtime fairness: a router service (features/airtime) looks at every Wi-Fi
 // device's link once a second and, on the bands whose policy is on
 // (milkflint.wifi.airtime_<band> '1'; anything else, unset too, is off), gives
@@ -85,7 +86,7 @@ export const AIRTIME_CLASS_LABELS: Record<AirtimeClass, string> = {
  * one: below the band's very slow rate, where the slow ones are held back too.
  */
 export function airtimeLabel(cls: AirtimeClass, paced = false): string {
-  return cls === 'slow' && paced ? 'Very slow link' : AIRTIME_CLASS_LABELS[cls];
+  return cls === 'slow' && paced ? tr('Very slow link') : AIRTIME_CLASS_LABELS[cls];
 }
 
 // ---- a band's settings: the rates that part the classes, and each paced
@@ -282,13 +283,22 @@ export function airtimeAutoShare(rate: number, full: number, strength: AirtimeSt
 export function airtimeClassHint(cls: AirtimeClass, pacing = false): string {
   switch (cls) {
     case 'full':
-      return 'A full share of the air. Nothing is changed.';
+      return tr('A full share of the air. Nothing is changed.');
     case 'slow':
-      return `A reduced share of the air, smaller the slower the link.${pacing ? ' The slowest are also held back while a device with a good link is waiting.' : ''}`;
+      return tr(
+        'A reduced share of the air, smaller the slower the link.{0}',
+        pacing ? tr(' The slowest are also held back while a device with a good link is waiting.') : '',
+      );
     case 'weak':
-      return `A small share of the air, with only a frame or two queued in the radio at a time.${pacing ? ' Held back while a device with a good link is waiting.' : ''}`;
+      return tr(
+        'A small share of the air, with only a frame or two queued in the radio at a time.{0}',
+        pacing ? tr(' Held back while a device with a good link is waiting.') : '',
+      );
     case 'lost':
-      return `Frames to it keep failing while it’s awake. It gets the smallest share, one frame at a time, until one is answered.${pacing ? ' Held back while a device with a good link is waiting.' : ''}`;
+      return tr(
+        'Frames to it keep failing while it’s awake. It gets the smallest share, one frame at a time, until one is answered.{0}',
+        pacing ? tr(' Held back while a device with a good link is waiting.') : '',
+      );
   }
 }
 
@@ -298,8 +308,8 @@ export function airtimeClassHint(cls: AirtimeClass, pacing = false): string {
  */
 function waitingWords(competing: number | undefined): string {
   return competing === undefined || competing <= 1
-    ? 'a device with a better link is waiting'
-    : `${String(competing)} devices with better links are waiting`;
+    ? tr('a device with a better link is waiting')
+    : tr('{0} devices with better links are waiting', String(competing));
 }
 
 /**
@@ -310,7 +320,10 @@ function waitingWords(competing: number | undefined): string {
  */
 export function airtimeTrimWords(pace: number, aim: number): string | undefined {
   if (aim <= 0 || pace <= 0 || Math.abs(pace - aim) < 10) return undefined;
-  return `Paced at ${airtimePacePercent(pace)} of the time by the driver’s estimate, which leaves out frames sent again. Measured, that comes to its share.`;
+  return tr(
+    'Paced at {0} of the time by the driver’s estimate, which leaves out frames sent again. Measured, that comes to its share.',
+    airtimePacePercent(pace),
+  );
 }
 
 /** A pacing share (thousandths of the time) as a whole percent: 238 is "24%" */
@@ -345,28 +358,31 @@ export function airtimeDoing(
     competing?: number | undefined;
   } = {},
 ): string | undefined {
-  const sends = applied && tries > 0 ? ` Each frame is sent ${tries === 1 ? 'once' : `at most ${String(tries)} times`}.` : '';
+  const sends =
+    applied && tries > 0
+      ? ' ' + tr('Each frame is sent {0}.', tries === 1 ? tr('once') : tr('at most {0} times', String(tries)))
+      : '';
   const held =
     applied && pace > 0
       ? aim > 0
-        ? `Held to about ${airtimePacePercent(aim)} of the air while ${waitingWords(competing)}.`
-        : `Held to ${airtimePacePercent(pace)} of the time while a device with a good link is waiting.`
+        ? tr('Held to about {0} of the air while {1}.', airtimePacePercent(aim), waitingWords(competing))
+        : tr('Held to {0} of the time while a device with a good link is waiting.', airtimePacePercent(pace))
       : '';
-  const would = wouldPace ? ', and held back while a device with a good link is waiting.' : '.';
+  const would = wouldPace ? tr(', and held back while a device with a good link is waiting.') : '.';
   switch (cls) {
     case 'full':
       return undefined;
     case 'slow':
       if (applied) return held === '' ? undefined : held;
-      return `With the policy on: a reduced share${would}`;
+      return tr('With the policy on: a reduced share{0}', would);
     case 'weak':
       return applied
-        ? `Kept to a frame or two in the radio at a time.${held === '' ? '' : ` ${held}`}${sends}`
-        : `With the policy on: a small share, kept to a frame or two in the radio at a time${would}`;
+        ? tr('Kept to a frame or two in the radio at a time.{0}{1}', held === '' ? '' : ` ${held}`, sends)
+        : tr('With the policy on: a small share, kept to a frame or two in the radio at a time{0}', would);
     case 'lost':
       return applied
-        ? `Kept to one frame in the radio at a time until it answers.${held === '' ? '' : ` ${held}`}${sends}`
-        : `With the policy on: the smallest share, one frame in the radio at a time until it answers${would}`;
+        ? tr('Kept to one frame in the radio at a time until it answers.{0}{1}', held === '' ? '' : ` ${held}`, sends)
+        : tr('With the policy on: the smallest share, one frame in the radio at a time until it answers{0}', would);
   }
 }
 
@@ -376,7 +392,7 @@ export function airtimeDoing(
  */
 export function airtimeHeldWords(held: number): string | undefined {
   if (!Number.isFinite(held) || held < 0.005) return undefined;
-  return `Held back for ${String(Math.round(Math.min(1, held) * 100))}% of the last second.`;
+  return tr('Held back for {0}% of the last second.', String(Math.round(Math.min(1, held) * 100)));
 }
 
 /**
@@ -402,7 +418,7 @@ export function airtimeSignalLevel(signal: number): 0 | 1 | 2 | 3 | 4 {
 /** Each of the router's antennas' signal from a device, for the signal's tooltip; undefined with fewer than two */
 export function airtimeChainsWords(chains: readonly number[] | null): string | undefined {
   if (chains === null || chains.length < 2) return undefined;
-  return `By antenna: ${chains.map((c) => String(Math.round(c))).join(', ')} dBm`;
+  return tr('By antenna: {0} dBm', chains.map((c) => String(Math.round(c))).join(', '));
 }
 
 /** A weight as the part of a full share it is, 0..1, for the meter */
@@ -416,12 +432,12 @@ export function airtimeWeightPart(weight: number): number {
  * a half and a quarter.
  */
 export function airtimeShareWords(weight: number): string {
-  if (weight >= AIRTIME_FULL_WEIGHT) return 'a full share';
-  if (weight <= AIRTIME_SMALLEST_WEIGHT) return 'the smallest share';
+  if (weight >= AIRTIME_FULL_WEIGHT) return tr('a full share');
+  if (weight <= AIRTIME_SMALLEST_WEIGHT) return tr('the smallest share');
   const part = weight / AIRTIME_FULL_WEIGHT;
-  if (part >= 0.625) return 'about three quarters of a share';
-  if (part >= 0.375) return 'about half a share';
-  return 'about a quarter of a share';
+  if (part >= 0.625) return tr('about three quarters of a share');
+  if (part >= 0.375) return tr('about half a share');
+  return tr('about a quarter of a share');
 }
 
 /** What the bar and the list need of a device (the router's reply has more) */
@@ -514,11 +530,11 @@ export function airtimeSegments<D extends AirtimeUse>(
     return { kind: 'device', key: airtimeKey(device), label: device.name ?? device.mac, share, width: share * scale, device };
   });
   if (busy !== null)
-    segments.push({ kind: 'other', key: 'other', label: 'Other networks and noise', share: other, width: other * scale });
+    segments.push({ kind: 'other', key: 'other', label: tr('Other networks and noise'), share: other, width: other * scale });
   segments.push({
     kind: 'free',
     key: 'free',
-    label: busy === null ? 'Not used by this band’s devices' : 'Free',
+    label: busy === null ? tr('Not used by this band’s devices') : tr('Free'),
     share: free,
     width: free,
   });
@@ -541,10 +557,10 @@ export function airtimeChannelsLabel(
   const last = channels.at(-1);
   if (first !== undefined && last !== undefined && channels.length > 1) {
     const primary = channel === null ? '' : ` (primary ${String(channel)})`;
-    return `Channels ${String(first)}–${String(last)}${primary}${width === null ? '' : ` · ${String(width)} MHz`}`;
+    return tr('Channels {0}–{1}{2}{3}', String(first), String(last), primary, width === null ? '' : ` · ${String(width)} MHz`);
   }
   const only = first ?? channel;
-  return only === null ? undefined : `Channel ${String(only)}`;
+  return only === null ? undefined : tr('Channel {0}', String(only));
 }
 
 /**
@@ -604,7 +620,7 @@ export const AIRTIME_STRIP_MARKS = [1, 0.75, 0.5, 0.25] as const;
 
 /** How long ago a column's second was, for its breakdown: `ago` whole seconds, 0 the newest */
 export function airtimeAgo(ago: number): string {
-  return ago <= 0 ? 'The last second' : `${String(ago)} s ago`;
+  return ago <= 0 ? tr('The last second') : tr('{0} s ago', String(ago));
 }
 
 /** A line of a second's breakdown: a class's devices, other networks and noise, or what was free */
@@ -631,7 +647,7 @@ export function airtimeSecondParts(s: AirtimeSecond): AirtimeSecondPart[] {
   const other = s.other === undefined || s.other === null ? null : Math.max(0, Math.min(1, s.other));
   return [
     ...classes,
-    { key: 'other', label: 'Other networks and noise', share: other },
-    { key: 'free', label: 'Free', share: other === null ? null : Math.max(0, 1 - ours - other) },
+    { key: 'other', label: tr('Other networks and noise'), share: other },
+    { key: 'free', label: tr('Free'), share: other === null ? null : Math.max(0, 1 - ours - other) },
   ];
 }

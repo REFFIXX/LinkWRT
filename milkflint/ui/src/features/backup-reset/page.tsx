@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Backup & reset: save the settings to a file (restoring one is LuCI's, in a
 // new tab), restart the router, or erase everything. A factory reset asks
 // for "reset" typed out, and says what the router is afterwards: no
@@ -127,8 +128,8 @@ export function BackupResetPage(): ReactElement {
         phase: 'done',
         nothingChanged: false,
         note: willEvict
-          ? `Snapshot saved${label !== '' ? ` (“${label}”)` : ''}. The oldest snapshot was removed to keep the last 5.`
-          : `Snapshot saved${label !== '' ? ` (“${label}”)` : ''}.`,
+          ? tr('Snapshot saved{0}. The oldest snapshot was removed to keep the last 5.', label !== '' ? ` (“${label}”)` : '')
+          : tr('Snapshot saved{0}.', label !== '' ? ` (“${label}”)` : ''),
       });
     } catch (err) {
       const msg = errorMessage(err);
@@ -148,7 +149,7 @@ export function BackupResetPage(): ReactElement {
     setToast({ phase: 'applying' });
     try {
       setSnapshots(await deleteSnapshot(target.id));
-      setToast({ phase: 'done', nothingChanged: false, note: `Deleted snapshot “${target.label}”.` });
+      setToast({ phase: 'done', nothingChanged: false, note: tr('Deleted snapshot “{0}”.', target.label) });
     } catch (err) {
       const msg = errorMessage(err);
       setError({ title: 'Snapshot failed', message: msg });
@@ -169,7 +170,7 @@ export function BackupResetPage(): ReactElement {
       await restoreSnapshot(id);
     } catch (err) {
       setBusy(undefined);
-      setError({ title: 'Snapshot restore failed', message: errorMessage(err) });
+      setError({ title: tr('Snapshot restore failed'), message: errorMessage(err) });
       return;
     }
     await waitForRouterAndReload();
@@ -222,14 +223,14 @@ export function BackupResetPage(): ReactElement {
     if (file.size > MAX_BACKUP_BYTES) {
       setError({
         title: 'Backup or restore failed',
-        message: 'This backup is larger than 32 MB. Choose a smaller configuration backup.',
+        message: tr('This backup is larger than 32 MB. Choose a smaller configuration backup.'),
       });
       return;
     }
     if (!file.name.toLowerCase().endsWith('.tar.gz') && !file.name.toLowerCase().endsWith('.tgz')) {
       setError({
         title: 'Backup or restore failed',
-        message: 'Choose an OpenWrt configuration backup ending in .tar.gz or .tgz.',
+        message: tr('Choose an OpenWrt configuration backup ending in .tar.gz or .tgz.'),
       });
       return;
     }
@@ -240,8 +241,8 @@ export function BackupResetPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Backup & Reset"
-        description="Save your settings to a file, restart the router, or go back to factory settings."
+        title={tr('Backup & Reset')}
+        description={tr('Save your settings to a file, restart the router, or go back to factory settings.')}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
@@ -250,17 +251,17 @@ export function BackupResetPage(): ReactElement {
             <LoaderCircleIcon className="animate-spin" />
             <AlertTitle>
               {busy === 'restarting'
-                ? 'Restarting…'
+                ? tr('Restarting…')
                 : busy === 'restoring'
-                  ? 'Restoring settings…'
-                  : 'Resetting to factory settings…'}
+                  ? tr('Restoring settings…')
+                  : tr('Resetting to factory settings…')}
             </AlertTitle>
             <AlertDescription>
               {busy === 'restarting'
-                ? 'This usually takes about a minute. The page reloads when the router is back.'
+                ? tr('This usually takes about a minute. The page reloads when the router is back.')
                 : busy === 'restoring'
-                  ? 'The router is applying the backup and restarting. The page reloads when it is back.'
-                  : `${AFTER_RESET} Plug in a cable to set it up again.`}
+                  ? tr('The router is applying the backup and restarting. The page reloads when it is back.')
+                  : tr('{0} Plug in a cable to set it up again.', AFTER_RESET)}
             </AlertDescription>
           </Alert>
         )}
@@ -273,14 +274,14 @@ export function BackupResetPage(): ReactElement {
         )}
         <Card className="gap-0 divide-y py-0">
           <Action
-            title="Backup & restore"
+            title={tr('Backup & restore')}
             action={
               <>
                 <Button variant="outline" onClick={() => void backup()} disabled={busy !== undefined || saving}>
-                  {saving ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />} Download backup
+                  {trNodes('{0} Download backup', saving ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />)}
                 </Button>
                 <Button variant="ghost" onClick={() => restoreInput.current?.click()} disabled={busy !== undefined || saving}>
-                  <UploadIcon /> Restore backup
+                  <UploadIcon /> {tr('Restore backup')}
                 </Button>
                 <input
                   ref={restoreInput}
@@ -295,18 +296,21 @@ export function BackupResetPage(): ReactElement {
               </>
             }
           >
-            <p>All your settings in one file, passwords included. Keep a copy before big changes.</p>
-            <p className="mt-1">Restores an OpenWrt configuration archive (.tar.gz) made with Backup on a compatible router.</p>
+            <p>{tr('All your settings in one file, passwords included. Keep a copy before big changes.')}</p>
+            <p className="mt-1">
+              {tr('Restores an OpenWrt configuration archive (.tar.gz) made with Backup on a compatible router.')}
+            </p>
           </Action>
-          <Action title="Your own files" action={null}>
+          <Action title={tr('Your own files')} action={null}>
             <p>
-              Upgrades keep your settings but delete everything else you put on the router, such as scripts in{' '}
-              <code className="font-mono">/root</code>. Add the files and folders that backups and upgrades should keep.
+              {tr('Upgrades keep your settings but delete everything else you put on the router, such as scripts in')}{' '}
+              <code className="font-mono">/root</code>
+              {tr('. Add the files and folders that backups and upgrades should keep.')}
             </p>
             <OwnFiles disabled={busy !== undefined} />
           </Action>
           <Action
-            title="On-router snapshots"
+            title={tr('On-router snapshots')}
             action={
               <form
                 className="flex flex-wrap items-center gap-2"
@@ -316,8 +320,8 @@ export function BackupResetPage(): ReactElement {
                 }}
               >
                 <Input
-                  aria-label="Snapshot label"
-                  placeholder="Snapshot label (optional)"
+                  aria-label={tr('Snapshot label')}
+                  placeholder={tr('Snapshot label (optional)')}
                   value={snapLabel}
                   maxLength={48}
                   className="w-56"
@@ -327,27 +331,32 @@ export function BackupResetPage(): ReactElement {
                   }}
                 />
                 <Button type="submit" variant="outline" disabled={busy !== undefined || snapAction !== undefined}>
-                  {snapAction === 'save' ? <LoaderCircleIcon className="animate-spin" /> : <BookmarkPlusIcon />} Save snapshot
+                  {snapAction === 'save' ? <LoaderCircleIcon className="animate-spin" /> : <BookmarkPlusIcon />}{' '}
+                  {tr('Save snapshot')}
                 </Button>
               </form>
             }
           >
             <p>
-              Keeps up to 5 snapshots of <code className="font-mono">/etc/config</code> on the router, also across upgrades, so
-              you can go back after a risky change. A snapshot holds only the settings, not your own files.
-              {snapshots.length >= 5 && ' Saving a new snapshot replaces the oldest one.'}
+              Keeps up to 5 snapshots of <code className="font-mono">/etc/config</code>{' '}
+              {tr(
+                'on the router, also across upgrades, so you can go back after a risky change. A snapshot holds only the settings, not your own files.',
+              )}
+              {snapshots.length >= 5 && tr(' Saving a new snapshot replaces the oldest one.')}
             </p>
             {snapLoadError !== undefined ? (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-destructive">
-                <span>Could not load saved snapshots: {snapLoadError}</span>
+                <span>
+                  {tr('Could not load saved snapshots:')} {snapLoadError}
+                </span>
                 <Button type="button" size="sm" variant="outline" onClick={loadSnaps}>
-                  Retry
+                  {tr('Retry')}
                 </Button>
               </div>
             ) : snapLoading ? (
-              <p className="mt-2 text-xs text-muted-foreground">Loading saved snapshots…</p>
+              <p className="mt-2 text-xs text-muted-foreground">{tr('Loading saved snapshots…')}</p>
             ) : snapshots.length === 0 ? (
-              <p className="mt-2 text-xs text-muted-foreground">No saved snapshots yet.</p>
+              <p className="mt-2 text-xs text-muted-foreground">{tr('No saved snapshots yet.')}</p>
             ) : (
               <ul className="mt-3 divide-y rounded-lg border">
                 {snapshots.map((s) => (
@@ -372,13 +381,13 @@ export function BackupResetPage(): ReactElement {
                           setSnapRestore(s);
                         }}
                       >
-                        Restore
+                        {tr('Restore')}
                       </Button>
                       <Button
                         size="icon"
                         variant="ghost"
                         className="size-8 text-muted-foreground hover:text-destructive"
-                        aria-label={`Delete snapshot ${s.label}`}
+                        aria-label={tr('Delete snapshot {0}', s.label)}
                         disabled={busy !== undefined || snapAction !== undefined}
                         onClick={() => {
                           setSnapDelete(s);
@@ -397,7 +406,7 @@ export function BackupResetPage(): ReactElement {
             )}
           </Action>
           <Action
-            title="Restart"
+            title={tr('Restart')}
             action={
               <Button
                 variant="outline"
@@ -406,14 +415,14 @@ export function BackupResetPage(): ReactElement {
                 }}
                 disabled={busy !== undefined}
               >
-                <PowerIcon /> Restart router
+                <PowerIcon /> {tr('Restart router')}
               </Button>
             }
           >
-            Internet and Wi-Fi drop for about a minute. Settings are kept; you’ll need to sign in again.
+            {tr('Internet and Wi-Fi drop for about a minute. Settings are kept; you’ll need to sign in again.')}
           </Action>
           <Action
-            title="Factory reset"
+            title={tr('Factory reset')}
             action={
               <Button
                 variant="destructive"
@@ -423,11 +432,11 @@ export function BackupResetPage(): ReactElement {
                 }}
                 disabled={busy !== undefined}
               >
-                <RotateCcwIcon /> Reset to factory settings
+                <RotateCcwIcon /> {tr('Reset to factory settings')}
               </Button>
             }
           >
-            Erases every setting and goes back to how the router was after the firmware was installed. {AFTER_RESET}
+            {tr('Erases every setting and goes back to how the router was after the firmware was installed.')} {AFTER_RESET}
           </Action>
         </Card>
       </div>
@@ -440,8 +449,10 @@ export function BackupResetPage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete snapshot “{snapDelete?.label}”?</DialogTitle>
-            <DialogDescription>Removes this snapshot from the router. Your current settings don’t change.</DialogDescription>
+            <DialogTitle>{trNodes('Delete snapshot “{0}”?', snapDelete?.label)}</DialogTitle>
+            <DialogDescription>
+              {tr('Removes this snapshot from the router. Your current settings don’t change.')}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -450,7 +461,7 @@ export function BackupResetPage(): ReactElement {
                 setSnapDelete(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -458,7 +469,7 @@ export function BackupResetPage(): ReactElement {
                 void handleDeleteSnapshot();
               }}
             >
-              Delete snapshot
+              {tr('Delete snapshot')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -472,9 +483,9 @@ export function BackupResetPage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Restore snapshot “{snapRestore?.label}”?</DialogTitle>
+            <DialogTitle>{trNodes('Restore snapshot “{0}”?', snapRestore?.label)}</DialogTitle>
             <DialogDescription>
-              Replaces <code className="font-mono">/etc/config</code> with this snapshot from{' '}
+              {tr('Replaces')} <code className="font-mono">/etc/config</code> with this snapshot from{' '}
               {snapRestore !== undefined
                 ? new Date(snapRestore.created * 1000).toLocaleString(LOCALE, {
                     dateStyle: 'medium',
@@ -482,7 +493,7 @@ export function BackupResetPage(): ReactElement {
                     hourCycle: 'h23',
                   })
                 : ''}{' '}
-              and restarts the router.
+              {tr('and restarts the router.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -492,7 +503,7 @@ export function BackupResetPage(): ReactElement {
                 setSnapRestore(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -500,7 +511,7 @@ export function BackupResetPage(): ReactElement {
                 void handleRestoreSnapshot();
               }}
             >
-              Restore and restart
+              {tr('Restore and restart')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -516,18 +527,18 @@ export function BackupResetPage(): ReactElement {
           {dialog === 'reset' ? (
             <>
               <DialogHeader>
-                <DialogTitle>Erase all settings?</DialogTitle>
+                <DialogTitle>{tr('Erase all settings?')}</DialogTitle>
                 <DialogDescription>
-                  This can’t be undone except by restoring a backup. Type{' '}
-                  <span className="font-mono font-semibold text-foreground">reset</span> to confirm.
+                  {tr('This can’t be undone except by restoring a backup. Type')}{' '}
+                  <span className="font-mono font-semibold text-foreground">{tr('reset')}</span> {tr('to confirm.')}
                 </DialogDescription>
               </DialogHeader>
-              <Note tone="warning" icon={<TriangleAlertIcon />} title="Wi-Fi is off afterward">
+              <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Wi-Fi is off afterward')}>
                 {AFTER_RESET}
               </Note>
               <BackupFirst />
               <div className="flex flex-col gap-2">
-                <Label htmlFor="confirm-reset">Type reset to confirm</Label>
+                <Label htmlFor="confirm-reset">{tr('Type reset to confirm')}</Label>
                 <Input
                   id="confirm-reset"
                   autoComplete="off"
@@ -544,29 +555,32 @@ export function BackupResetPage(): ReactElement {
                     setDialog(undefined);
                   }}
                 >
-                  Cancel
+                  {tr('Cancel')}
                 </Button>
                 <Button
                   variant="destructive"
                   disabled={confirmText.trim().toLowerCase() !== 'reset'}
                   onClick={() => void run('reset')}
                 >
-                  Erase and restart
+                  {tr('Erase and restart')}
                 </Button>
               </DialogFooter>
             </>
           ) : dialog === 'restore' ? (
             <>
               <DialogHeader>
-                <DialogTitle>Restore this configuration?</DialogTitle>
+                <DialogTitle>{tr('Restore this configuration?')}</DialogTitle>
                 <DialogDescription>
-                  {restoreFile?.name ?? 'The selected backup'} will replace the router’s current settings. The firmware itself is
-                  not changed.
+                  {trNodes(
+                    '{0} will replace the router’s current settings. The firmware itself is not changed.',
+                    restoreFile?.name ?? tr('The selected backup'),
+                  )}
                 </DialogDescription>
               </DialogHeader>
-              <Note tone="warning" icon={<TriangleAlertIcon />} title="Check the backup before restoring">
-                Use a backup from this router or a compatible LinkWRT/OpenWrt build. It replaces your current settings, and the
-                router restarts.
+              <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Check the backup before restoring')}>
+                {tr(
+                  'Use a backup from this router or a compatible LinkWRT/OpenWrt build. It replaces your current settings, and the router restarts.',
+                )}
               </Note>
               <DialogFooter>
                 <Button
@@ -575,18 +589,18 @@ export function BackupResetPage(): ReactElement {
                     setDialog(undefined);
                   }}
                 >
-                  Cancel
+                  {tr('Cancel')}
                 </Button>
                 <Button variant="destructive" disabled={restoreFile === undefined} onClick={() => void restore()}>
-                  Restore and restart
+                  {tr('Restore and restart')}
                 </Button>
               </DialogFooter>
             </>
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle>Restart the router?</DialogTitle>
-                <DialogDescription>The internet and Wi-Fi drop for about a minute while it restarts.</DialogDescription>
+                <DialogTitle>{tr('Restart the router?')}</DialogTitle>
+                <DialogDescription>{tr('The internet and Wi-Fi drop for about a minute while it restarts.')}</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button
@@ -595,9 +609,9 @@ export function BackupResetPage(): ReactElement {
                     setDialog(undefined);
                   }}
                 >
-                  Cancel
+                  {tr('Cancel')}
                 </Button>
-                <Button onClick={() => void run('restart')}>Restart</Button>
+                <Button onClick={() => void run('restart')}>{tr('Restart')}</Button>
               </DialogFooter>
             </>
           )}

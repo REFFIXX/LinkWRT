@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Home setup helper and cross-feature notices.
 // Loaded once by DashboardPage (no duplicate backend RPCs or active WAN probes).
 import {
@@ -38,9 +39,9 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'luci',
       tone: 'warning',
       icon: AppWindowIcon,
-      title: 'LuCI Access is on',
-      detail: 'Turn it off when you finish using third-party LuCI apps.',
-      actionLabel: 'LuCI Access',
+      title: tr('LuCI Access is on'),
+      detail: tr('Turn it off when you finish using third-party LuCI apps.'),
+      actionLabel: tr('LuCI Access'),
       actionHref: href('luci-access'),
     });
   }
@@ -49,9 +50,9 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'hw-sqm',
       tone: 'warning',
       icon: TriangleAlertIcon,
-      title: 'Hardware offload bypasses Smart Queue',
-      detail: 'Save Performance Tuning again to turn off hardware offload.',
-      actionLabel: 'Performance Tuning',
+      title: tr('Hardware offload bypasses Smart Queue'),
+      detail: tr('Save Performance Tuning again to turn off hardware offload.'),
+      actionLabel: tr('Performance Tuning'),
       actionHref: href('tuning'),
     });
   }
@@ -60,8 +61,8 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'sqm-rate',
       tone: 'info',
       icon: GaugeIcon,
-      title: 'Smart Queue set above 1.5 Gbit/s',
-      detail: 'CAKE can max out the CPU at this speed. Check latency under load.',
+      title: tr('Smart Queue set above 1.5 Gbit/s'),
+      detail: tr('CAKE can max out the CPU at this speed. Check latency under load.'),
       actionLabel: 'Smart Queue',
       actionHref: href('sqm'),
     });
@@ -73,9 +74,9 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       icon: TriangleAlertIcon,
       title:
         health.emptyVlanLabels.length === 1
-          ? `VLAN “${health.emptyVlanLabels[0]}” has no ports or Wi-Fi`
-          : `${String(health.emptyVlanLabels.length)} VLANs have no ports or Wi-Fi`,
-      detail: `Assign a port or Wi-Fi network to ${health.emptyVlanLabels.join(', ')}.`,
+          ? tr('VLAN “{0}” has no ports or Wi-Fi', health.emptyVlanLabels[0] ?? '')
+          : tr('{0} VLANs have no ports or Wi-Fi', String(health.emptyVlanLabels.length)),
+      detail: tr('Assign a port or Wi-Fi network to {0}.', health.emptyVlanLabels.join(', ')),
       actionLabel: 'VLANs & Ports',
       actionHref: href('vlans'),
     });
@@ -85,8 +86,8 @@ function buildNotices(health: HomeHealthState | undefined, ap = false): HomeNoti
       id: 'sqm-mwan3',
       tone: 'info',
       icon: TriangleAlertIcon,
-      title: 'Smart Queue and Multi-WAN both active',
-      detail: 'Check that failover links have matching bandwidth limits.',
+      title: tr('Smart Queue and Multi-WAN both active'),
+      detail: tr('Check that failover links have matching bandwidth limits.'),
       actionLabel: 'Multi-WAN',
       actionHref: href('mwan3'),
     });
@@ -117,13 +118,13 @@ export function FirstBootWizard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <SparklesIcon className="size-4 text-primary" />
-            <h2 className="text-sm font-semibold">Quick setup</h2>
+            <h2 className="text-sm font-semibold">{tr('Quick setup')}</h2>
           </div>
           <Button
             variant="ghost"
             size="icon"
             className="size-7 text-muted-foreground hover:text-foreground"
-            aria-label="Dismiss setup checklist"
+            aria-label={tr('Dismiss setup checklist')}
             onClick={onDismiss}
           >
             <XIcon className="size-4" />
@@ -139,14 +140,14 @@ export function FirstBootWizard({
             ) : (
               <KeyRoundIcon className="size-4 shrink-0 text-warning" />
             )}
-            <span>Admin password</span>
+            <span>{tr('Admin password')}</span>
           </a>
           <a
             href={href('mode')}
             className="flex items-center gap-2 rounded-lg border bg-background/70 px-3 py-2 text-xs font-medium transition-colors hover:border-primary/50"
           >
             <RouterIcon className="size-4 shrink-0 text-muted-foreground" />
-            <span>{ap ? 'Access point' : 'Router or access point?'}</span>
+            <span>{ap ? 'Access point' : tr('Router or access point?')}</span>
           </a>
           <a
             href={href('time')}
@@ -155,7 +156,7 @@ export function FirstBootWizard({
             <CheckCircle2Icon
               className={health.timeChosen ? 'size-4 shrink-0 text-success' : 'size-4 shrink-0 text-muted-foreground'}
             />
-            <span>Name &amp; time zone</span>
+            <span>{tr('Name & time zone')}</span>
           </a>
           {!ap && (
             <a
@@ -171,7 +172,7 @@ export function FirstBootWizard({
             className="flex items-center gap-2 rounded-lg border border-primary/40 bg-background/90 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
           >
             <WifiIcon className="size-4 shrink-0" />
-            <span>Wi-Fi{health.countryChosen ? ` · ${health.wifiCountry}` : ' setup'}</span>
+            <span>{trNodes('Wi-Fi{0}', health.countryChosen ? ` · ${health.wifiCountry}` : tr(' setup'))}</span>
           </a>
         </div>
       </CardContent>
@@ -195,7 +196,7 @@ export function HealthNoticesPill({
   if (notices.length === 0) return null;
 
   const hasWarning = notices.some((n) => n.tone === 'warning');
-  const label = notices.length === 1 ? '1 notice' : `${String(notices.length)} notices`;
+  const label = notices.length === 1 ? tr('1 notice') : tr('{0} notices', String(notices.length));
 
   return (
     <>
@@ -218,7 +219,7 @@ export function HealthNoticesPill({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{label}</DialogTitle>
-            <DialogDescription>Items needing attention.</DialogDescription>
+            <DialogDescription>{tr('Items needing attention.')}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2.5">
             {notices.map((item) => {

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the Tailscale page shows from the router's status. The login link is
 // only opened when it is an https URL, so a stray line from the daemon
 // cannot become the address of the button.
@@ -9,13 +10,13 @@ export function phaseText(state: TailscaleState): string {
     case 'off':
       return 'Off';
     case 'starting':
-      return 'Starting';
+      return tr('Starting');
     case 'login':
-      return 'Waiting for sign-in';
+      return tr('Waiting for sign-in');
     case 'connected':
-      return 'Connected';
+      return tr('Connected');
     case 'stopped':
-      return 'Stopped';
+      return tr('Stopped');
   }
 }
 

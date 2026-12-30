@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Internet over Wi-Fi, on the Internet page and on Multi-WAN: join another
 // Wi-Fi network (a phone, a hotel, the neighbour) and use it as a line that
 // takes over when the main one is gone.
@@ -51,7 +52,7 @@ const pause = (ms: number): Promise<void> =>
 /** Listen on every band, and give back what can be joined. */
 async function listen(): Promise<Joinable[]> {
   const ifaces = scanIfaces(await loadRadios());
-  if (ifaces.length === 0) throw new Error('No Wi-Fi is on, so the router can’t listen. Turn it on first.');
+  if (ifaces.length === 0) throw new Error(tr('No Wi-Fi is on, so the router can’t listen. Turn it on first.'));
   const before = await getScan();
   await startScan(ifaces);
   const end = Date.now() + SCAN_LIMIT_MS;
@@ -60,12 +61,12 @@ async function listen(): Promise<Joinable[]> {
     // the phone or PC that shows this page can lose the Wi-Fi for a moment while the router listens
     const s = await getScan().catch(() => undefined);
     if (s === undefined || s.state === 'running' || s.seq === before.seq) continue;
-    if (s.state === 'failed') throw new Error('The router could not listen. Try again in a moment.');
+    if (s.state === 'failed') throw new Error(tr('The router could not listen. Try again in a moment.'));
     const deaf = (s.radios ?? []).length > 0 && (s.radios ?? []).every((r) => r.error !== null);
-    if (deaf) throw new Error('Your own Wi-Fi is still starting, so the router could not listen. Try again in a minute.');
+    if (deaf) throw new Error(tr('Your own Wi-Fi is still starting, so the router could not listen. Try again in a minute.'));
     return joinable(s.networks ?? []);
   }
-  throw new Error('The router took too long to listen. Try again in a moment.');
+  throw new Error(tr('The router took too long to listen. Try again in a moment.'));
 }
 
 function stateOf(data: UplinkData): { badge: ReactElement; detail: string; clash: string | undefined } | undefined {
@@ -85,28 +86,33 @@ function stateOf(data: UplinkData): { badge: ReactElement; detail: string; clash
     : data.service.running
       ? 'It takes over when the main connection stops answering.'
       : 'Multi-WAN is off, so it takes over only when the main connection loses its link or address.';
-  if (!saved.enabled) return { badge: <Badge variant="outline">Off</Badge>, detail: role, clash };
+  if (!saved.enabled) return { badge: <Badge variant="outline">{tr('Off')}</Badge>, detail: role, clash };
   if (radio?.enabled === false) {
     return {
-      badge: <Badge variant="warning">Wi-Fi is off</Badge>,
-      detail: `Turn on the ${bandLabel(radio.band)} radio first.`,
+      badge: <Badge variant="warning">{tr('Wi-Fi is off')}</Badge>,
+      detail: tr('Turn on the {0} radio first.', bandLabel(radio.band)),
       clash,
     };
   }
   if (iface?.up === true) {
-    return { badge: <Badge variant="success">Ready</Badge>, detail: `Address ${ipv4(iface) ?? '—'}. ${role}`, clash };
+    return {
+      badge: <Badge variant="success">{tr('Ready')}</Badge>,
+      detail: tr('Address {0}. {1}', ipv4(iface) ?? '—', role),
+      clash,
+    };
   }
   // not the BSSID: while it is not joined, that is the radio's own address
   return data.link?.signal === undefined
     ? {
-        badge: <Badge variant="warning">Not joined</Badge>,
-        detail:
+        badge: <Badge variant="warning">{tr('Not joined')}</Badge>,
+        detail: tr(
           'It is not in reach, or the password is wrong. The router tries again every few minutes, and your own Wi-Fi goes on.',
+        ),
         clash,
       }
     : {
-        badge: <Badge variant="warning">Waiting for an address</Badge>,
-        detail: 'Joined. The network has not given an address yet.',
+        badge: <Badge variant="warning">{tr('Waiting for an address')}</Badge>,
+        detail: tr('Joined. The network has not given an address yet.'),
         clash,
       };
 }
@@ -157,8 +163,8 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
       {draft === undefined && !removing && <ApplyStatus state={state} />}
       <Card>
         <CardHeading
-          title="Internet over Wi-Fi"
-          description="Join another Wi-Fi network, such as your phone’s hotspot, as a backup for the main connection."
+          title={tr('Internet over Wi-Fi')}
+          description={tr('Join another Wi-Fi network, such as your phone’s hotspot, as a backup for the main connection.')}
         />
         <CardContent className="flex flex-col gap-4">
           {saved !== undefined && live !== undefined && (
@@ -173,7 +179,7 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="outline" disabled={busy || applying} onClick={open}>
-                  Change…
+                  {tr('Change…')}
                 </Button>
                 <Button
                   type="button"
@@ -186,15 +192,16 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
                     setRemoving(true);
                   }}
                 >
-                  Remove…
+                  {tr('Remove…')}
                 </Button>
               </div>
             </div>
           )}
           {saved?.enabled === true && <WifiLogin />}
           {live?.clash !== undefined && (
-            <Note tone="warning" icon={<TriangleAlertIcon />} title="Both networks use the same addresses">
-              {saved?.ssid} and your own network ({live.clash}) have the same range. Give your own network another address on{' '}
+            <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Both networks use the same addresses')}>
+              {saved?.ssid} {tr('and your own network (')}
+              {live.clash}) have the same range. Give your own network another address on{' '}
               <a href={href('lan')} className="font-medium link">
                 LAN
               </a>
@@ -205,14 +212,14 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
             (on ? (
               <div>
                 <Button type="button" size="sm" disabled={busy || applying} onClick={open}>
-                  Join a network…
+                  {tr('Join a network…')}
                 </Button>
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Your Wi-Fi is off. Turn it on under{' '}
+                {tr('Your Wi-Fi is off. Turn it on under')}{' '}
                 <a href={href('wifi')} className="font-medium link">
-                  Networks &amp; Radios
+                  {tr('Networks & Radios')}
                 </a>{' '}
                 first.
               </p>
@@ -255,19 +262,21 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Leave {saved?.ssid}?</DialogTitle>
+            <DialogTitle>
+              {tr('Leave')} {saved?.ssid}?
+            </DialogTitle>
             <DialogDescription>
-              The router forgets this network and its password. Your own Wi-Fi stays as it is.
+              {tr('The router forgets this network and its password. Your own Wi-Fi stays as it is.')}
             </DialogDescription>
           </DialogHeader>
           {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={applying} onClick={close}>
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button type="button" variant="destructive" disabled={applying} onClick={() => void save(removeUplinkChanges, false)}>
               {applying && <LoaderCircleIcon className="animate-spin" />}
-              {applying ? 'Leaving…' : 'Leave'}
+              {applying ? tr('Leaving…') : tr('Leave')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -326,16 +335,16 @@ function JoinDialog({
   return (
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
-        <DialogTitle>{isNew ? 'Join a Wi-Fi network' : 'Internet over Wi-Fi'}</DialogTitle>
+        <DialogTitle>{isNew ? tr('Join a Wi-Fi network') : tr('Internet over Wi-Fi')}</DialogTitle>
         <DialogDescription>
-          The firewall treats the other network as the internet. The main connection stays first.
+          {tr('The firewall treats the other network as the internet. The main connection stays first.')}
         </DialogDescription>
       </DialogHeader>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" size="sm" variant="outline" disabled={listening || busy} onClick={() => void scan()}>
           {listening ? <LoaderCircleIcon className="animate-spin" /> : <SearchIcon />}
-          {listening ? 'Listening…' : 'Look for networks'}
+          {listening ? tr('Listening…') : tr('Look for networks')}
         </Button>
         {!byHand && (
           <Button
@@ -347,18 +356,20 @@ function JoinDialog({
               setByHand(true);
             }}
           >
-            Type its name
+            {tr('Type its name')}
           </Button>
         )}
-        <span className="text-xs text-muted-foreground">Your Wi-Fi can pause for a few seconds.</span>
+        <span className="text-xs text-muted-foreground">{tr('Your Wi-Fi can pause for a few seconds.')}</span>
       </div>
       {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
 
       {heard?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No other network was heard. A phone’s hotspot must be on and close by.</p>
+        <p className="text-sm text-muted-foreground">
+          {tr('No other network was heard. A phone’s hotspot must be on and close by.')}
+        </p>
       )}
       {heard !== undefined && heard.length > 0 && (
-        <ul className="max-h-60 divide-y overflow-y-auto rounded-lg border" aria-label="Networks in reach">
+        <ul className="max-h-60 divide-y overflow-y-auto rounded-lg border" aria-label={tr('Networks in reach')}>
           {heard.map((n) => {
             const radio = radios.find((r) => r.band === n.band);
             const { security } = n;
@@ -381,7 +392,7 @@ function JoinDialog({
                     <span className="block truncate font-medium">{n.ssid}</span>
                     <span className="block text-xs text-muted-foreground">
                       {bandLabel(n.band)} ·{' '}
-                      {security === undefined ? 'needs a username, or is too old: can’t be joined here' : SECURITY[security]}
+                      {security === undefined ? tr('needs a username, or is too old: can’t be joined here') : SECURITY[security]}
                     </span>
                   </span>
                   {security !== undefined && needsKey(security) && <LockIcon className="size-3.5 text-muted-foreground" />}
@@ -396,7 +407,7 @@ function JoinDialog({
         <div className="divide-y">
           {byHand && (
             <>
-              <Field id="uplink-ssid" label="Network name" error={d.ssid === '' ? undefined : errors.ssid}>
+              <Field id="uplink-ssid" label={tr('Network name')} error={d.ssid === '' ? undefined : errors.ssid}>
                 <Input
                   id="uplink-ssid"
                   autoComplete="off"
@@ -415,7 +426,7 @@ function JoinDialog({
                   }}
                 >
                   <SelectTrigger id="uplink-radio">
-                    <SelectValue placeholder="Choose" />
+                    <SelectValue placeholder={tr('Choose')} />
                   </SelectTrigger>
                   <SelectContent>
                     {radios.map((r) => (
@@ -426,7 +437,7 @@ function JoinDialog({
                   </SelectContent>
                 </Select>
               </Field>
-              <Field id="uplink-security" label="Security">
+              <Field id="uplink-security" label={tr('Security')}>
                 <Select
                   value={d.security}
                   onValueChange={(v) => {
@@ -450,7 +461,7 @@ function JoinDialog({
           {needsKey(d.security) && (
             <Field
               id="uplink-key"
-              label={byHand ? 'Password' : `Password of ${d.ssid}`}
+              label={byHand ? tr('Password') : tr('Password of {0}', d.ssid)}
               error={d.key === '' ? undefined : errors.key}
             >
               <Input
@@ -467,7 +478,7 @@ function JoinDialog({
           )}
           <Field
             id="uplink-failover"
-            label="Switch over by itself"
+            label={tr('Switch over by itself')}
             {...explain(
               canFailover
                 ? 'Multi-WAN tests both connections, and moves traffic to the Wi-Fi network when the main one stops answering, also while its cable is in. Without this, it takes over only when the main connection loses its link or address. IPv6 is not backed up.'
@@ -488,19 +499,20 @@ function JoinDialog({
         </div>
       )}
       {chosen && (
-        <Note tone="info" icon={<InfoIcon />} title="Your own Wi-Fi on this band follows it">
-          One radio has one channel, so your Wi-Fi on this band moves to the channel of the other network. The other bands stay as
-          they are.
+        <Note tone="info" icon={<InfoIcon />} title={tr('Your own Wi-Fi on this band follows it')}>
+          {tr(
+            'One radio has one channel, so your Wi-Fi on this band moves to the channel of the other network. The other bands stay as they are.',
+          )}
         </Note>
       )}
       {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-          Cancel
+          {tr('Cancel')}
         </Button>
         <Button type="button" disabled={busy || !chosen || Object.keys(errors).length > 0} onClick={onSave}>
           {busy && <LoaderCircleIcon className="animate-spin" />}
-          {busy ? 'Joining…' : isNew ? 'Join' : 'Save'}
+          {busy ? tr('Joining…') : isNew ? tr('Join') : tr('Save')}
         </Button>
       </DialogFooter>
     </DialogContent>

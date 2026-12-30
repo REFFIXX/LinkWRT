@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { CheckCircle2Icon, LoaderCircleIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import type { ApplyState } from '@/hooks/use-apply';
@@ -58,7 +59,7 @@ export function Toast({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Dismiss"
+          aria-label={tr('Dismiss')}
           className="-mt-1 -mr-2 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <XIcon className="size-4" />
@@ -112,14 +113,14 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
   let toast: ReactElement;
   switch (state.phase) {
     case 'applying':
-      toast = <Toast tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title="Applying…" />;
+      toast = <Toast tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title={tr('Applying…')} />;
       break;
     case 'done':
       toast = (
         <Toast
           tone="success"
           icon={<CheckCircle2Icon />}
-          title={state.nothingChanged ? 'Nothing to change' : 'Saved and applied'}
+          title={state.nothingChanged ? tr('Nothing to change') : tr('Saved and applied')}
           onClose={close}
         >
           {state.note}
@@ -128,14 +129,17 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
       break;
     case 'moved':
       toast = (
-        <Toast tone="info" icon={<CheckCircle2Icon />} title="The router is moving to its new address">
+        <Toast tone="info" icon={<CheckCircle2Icon />} title={tr('The router is moving to its new address')}>
           Reconnect your device if needed (unplug and replug the cable, or rejoin the Wi-Fi), then open{' '}
           <a href={state.url} className="font-medium text-primary underline">
             {state.url}
           </a>
           {state.undoMinutes === undefined
             ? '.'
-            : ` and sign in within ${String(state.undoMinutes)} minutes. If you don’t, the router goes back to its old address.`}
+            : tr(
+                ' and sign in within {0} minutes. If you don’t, the router goes back to its old address.',
+                String(state.undoMinutes),
+              )}
         </Toast>
       );
       break;
@@ -144,15 +148,15 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
         <Toast
           tone={state.tone ?? 'destructive'}
           icon={<TriangleAlertIcon />}
-          title={state.title ?? 'Couldn’t save'}
+          title={state.title ?? tr('Couldn’t save')}
           onClose={close}
         >
           <div className="flex flex-col gap-1.5">
             <span>{state.message}</span>
             <span className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              <span>{state.hint ?? 'Your previous working config was kept.'}</span>
+              <span>{state.hint ?? tr('Your previous working config was kept.')}</span>
               <a href={href('logs')} className="font-medium text-primary underline">
-                Open Logs
+                {tr('Open Logs')}
               </a>
             </span>
           </div>

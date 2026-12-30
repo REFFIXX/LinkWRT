@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Opt-in native LuCI with auto-discovered third-party app launcher and
 // optional maintenance auto-off timer. Off by default: /cgi-bin/luci redirects
 // back to LinkWRT.
@@ -56,8 +57,8 @@ function inferChoice(status: LuciStatus | undefined): TimerChoice {
 function formatUntil(until: number | null | undefined, nowMs: number): string | undefined {
   if (until === null || until === undefined || until <= 0) return undefined;
   const mins = Math.max(1, Math.round((until - nowMs / 1000) / 60));
-  if (mins >= 120) return `Auto-off in ~${String(Math.round(mins / 60))} h`;
-  return `Auto-off in ~${String(mins)} min`;
+  if (mins >= 120) return tr('Auto-off in ~{0} h', String(Math.round(mins / 60)));
+  return tr('Auto-off in ~{0} min', String(mins));
 }
 
 export function LuciAccessPage(): ReactElement {
@@ -186,7 +187,7 @@ export function LuciAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="LuCI Access" description="Open LuCI and third-party LuCI apps." />
+      <PageHeader title={tr('LuCI Access')} description={tr('Open LuCI and third-party LuCI apps.')} />
       <div className="flex flex-col gap-4">
         {failed !== undefined ? (
           <ApplyStatus state={{ phase: 'failed', message: failed }} />
@@ -198,10 +199,10 @@ export function LuciAccessPage(): ReactElement {
         {status?.expired === true && (
           <Alert>
             <ClockIcon />
-            <AlertTitle>LuCI Access turned off automatically</AlertTitle>
+            <AlertTitle>{tr('LuCI Access turned off automatically')}</AlertTitle>
             <AlertDescription>
               <p>
-                The timer ended, so <code className="font-mono">/cgi-bin/luci/</code> opens LinkWRT again.
+                {tr('The timer ended, so')} <code className="font-mono">/cgi-bin/luci/</code> {tr('opens LinkWRT again.')}
               </p>
             </AlertDescription>
           </Alert>
@@ -218,7 +219,7 @@ export function LuciAccessPage(): ReactElement {
                   {start !== undefined && (
                     <Field
                       id="luci-start"
-                      label="Start page"
+                      label={tr('Start page')}
                       {...explain(
                         'What opens at the router’s address. If you choose LuCI, both stay open all the time and LinkWRT is at /linkwrt/. The web server restarts. LuCI stays installed either way.',
                         ['milkflint.luci.start', 'uhttpd.main.index_page'],
@@ -239,7 +240,7 @@ export function LuciAccessPage(): ReactElement {
                     <>
                       <Field
                         id="luci-access"
-                        label="LuCI Access"
+                        label={tr('LuCI Access')}
                         {...explain(
                           'While this is off, /cgi-bin/luci/ opens LinkWRT. The web server restarts when you change this.',
                           ['milkflint.luci.access', 'uhttpd.main.ucode_prefix'],
@@ -257,7 +258,7 @@ export function LuciAccessPage(): ReactElement {
                       </Field>
                       <Field
                         id="luci-timer"
-                        label="Auto-off timer"
+                        label={tr('Auto-off timer')}
                         {...explain('Turns LuCI Access off again after the time you choose.', ['milkflint.luci.until'], {
                           recommended: '1 hour',
                         })}
@@ -275,9 +276,9 @@ export function LuciAccessPage(): ReactElement {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="60">1 hour</SelectItem>
-                            <SelectItem value="1440">24 hours</SelectItem>
-                            <SelectItem value="0">Always on</SelectItem>
+                            <SelectItem value="60">{tr('1 hour')}</SelectItem>
+                            <SelectItem value="1440">{tr('24 hours')}</SelectItem>
+                            <SelectItem value="0">{tr('Always on')}</SelectItem>
                           </SelectContent>
                         </Select>
                       </Field>
@@ -290,10 +291,10 @@ export function LuciAccessPage(): ReactElement {
                     <Button variant="outline" asChild>
                       <a href={byAccess ? ACCESS_LUCI_URL : '/cgi-bin/luci/'} target="_blank" rel="noreferrer">
                         <ExternalLinkIcon />
-                        Open LuCI /cgi-bin/luci/
+                        {tr('Open LuCI /cgi-bin/luci/')}
                       </a>
                     </Button>
-                    {byAccess && <span className="text-xs text-muted-foreground">You’ll be signed in to LuCI too.</span>}
+                    {byAccess && <span className="text-xs text-muted-foreground">{tr('You’ll be signed in to LuCI too.')}</span>}
                     {timerLabel !== undefined && (
                       <Badge variant="outline" className="gap-1.5 text-muted-foreground">
                         <ClockIcon className="size-3.5" />
@@ -307,13 +308,13 @@ export function LuciAccessPage(): ReactElement {
 
             <Card>
               <CardHeading
-                title="Installed LuCI apps"
+                title={tr('Installed LuCI apps')}
                 description={
                   apps.length === 0
-                    ? 'No third-party LuCI apps installed.'
+                    ? tr('No third-party LuCI apps installed.')
                     : on || beside
-                      ? 'Open a third-party app directly.'
-                      : 'Press an app to open it. LuCI Access turns on for an hour, then off again by itself.'
+                      ? tr('Open a third-party app directly.')
+                      : tr('Press an app to open it. LuCI Access turns on for an hour, then off again by itself.')
                 }
                 action={
                   apps.length > 0 ? (
@@ -361,10 +362,11 @@ export function LuciAccessPage(): ReactElement {
             </Card>
 
             <Alert>
-              <AlertTitle>Use LuCI for extra packages, not the core router</AlertTitle>
+              <AlertTitle>{tr('Use LuCI for extra packages, not the core router')}</AlertTitle>
               <AlertDescription>
-                Examples are Adblock Lean Plus, QoS-Ex and Darkmoon. Keep core router and Wi-Fi settings in LinkWRT, so the two
-                interfaces do not overwrite each other.
+                {tr(
+                  'Examples are Adblock Lean Plus, QoS-Ex and Darkmoon. Keep core router and Wi-Fi settings in LinkWRT, so the two interfaces do not overwrite each other.',
+                )}
               </AlertDescription>
             </Alert>
           </>

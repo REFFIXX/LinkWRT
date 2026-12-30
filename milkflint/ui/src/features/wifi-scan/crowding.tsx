@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // How crowded each channel of a band is: one bar per 20 MHz channel, as tall
 // as the networks sharing it (loud ones count most). On 2.4 GHz a network
 // spreads over the channel numbers either side of its own, as it does in
@@ -48,7 +49,14 @@ export function ChannelCrowding({
             <div
               key={l.channel}
               className={cn('flex h-full min-w-0 flex-1 flex-col justify-end', gap && 'ml-2')}
-              title={`Channel ${String(l.channel)}: ${l.networks === 0 ? 'no other networks' : `${String(l.networks)} network${l.networks === 1 ? '' : 's'}`}${mine ? ' (yours)' : ''}`}
+              title={tr(
+                'Channel {0}: {1}{2}',
+                String(l.channel),
+                l.networks === 0
+                  ? tr('no other networks')
+                  : tr(l.networks === 1 ? '{0} network' : '{0} networks', String(l.networks)),
+                mine ? tr(' (yours)') : '',
+              )}
             >
               <div
                 className={cn(
@@ -89,7 +97,7 @@ export function ChannelCrowding({
           );
         })}
       </div>
-      <span className="sr-only">{bandLabel(band)} channels by how crowded they are</span>
+      <span className="sr-only">{trNodes('{0} channels by how crowded they are', bandLabel(band))}</span>
     </div>
   );
 }

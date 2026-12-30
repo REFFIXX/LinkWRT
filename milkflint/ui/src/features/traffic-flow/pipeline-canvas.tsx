@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { type MouseEvent, type ReactElement, useCallback, useEffect, useRef } from 'react';
 import { useOnScreen } from '@/hooks/use-on-screen';
 import { formatBitrate, formatBytes } from '@/lib/format';
@@ -24,7 +25,7 @@ function bandStyle(band: string, p: TrafficPalette): { label: string; color: str
     case '5g':
       return { label: '5 GHz', color: p.web };
     case '2g':
-      return { label: '2.4 GHz', color: p.quic };
+      return { label: tr('2.4 GHz'), color: p.quic };
     default:
       return { label: 'Ethernet', color: p.success };
   }
@@ -518,7 +519,7 @@ export function PipelineCanvas({ snapshot, router, paused, selected, onSelect }:
           const id = cardAt(e);
           if (id !== undefined) onSelect(id === selected ? undefined : id);
         }}
-        aria-label="Live device traffic pipeline from internet through the router to devices"
+        aria-label={tr('Live device traffic pipeline from internet through the router to devices')}
       />
     </div>
   );

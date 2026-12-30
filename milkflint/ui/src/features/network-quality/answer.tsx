@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Network quality's opening answer: the score and its rating, the internet
 // ping, its worst, jitter and loss over the last 5 minutes, and each probe's
 // typical time (the gateway, the internet target, each DNS server). While the
@@ -17,15 +18,27 @@ import { type Probe, type ProbeSummary, rating, type Summary, summarizeDnsServer
 import { ScoreRing } from './score-ring';
 
 const probes: readonly { key: Probe; label: string; scaleMs: number }[] = [
-  { key: 'gateway', label: 'WAN gateway', scaleMs: 50 },
+  {
+    key: 'gateway',
+    get label(): string {
+      return tr('WAN gateway');
+    },
+    scaleMs: 50,
+  },
   { key: 'internet', label: 'Internet', scaleMs: 200 },
-  { key: 'dns', label: 'DNS lookup', scaleMs: 400 },
+  {
+    key: 'dns',
+    get label(): string {
+      return tr('DNS lookup');
+    },
+    scaleMs: 400,
+  },
 ];
 
 /** A DNS server's row: its provider's name when it's one of the DNS page's. */
 function dnsRowLabel(d: DnsTarget): string {
   const name = providerName(d.key);
-  return name === undefined ? 'DNS lookup' : `DNS · ${name}`;
+  return name === undefined ? tr('DNS lookup') : `DNS · ${name}`;
 }
 
 function ProbeBar({
@@ -61,9 +74,9 @@ function ProbeBar({
       <div
         className={cn('text-right text-sm font-medium tabular', failing && 'text-destructive', silent && 'text-muted-foreground')}
       >
-        {silent ? 'no ping reply' : failing ? 'no answer' : value === undefined ? '—' : ms(value)}
+        {silent ? tr('no ping reply') : failing ? tr('no answer') : value === undefined ? '—' : ms(value)}
         {!failing && !silent && summary.loss > 0 && (
-          <div className="text-xs font-normal text-warning">{formatPercent(summary.loss)} lost</div>
+          <div className="text-xs font-normal text-warning">{trNodes('{0} lost', formatPercent(summary.loss))}</div>
         )}
       </div>
     </div>
@@ -83,7 +96,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint: stri
 function Frame({ badge, description, children }: { badge: ReactNode; description: string; children: ReactNode }): ReactElement {
   return (
     <Card>
-      <CardHeading title="Quality now" status={description} action={badge} />
+      <CardHeading title={tr('Quality now')} status={description} action={badge} />
       <CardContent className="flex flex-col gap-5">{children}</CardContent>
     </Card>
   );
@@ -92,10 +105,11 @@ function Frame({ badge, description, children }: { badge: ReactNode; description
 /** The probe is off: what it does and costs, and how to turn it on. */
 export function QualityOff(): ReactElement {
   return (
-    <Frame badge={<Badge variant="outline">Off</Badge>} description="Nothing is measured">
+    <Frame badge={<Badge variant="outline">{tr('Off')}</Badge>} description={tr('Nothing is measured')}>
       <p className="max-w-prose text-sm">
-        Turn Network Quality on at the top of the page and save. Each round pings the gateway and the internet target and sends a
-        DNS query to each DNS server. Once a minute, the router also pings three test servers.
+        {tr(
+          'Turn Network Quality on at the top of the page and save. Each round pings the gateway and the internet target and sends a DNS query to each DNS server. Once a minute, the router also pings three test servers.',
+        )}
       </p>
     </Frame>
   );
@@ -115,9 +129,9 @@ export function QualityNow({
   const interval = status.interval ?? 5;
   if (samples.length === 0) {
     return (
-      <Frame badge={<Badge variant="info">Measuring</Badge>} description={`Measured every ${String(interval)} s`}>
-        <Note tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title="Measuring…">
-          The first results arrive within a few seconds.
+      <Frame badge={<Badge variant="info">{tr('Measuring')}</Badge>} description={tr('Measured every {0} s', String(interval))}>
+        <Note tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title={tr('Measuring…')}>
+          {tr('The first results arrive within a few seconds.')}
         </Note>
       </Frame>
     );
@@ -129,12 +143,14 @@ export function QualityNow({
   const internet = summary.probes.internet;
   return (
     <Frame
-      badge={r === undefined ? <Badge variant="secondary">No score yet</Badge> : <Badge variant={r.tone}>{r.label}</Badge>}
-      description={`Over the last 5 minutes, measured every ${String(interval)} s`}
+      badge={
+        r === undefined ? <Badge variant="secondary">{tr('No score yet')}</Badge> : <Badge variant={r.tone}>{r.label}</Badge>
+      }
+      description={tr('Over the last 5 minutes, measured every {0} s', String(interval))}
     >
       {stale && (
-        <Note tone="warning" icon={<ActivityIcon />} title="No new measurements">
-          The probe hasn’t reported for a while. It restarts by itself if it stopped.
+        <Note tone="warning" icon={<ActivityIcon />} title={tr('No new measurements')}>
+          {tr('The probe hasn’t reported for a while. It restarts by itself if it stopped.')}
         </Note>
       )}
       <div className="grid gap-6 xl:grid-cols-2 xl:gap-0">
@@ -142,22 +158,34 @@ export function QualityNow({
           <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
             <ScoreRing score={summary.score} />
             <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-4">
-              <Stat label="Ping" value={internet.typical === undefined ? '—' : ms(internet.typical)} hint="internet, typical" />
-              <Stat label="Worst" value={internet.worst === undefined ? '—' : ms(internet.worst)} hint="95th percentile" />
-              <Stat label="Jitter" value={summary.jitter === undefined ? '—' : ms(summary.jitter)} hint="change between pings" />
-              <Stat label="Loss" value={formatPercent(internet.loss)} hint="pings without answer" />
+              <Stat
+                label="Ping"
+                value={internet.typical === undefined ? '—' : ms(internet.typical)}
+                hint={tr('internet, typical')}
+              />
+              <Stat
+                label={tr('Worst')}
+                value={internet.worst === undefined ? '—' : ms(internet.worst)}
+                hint={tr('95th percentile')}
+              />
+              <Stat
+                label="Jitter"
+                value={summary.jitter === undefined ? '—' : ms(summary.jitter)}
+                hint={tr('change between pings')}
+              />
+              <Stat label={tr('Loss')} value={formatPercent(internet.loss)} hint={tr('pings without answer')} />
             </dl>
           </div>
           <p className="text-xs text-muted-foreground">
             The score is out of 100, from internet latency, loss and jitter, DNS speed
-            {summary.gatewaySilent ? '' : ' and the gateway'}.
+            {summary.gatewaySilent ? '' : tr(' and the gateway')}.
           </p>
         </div>
         <section aria-labelledby="nq-response" className="flex flex-col border-t pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
           <h3 id="nq-response" className="text-sm font-medium">
-            Response times
+            {tr('Response times')}
           </h3>
-          <p className="text-xs text-muted-foreground">Typical values over the last 5 minutes</p>
+          <p className="text-xs text-muted-foreground">{tr('Typical values over the last 5 minutes')}</p>
           <div className="divide-y">
             {probes.map((p) =>
               p.key === 'dns' && dnsTargets.length > 0 && recent.some((s) => s.dns_servers !== undefined) ? (
@@ -198,7 +226,7 @@ export function QualityNow({
           ))}
           {summary.gatewaySilent && (
             <p className="pt-2 text-xs text-muted-foreground">
-              The gateway doesn’t answer pings, which is common with providers. The score leaves it out.
+              {tr('The gateway doesn’t answer pings, which is common with providers. The score leaves it out.')}
             </p>
           )}
         </section>

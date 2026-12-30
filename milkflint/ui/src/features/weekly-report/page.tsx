@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The week at a glance: what was used, when the internet was away, what was
 // blocked, and how the Wi-Fi did. The router adds it up by itself
 // (features/watch on the router), and keeps 12 weeks.
@@ -40,29 +41,35 @@ function WeekCards({ week, before, names }: { week: Week; before: Week | undefin
   const blocked = week.firewall + week.dns_blocked;
   return (
     <>
-      <Answer columns={4} label="The week in short">
-        <AnswerCell title="Data used" value={<Figure>{formatBytes(week.down + week.up)}</Figure>}>
-          {formatBytes(week.down)} down, {formatBytes(week.up)} up
-          {more !== undefined && `. ${formatPercent(Math.abs(more))} ${more >= 0 ? 'more' : 'less'} than the week before`}
+      <Answer columns={4} label={tr('The week in short')}>
+        <AnswerCell title={tr('Data used')} value={<Figure>{formatBytes(week.down + week.up)}</Figure>}>
+          {formatBytes(week.down)} {tr('down,')} {formatBytes(week.up)} {tr('up')}
+          {more !== undefined &&
+            tr('. {0} {1} than the week before', formatPercent(Math.abs(more)), more >= 0 ? tr('more') : tr('less'))}
         </AnswerCell>
         <AnswerCell title="Internet" value={<Figure>{formatPercent(uptime(week))}</Figure>}>
           {week.outages.length === 0
-            ? 'No outages'
-            : `${formatNumber(week.outages.length)} ${week.outages.length === 1 ? 'outage' : 'outages'}, ${formatDuration(week.offline)} in total`}
+            ? tr('No outages')
+            : tr(
+                '{0} {1}, {2} in total',
+                formatNumber(week.outages.length),
+                week.outages.length === 1 ? tr('outage') : tr('outages'),
+                formatDuration(week.offline),
+              )}
         </AnswerCell>
-        <AnswerCell title="Blocked" value={<Figure>{formatNumber(blocked)}</Figure>}>
-          {formatNumber(week.firewall)} by banIP
-          {week.dns > 0 && `, ${formatNumber(week.dns_blocked)} by AdGuard Home`}
+        <AnswerCell title={tr('Blocked')} value={<Figure>{formatNumber(blocked)}</Figure>}>
+          {formatNumber(week.firewall)} {tr('by banIP')}
+          {week.dns > 0 && tr(', {0} by AdGuard Home', formatNumber(week.dns_blocked))}
         </AnswerCell>
-        <AnswerCell title="New devices" value={<Figure>{formatNumber(week.new_devices.length)}</Figure>}>
-          {week.new_devices.length === 0 ? 'Nothing new connected' : 'Connected for the first time'}
+        <AnswerCell title={tr('New devices')} value={<Figure>{formatNumber(week.new_devices.length)}</Figure>}>
+          {week.new_devices.length === 0 ? tr('Nothing new connected') : tr('Connected for the first time')}
         </AnswerCell>
       </Answer>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeading title="Most data" />
+          <CardHeading title={tr('Most data')} />
           <CardContent>
-            {week.devices.length === 0 && <Empty>No device has used the internet yet.</Empty>}
+            {week.devices.length === 0 && <Empty>{tr('No device has used the internet yet.')}</Empty>}
             {week.devices.map((d) => (
               <InfoRow key={d.mac} label={name(d.mac)}>
                 <a className="link tabular" href={href('clients', d.mac)}>
@@ -73,54 +80,55 @@ function WeekCards({ week, before, names }: { week: Week; before: Week | undefin
           </CardContent>
         </Card>
         <Card>
-          <CardHeading title="Internet outages" />
+          <CardHeading title={tr('Internet outages')} />
           <CardContent>
-            {week.outages.length === 0 && <Empty>None.</Empty>}
+            {week.outages.length === 0 && <Empty>{tr('None.')}</Empty>}
             {week.outages.slice(-10).map((o) => (
               <InfoRow key={o.start} label={when(o.start)}>
                 {formatDuration((o.end ?? week.end) - o.start)}
               </InfoRow>
             ))}
             {week.quality !== null && (
-              <InfoRow label="Typical delay">
+              <InfoRow label={tr('Typical delay')}>
                 {week.quality.ms === null ? '—' : `${formatNumber(week.quality.ms, 1)} ms`}, {formatPercent(week.quality.lost)}{' '}
-                lost
+                {tr('lost')}
               </InfoRow>
             )}
           </CardContent>
         </Card>
         {wifi && (
           <Card>
-            <CardHeading title="Wi-Fi health" />
+            <CardHeading title={tr('Wi-Fi health')} />
             <CardContent>
-              {week.weak.length === 0 && <Empty>Every device had a good signal.</Empty>}
+              {week.weak.length === 0 && <Empty>{tr('Every device had a good signal.')}</Empty>}
               {week.weak.map((d) => (
                 <InfoRow key={d.mac} label={name(d.mac)}>
-                  Weak, {String(d.signal)} dBm
+                  {tr('Weak,')} {String(d.signal)} dBm
                 </InfoRow>
               ))}
-              <InfoRow label="Radar on a 5 GHz channel">
-                {week.radar === 0 ? 'None' : `${formatNumber(week.radar)} times`}
+              <InfoRow label={tr('Radar on a 5 GHz channel')}>
+                {week.radar === 0 ? tr('None') : tr('{0} times', formatNumber(week.radar))}
               </InfoRow>
-              <GoLink href={href('wifi-health')}>Wi-Fi Health</GoLink>
+              <GoLink href={href('wifi-health')}>{tr('Wi-Fi Health')}</GoLink>
             </CardContent>
           </Card>
         )}
         <Card>
-          <CardHeading title="Security" />
+          <CardHeading title={tr('Security')} />
           <CardContent>
-            <InfoRow label="Addresses banIP blocked for an attack">{formatNumber(week.attackers)}</InfoRow>
-            <InfoRow label="DNS lookups blocked">
-              {week.dns === 0 ? 'Not counted' : `${formatNumber(week.dns_blocked)} of ${formatNumber(week.dns)}`}
+            <InfoRow label={tr('Addresses banIP blocked for an attack')}>{formatNumber(week.attackers)}</InfoRow>
+            <InfoRow label={tr('DNS lookups blocked')}>
+              {week.dns === 0 ? tr('Not counted') : tr('{0} of {1}', formatNumber(week.dns_blocked), formatNumber(week.dns))}
             </InfoRow>
             {week.dns === 0 && (
               <p className="pb-2 text-xs text-muted-foreground">
-                The router counts them when AdGuard Home was set up from its page here. One that you installed yourself keeps its
-                numbers behind its own password.
+                {tr(
+                  'The router counts them when AdGuard Home was set up from its page here. One that you installed yourself keeps its numbers behind its own password.',
+                )}
               </p>
             )}
             {week.new_devices.slice(-10).map((d) => (
-              <InfoRow key={d.mac} label={`New: ${names.get(d.mac) ?? d.name}`}>
+              <InfoRow key={d.mac} label={tr('New: {0}', names.get(d.mac) ?? d.name)}>
                 {when(d.at)}
               </InfoRow>
             ))}
@@ -160,8 +168,8 @@ export function WeeklyReportPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Weekly Report"
-        description="What your network did, week by week. The router keeps 12 weeks, and nothing leaves it."
+        title={tr('Weekly Report')}
+        description={tr('What your network did, week by week. The router keeps 12 weeks, and nothing leaves it.')}
         actions={
           report !== undefined && (
             <PowerSwitch
@@ -179,7 +187,7 @@ export function WeeklyReportPage(): ReactElement {
       <div className="flex flex-col gap-4">
         {failed !== undefined && (
           <Alert variant="destructive">
-            <AlertTitle>That didn’t work</AlertTitle>
+            <AlertTitle>{tr('That didn’t work')}</AlertTitle>
             <AlertDescription>{failed}</AlertDescription>
           </Alert>
         )}
@@ -190,12 +198,12 @@ export function WeeklyReportPage(): ReactElement {
         ) : week === undefined ? (
           <Card>
             <CardContent>
-              <Empty>Weekly Report is off. Turn it on, and the first week shows here at once.</Empty>
+              <Empty>{tr('Weekly Report is off. Turn it on, and the first week shows here at once.')}</Empty>
             </CardContent>
           </Card>
         ) : (
           <>
-            <div role="group" aria-label="Week" className="flex flex-wrap gap-2">
+            <div role="group" aria-label={tr('Week')} className="flex flex-wrap gap-2">
               {weeks.map((w, i) => (
                 <Button
                   key={w.start}
@@ -206,24 +214,24 @@ export function WeeklyReportPage(): ReactElement {
                     setPicked(i);
                   }}
                 >
-                  {i === 0 && report?.week !== null ? 'This week' : weekLabel(w)}
+                  {i === 0 && report?.week !== null ? tr('This week') : weekLabel(w)}
                 </Button>
               ))}
             </div>
             {report?.week === null && (
               <Alert variant="info">
-                <AlertTitle>This week is not counted</AlertTitle>
+                <AlertTitle>{tr('This week is not counted')}</AlertTitle>
                 <AlertDescription>
-                  Weekly Report is off. These are the weeks from before. Turn it on to see this week.
+                  {tr('Weekly Report is off. These are the weeks from before. Turn it on to see this week.')}
                 </AlertDescription>
               </Alert>
             )}
             <WeekCards week={week} before={weeks[picked + 1]} names={data.names} />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <GoLink href={href('notifications')}>Get it on your phone every Monday</GoLink>
+              <GoLink href={href('notifications')}>{tr('Get it on your phone every Monday')}</GoLink>
               {asking ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-sm">Delete all weeks?</span>
+                  <span className="text-sm">{tr('Delete all weeks?')}</span>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -231,7 +239,7 @@ export function WeeklyReportPage(): ReactElement {
                       setAsking(false);
                     }}
                   >
-                    Cancel
+                    {tr('Cancel')}
                   </Button>
                   <Button
                     size="sm"
@@ -241,7 +249,7 @@ export function WeeklyReportPage(): ReactElement {
                       run(clearWeeklyReport);
                     }}
                   >
-                    Delete
+                    {tr('Delete')}
                   </Button>
                 </div>
               ) : (
@@ -252,7 +260,7 @@ export function WeeklyReportPage(): ReactElement {
                     setAsking(true);
                   }}
                 >
-                  Delete the reports
+                  {tr('Delete the reports')}
                 </Button>
               )}
             </div>

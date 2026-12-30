@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The traffic rule editor's form: what it holds for a rule, and the options a save writes.
 import { list, type Section, str } from '@/lib/api/uci';
 import { bedtime, type RulePreset, type ScheduleForm, scheduleForm, scheduleValues } from './forms';
@@ -39,12 +40,66 @@ export const conditions: readonly {
   placeholder: string;
   check: (v: string) => boolean;
 }[] = [
-  { key: 'dest_port', label: 'Destination ports', placeholder: 'Port or range', check: (v) => portError(v) === undefined },
-  { key: 'src_port', label: 'Source ports', placeholder: 'Port or range', check: (v) => portError(v) === undefined },
-  { key: 'src_ip', label: 'Source addresses', placeholder: 'Address or network', check: isAddress },
-  { key: 'dest_ip', label: 'Destination addresses', placeholder: 'Address or network', check: isAddress },
-  { key: 'src_mac', label: 'Source devices', placeholder: 'MAC address', check: isMac },
-  { key: 'icmp_type', label: 'ICMP types', placeholder: 'e.g. echo-request', check: (v) => /^[a-z0-9-]+(\/\d+)?$/i.test(v) },
+  {
+    key: 'dest_port',
+    get label(): string {
+      return tr('Destination ports');
+    },
+    get placeholder(): string {
+      return tr('Port or range');
+    },
+    check: (v) => portError(v) === undefined,
+  },
+  {
+    key: 'src_port',
+    get label(): string {
+      return tr('Source ports');
+    },
+    get placeholder(): string {
+      return tr('Port or range');
+    },
+    check: (v) => portError(v) === undefined,
+  },
+  {
+    key: 'src_ip',
+    get label(): string {
+      return tr('Source addresses');
+    },
+    get placeholder(): string {
+      return tr('Address or network');
+    },
+    check: isAddress,
+  },
+  {
+    key: 'dest_ip',
+    get label(): string {
+      return tr('Destination addresses');
+    },
+    get placeholder(): string {
+      return tr('Address or network');
+    },
+    check: isAddress,
+  },
+  {
+    key: 'src_mac',
+    get label(): string {
+      return tr('Source devices');
+    },
+    get placeholder(): string {
+      return tr('MAC address');
+    },
+    check: isMac,
+  },
+  {
+    key: 'icmp_type',
+    get label(): string {
+      return tr('ICMP types');
+    },
+    get placeholder(): string {
+      return tr('e.g. echo-request');
+    },
+    check: (v) => /^[a-z0-9-]+(\/\d+)?$/i.test(v),
+  },
 ];
 
 /** Values of one option: "!x" entries (fw4's "not") go to exclude. */

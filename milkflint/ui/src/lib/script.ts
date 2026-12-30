@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /** Loads a library of the router's own web pages that is not a module. */
 export function loadScript(path: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -8,7 +9,7 @@ export function loadScript(path: string): Promise<void> {
     };
     script.onerror = () => {
       script.remove();
-      reject(new Error('The browser could not load a part of the page. Reload it.'));
+      reject(new Error(tr('The browser could not load a part of the page. Reload it.')));
     };
     document.head.append(script);
   });

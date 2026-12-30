@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // DNS programs that can run on the router next to dnsmasq, set up outside
 // LinkWRT (ctrld, AdGuard Home installed by hand, Unbound, ...): their
 // names as people know them, by the process name the router's DNS check
@@ -45,7 +46,7 @@ export function programCaches(program: string): boolean {
 /** Who handles DNS: the program's name, or "A DNS program on port N" when none was found there. */
 export function outsideName(o: OutsideDns): string {
   return o.program === undefined || o.program === null || o.program === ''
-    ? `A DNS program on port ${String(o.port)}`
+    ? tr('A DNS program on port {0}', String(o.port))
     : programName(o.program);
 }
 

@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 import type { ReactElement, ReactNode } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatNumber } from '@/lib/format';
@@ -51,12 +52,12 @@ export function TimingTable({ data }: { data: RunData }): ReactElement {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Device</TableHead>
-              <TableHead>Connected</TableHead>
-              <TableHead className="text-right">Phases</TableHead>
-              <TableHead className="text-right">Start, typical</TableHead>
-              <TableHead className="text-right">Start, worst</TableHead>
-              <TableHead className="text-right">Clock</TableHead>
+              <TableHead>{tr('Device')}</TableHead>
+              <TableHead>{tr('Connected')}</TableHead>
+              <TableHead className="text-right">{tr('Phases')}</TableHead>
+              <TableHead className="text-right">{tr('Start, typical')}</TableHead>
+              <TableHead className="text-right">{tr('Start, worst')}</TableHead>
+              <TableHead className="text-right">{tr('Clock')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -83,10 +84,10 @@ export function TimingTable({ data }: { data: RunData }): ReactElement {
               <LinkLine link={r.m.link} />
             </div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-              <Item label="Phases started">{r.phases}</Item>
-              <Item label="Clock">{r.clock}</Item>
-              <Item label="Start, typical">{r.typical}</Item>
-              <Item label="Start, worst">{r.worst}</Item>
+              <Item label={tr('Phases started')}>{r.phases}</Item>
+              <Item label={tr('Clock')}>{r.clock}</Item>
+              <Item label={tr('Start, typical')}>{r.typical}</Item>
+              <Item label={tr('Start, worst')}>{r.worst}</Item>
             </dl>
           </li>
         ))}
@@ -111,7 +112,9 @@ function sqmText(s: RunSettings): string {
   const q = s.sqm.find((x) => x.enabled === '1');
   if (q === undefined) return 'Off';
   const rate = (kbit: number | null | undefined): string =>
-    kbit === null || kbit === undefined || kbit <= 0 ? 'not shaped' : `${formatNumber(kbit / 1000, kbit < 10000 ? 1 : 0)} Mbit/s`;
+    kbit === null || kbit === undefined || kbit <= 0
+      ? tr('not shaped')
+      : `${formatNumber(kbit / 1000, kbit < 10000 ? 1 : 0)} Mbit/s`;
   const how = [q.qdisc, q.script, q.use_mq === '1' ? 'one queue per CPU' : undefined]
     .filter((x) => x !== undefined && x !== null && x !== '')
     .join(', ');
@@ -121,7 +124,7 @@ function sqmText(s: RunSettings): string {
 const bands: Record<string, string> = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz', '60g': '60 GHz' };
 
 function wifiText(s: RunSettings): string {
-  if (s.wifi.length === 0) return 'None';
+  if (s.wifi.length === 0) return tr('None');
   return s.wifi
     .map((r) => {
       const parts = [
@@ -145,22 +148,27 @@ export function RunInfo({ data }: { data: RunData }): ReactElement {
   const ended = data.end;
   return (
     <section className="flex flex-col gap-4">
-      <h3 className="text-sm font-semibold">About the run</h3>
+      <h3 className="text-sm font-semibold">{tr('About the run')}</h3>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
         <Item label="Plan">
-          {m.schedule.name ?? 'Run'} · {String(m.schedule.phases.length)} phases, {clockText(m.schedule.length)}
-          {m.schedule.dry ? ' · rehearsal' : ''}
+          {trNodes(
+            '{0} · {1} phases, {2}{3}',
+            m.schedule.name ?? tr('Run'),
+            String(m.schedule.phases.length),
+            clockText(m.schedule.length),
+            m.schedule.dry ? tr(' · rehearsal') : '',
+          )}
         </Item>
-        <Item label="Started">
+        <Item label={tr('Started')}>
           {started.toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}
-          {m.coordinator !== null && m.coordinator !== undefined && ` by ${m.coordinator}`}
+          {m.coordinator !== null && m.coordinator !== undefined && tr(' by {0}', m.coordinator)}
         </Item>
-        <Item label="Ended">
+        <Item label={tr('Ended')}>
           {ended === null
-            ? 'Not recorded'
+            ? tr('Not recorded')
             : ended.reason === 'completed'
-              ? `On schedule, after ${clockText(ended.at - m.t0)}`
-              : `Early, after ${clockText(Math.max(0, ended.at - m.t0))}: ${ended.reason}`}
+              ? tr('On schedule, after {0}', clockText(ended.at - m.t0))
+              : tr('Early, after {0}: {1}', clockText(Math.max(0, ended.at - m.t0)), ended.reason)}
         </Item>
         <Item label="Router">
           {s.model === null && s.firmware === null
@@ -168,30 +176,40 @@ export function RunInfo({ data }: { data: RunData }): ReactElement {
             : [s.model, s.firmware].filter((x) => x !== undefined && x !== null).join(' · ')}
         </Item>
         <Item label="Smart Queue">{sqmText(s)}</Item>
-        <Item label="Flow offloading">
+        <Item label={tr('Flow offloading')}>
           {s.firewall.flow_offloading === '1'
-            ? `On${s.firewall.flow_offloading_hw === '1' ? ', in hardware too' : ''}; for bridged traffic ${onOff(s.firewall.flow_offloading_bridge)}`
-            : 'Off'}
+            ? tr(
+                'On{0}; for bridged traffic {1}',
+                s.firewall.flow_offloading_hw === '1' ? tr(', in hardware too') : '',
+                onOff(s.firewall.flow_offloading_bridge),
+              )
+            : tr('Off')}
         </Item>
-        <Item label="Wi-Fi">{wifiText(s)}</Item>
+        <Item label={tr('Wi-Fi')}>{wifiText(s)}</Item>
         <Item label="DNS">
           {data.dns.upstream === 'dnsproxy'
-            ? 'Encrypted: dnsmasq passes lookups to dnsproxy'
+            ? tr('Encrypted: dnsmasq passes lookups to dnsproxy')
             : data.dns.upstream === 'server'
-              ? 'Plain: dnsmasq passes lookups to its server'
+              ? tr('Plain: dnsmasq passes lookups to its server')
               : '—'}
           {s.dns !== undefined && s.dns !== null && (
-            <span className="block text-xs text-muted-foreground">DNS page’s mode: {s.dns}</span>
+            <span className="block text-xs text-muted-foreground">
+              {tr('DNS page’s mode:')} {s.dns}
+            </span>
           )}
         </Item>
-        <Item label="The bench’s own cost">
+        <Item label={tr('The bench’s own cost')}>
           {self.length === 0
             ? '—'
-            : `${pct(self.reduce((a, b) => a + b, 0) / self.length)} of a core on average, ${pct(Math.max(...self))} at most`}
+            : tr(
+                '{0} of a core on average, {1} at most',
+                pct(self.reduce((a, b) => a + b, 0) / self.length),
+                pct(Math.max(...self)),
+              )}
           {cost.length > 0 && (
             <span className="block text-xs text-muted-foreground">
-              a sample took {formatNumber(percentile(cost, 0.5) ?? 0, 1)} ms typically
-              {scans.length > 0 && `, a connection scan ${formatNumber(percentile(scans, 0.5) ?? 0, 1)} ms`}
+              {tr('a sample took')} {formatNumber(percentile(cost, 0.5) ?? 0, 1)} {tr('ms typically')}
+              {scans.length > 0 && tr(', a connection scan {0} ms', formatNumber(percentile(scans, 0.5) ?? 0, 1))}
             </span>
           )}
         </Item>

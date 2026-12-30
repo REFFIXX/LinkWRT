@@ -1,3 +1,4 @@
+import { setMessageLanguage } from '@/lib/i18n';
 // The Guest Wi-Fi page's changes, from its settings: up to three networks, what
 // each kind starts with, where their addresses may go, and the parts each has
 // on the router (bridge, DHCP, zone, access points, speed limit, DNS intercept).
@@ -671,4 +672,22 @@ test('isIotNetwork distinguishes smart-home and IoT labels from guest networks',
   assert.equal(isIotNetwork('Guests'), false);
   assert.equal(isIotNetwork('Guest network 2'), false);
   assert.equal(isIotNetwork(undefined), false);
+});
+
+test('German display text never makes an implicit guest label a custom setting', async () => {
+  await setMessageLanguage('de');
+  try {
+    for (const [id, label] of [
+      ['guest', 'Guests'],
+      ['guest2', 'Guest network 2'],
+    ] as const) {
+      const f = form({ id, label });
+      assert.deepEqual(
+        toChanges(f, blankNet(f, data()), data()).filter((c) => c.config === 'milkflint'),
+        [],
+      );
+    }
+  } finally {
+    await setMessageLanguage('en');
+  }
 });

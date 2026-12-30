@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // "Why is it slow?": one answer, what helps, and the checks behind it. Every
 // number is one the router has already (Home's poll and Network Quality), so
 // opening this page puts nothing on the line. model.ts decides.
@@ -107,7 +108,9 @@ export function WhySlowPage(): ReactElement {
     [data],
   );
 
-  const header = <PageHeader title="Why Is It Slow?" description="One answer, from what the router sees right now." />;
+  const header = (
+    <PageHeader title={tr('Why Is It Slow?')} description={tr('One answer, from what the router sees right now.')} />
+  );
   if (data === undefined)
     return (
       <>
@@ -135,10 +138,10 @@ export function WhySlowPage(): ReactElement {
   const go = answer === undefined ? (measuring ? undefined : blind?.go) : answer.go;
 
   const hint = !wifi
-    ? 'If it is one website or one app, the reason is on their side. If it is one device on Wi-Fi, look at your access point.'
+    ? tr('If it is one website or one app, the reason is on their side. If it is one device on Wi-Fi, look at your access point.')
     : pick === ALL
-      ? 'If one device is slow, pick it above. If it is one website or one app, the reason is on their side.'
-      : 'If it is one website or one app, the reason is on their side. Look again at the moment it is slow.';
+      ? tr('If one device is slow, pick it above. If it is one website or one app, the reason is on their side.')
+      : tr('If it is one website or one app, the reason is on their side. Look again at the moment it is slow.');
 
   return (
     <>
@@ -146,14 +149,14 @@ export function WhySlowPage(): ReactElement {
       <div className="flex flex-col gap-4">
         {wifi && (
           <div className="flex max-w-sm flex-col gap-2">
-            <Label htmlFor={id}>What is slow?</Label>
+            <Label htmlFor={id}>{tr('What is slow?')}</Label>
             <Select value={gone ? ALL : pick} onValueChange={setPick}>
               <SelectTrigger id={id} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Everything</SelectItem>
-                <SelectItem value={CABLE}>A device on a cable</SelectItem>
+                <SelectItem value={ALL}>{tr('Everything')}</SelectItem>
+                <SelectItem value={CABLE}>{tr('A device on a cable')}</SelectItem>
                 {devices.map((c) => (
                   <SelectItem key={c.mac} value={c.mac}>
                     {deviceLabel(c.name)}
@@ -162,11 +165,13 @@ export function WhySlowPage(): ReactElement {
                 ))}
               </SelectContent>
             </Select>
-            {gone && <p className="text-sm text-muted-foreground">That device left the Wi-Fi. Here is everything else.</p>}
+            {gone && (
+              <p className="text-sm text-muted-foreground">{tr('That device left the Wi-Fi. Here is everything else.')}</p>
+            )}
           </div>
         )}
 
-        <Card role="status" aria-label="The answer">
+        <Card role="status" aria-label={tr('The answer')}>
           <CardContent className="flex gap-4">
             {state === 'unknown' && measuring ? (
               <LoaderCircleIcon className="size-8 shrink-0 animate-spin text-muted-foreground" />
@@ -177,10 +182,10 @@ export function WhySlowPage(): ReactElement {
               <h2 className="text-lg font-semibold tracking-tight text-pretty break-words">
                 {answer?.text ??
                   (measuring
-                    ? 'Nothing found so far. Still looking…'
+                    ? tr('Nothing found so far. Still looking…')
                     : blind === undefined
-                      ? 'Nothing here is slow right now.'
-                      : `Nothing found, but one thing is missing. ${blind.text}`)}
+                      ? tr('Nothing here is slow right now.')
+                      : tr('Nothing found, but one thing is missing. {0}', blind.text))}
               </h2>
               <p className="max-w-prose text-sm text-pretty text-muted-foreground">
                 {answer === undefined ? hint : answer.advice}
@@ -191,7 +196,7 @@ export function WhySlowPage(): ReactElement {
         </Card>
 
         <Card>
-          <CardHeading title="What was checked" />
+          <CardHeading title={tr('What was checked')} />
           <CardContent>
             <ul className="divide-y">
               {checks.map((c) => (

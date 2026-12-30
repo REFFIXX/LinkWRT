@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Internet over Wi-Fi: the router joins another Wi-Fi network (a phone, a
 // hotel, the neighbour) and uses it as an internet line. That is one wifi-iface
 // in client mode, on an interface with DHCP in the firewall's internet zone.
@@ -172,7 +173,7 @@ export function uplinkChanges(c: UplinkConfigs, d: UplinkDraft): UplinkResult {
     if (zone === undefined) {
       return {
         ok: false,
-        error: 'The firewall has no internet zone (wan), so the router would not be protected. Add it on Firewall first.',
+        error: tr('The firewall has no internet zone (wan), so the router would not be protected. Add it on Firewall first.'),
       };
     }
     changes.push({

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The fan of the router: the CPU temperatures, in °C, at which it goes to low,
 // medium, and high. The router checks them again (features/tuning/bin/fan.uc).
 import { z } from 'zod';
@@ -33,12 +34,12 @@ export function fanModeOf(temps: readonly number[], own: readonly number[]): str
 export function fanError(temps: readonly string[], own: readonly number[]): string | undefined {
   const least = Math.min(45, own[0] ?? 45);
   const n = temps.map((t) => (/^\d{2,3}$/.test(t) ? Number(t) : NaN));
-  if (n.length !== 3 || n.some((t) => Number.isNaN(t))) return 'Three whole numbers in °C.';
+  if (n.length !== 3 || n.some((t) => Number.isNaN(t))) return tr('Three whole numbers in °C.');
   const [low = 0, medium = 0, high = 0] = n;
-  if (low < least) return `Low starts at ${String(least)} °C or more.`;
+  if (low < least) return tr('Low starts at {0} °C or more.', String(least));
   const late = n.findIndex((t, i) => t > (own[i] ?? 0));
-  if (late >= 0) return `${FAN_SPEEDS[late] ?? ''} starts at ${String(own[late])} °C or less.`;
-  if (medium < low + 5 || high < medium + 5) return 'Each speed starts at least 5 °C above the one before.';
+  if (late >= 0) return tr('{0} starts at {1} °C or less.', FAN_SPEEDS[late] ?? '', String(own[late]));
+  if (medium < low + 5 || high < medium + 5) return tr('Each speed starts at least 5 °C above the one before.');
   return undefined;
 }
 
@@ -56,6 +57,6 @@ export async function saveFan(temps: readonly number[]): Promise<Fan> {
     { low, medium, high },
     z.object({ error: z.string().optional(), fan: fanSchema.nullish() }),
   );
-  if (r.fan === undefined || r.fan === null) throw new Error(ERRORS[r.error ?? ''] ?? 'The router could not change the fan.');
+  if (r.fan === undefined || r.fan === null) throw new Error(ERRORS[r.error ?? ''] ?? tr('The router could not change the fan.'));
   return r.fan;
 }

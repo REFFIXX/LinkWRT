@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Everything about one device, at #/clients/<mac>: how it is connected, the
 // data it used, a pause, its speed limit, the VPN, and what was blocked for it.
 import { ArrowLeftIcon, SquarePenIcon } from 'lucide-react';
@@ -58,8 +59,8 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
   return (
     <Card>
       <CardHeading
-        title="Speed limit"
-        action={<Badge variant={limited ? 'info' : 'outline'}>{limited ? 'Limited' : 'No limit'}</Badge>}
+        title={tr('Speed limit')}
+        action={<Badge variant={limited ? 'info' : 'outline'}>{limited ? tr('Limited') : tr('No limit')}</Badge>}
       />
       <CardContent className="flex flex-col gap-4">
         {there === false && (
@@ -88,7 +89,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
                   id={`limit-${way}`}
                   inputMode="decimal"
                   className="tabular"
-                  placeholder="No limit"
+                  placeholder={tr('No limit')}
                   value={form[way]}
                   disabled={saved === undefined || there === false}
                   aria-invalid={errors[way] !== undefined}
@@ -110,7 +111,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
               void save(changes);
             }}
           >
-            Save limit
+            {tr('Save limit')}
           </Button>
           {limited && !dirty && data !== undefined && (
             <Button
@@ -121,7 +122,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
                 void save(limitChanges(data, mac, { down: '', up: '' }));
               }}
             >
-              Remove limit
+              {tr('Remove limit')}
             </Button>
           )}
         </div>
@@ -135,7 +136,7 @@ function VpnCard({ device, busy, apply }: { device: Device; busy: boolean; apply
   const { mac, network } = device;
   const on = data !== undefined && throughVpn(data.form, mac, network);
   const other = data === undefined ? undefined : withVpn(data.form, mac, network, !on);
-  let text: ReactNode = 'Reading…';
+  let text: ReactNode = tr('Reading…');
   if (error !== undefined) text = errorMessage(error);
   else if (data !== undefined) {
     if (!data.exists) text = 'No VPN is set up.';
@@ -156,7 +157,7 @@ function VpnCard({ device, busy, apply }: { device: Device; busy: boolean; apply
           other !== undefined &&
           data !== undefined && (
             <Switch
-              aria-label="Send this device through the VPN"
+              aria-label={tr('Send this device through the VPN')}
               checked={on}
               disabled={busy}
               onCheckedChange={() => {
@@ -171,7 +172,7 @@ function VpnCard({ device, busy, apply }: { device: Device; busy: boolean; apply
       />
       <CardContent className="flex flex-col gap-2">
         <p className="text-sm">{text}</p>
-        <GoLink href={href('vpn-client')}>Send Through a VPN</GoLink>
+        <GoLink href={href('vpn-client')}>{tr('Send Through a VPN')}</GoLink>
       </CardContent>
     </Card>
   );
@@ -198,15 +199,15 @@ function ControlCard({ mac }: { mac: string }): ReactElement {
   const is = data?.is;
   return (
     <Card>
-      <CardHeading title="Internet access" />
+      <CardHeading title={tr('Internet access')} />
       <CardContent className="flex flex-col gap-3">
         <p className="text-sm" aria-live="polite">
           {data === undefined
             ? error === undefined
-              ? 'Reading…'
+              ? tr('Reading…')
               : errorMessage(error)
             : is === undefined
-              ? 'Always allowed: no schedule and no pause.'
+              ? tr('Always allowed: no schedule and no pause.')
               : `${is.who === undefined ? '' : `${is.who} · `}${is.text}${is.next === undefined ? '' : `. ${is.next}`}.`}
         </p>
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
@@ -219,7 +220,7 @@ function ControlCard({ mac }: { mac: string }): ReactElement {
                 run(() => resume([mac]));
               }}
             >
-              Resume
+              {tr('Resume')}
             </Button>
           ) : (
             <>
@@ -231,7 +232,7 @@ function ControlCard({ mac }: { mac: string }): ReactElement {
                   if (data !== undefined) run(() => pause([mac], data.status.now + 3600));
                 }}
               >
-                Pause for 1 hour
+                {tr('Pause for 1 hour')}
               </Button>
               <Button
                 size="sm"
@@ -241,12 +242,12 @@ function ControlCard({ mac }: { mac: string }): ReactElement {
                   run(() => pause([mac], null));
                 }}
               >
-                Pause until I resume
+                {tr('Pause until I resume')}
               </Button>
             </>
           )}
         </div>
-        <GoLink href={href('device-control', mac)}>Set a schedule</GoLink>
+        <GoLink href={href('device-control', mac)}>{tr('Set a schedule')}</GoLink>
       </CardContent>
     </Card>
   );
@@ -264,31 +265,31 @@ function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply:
   const sites = bySite(blocked.data ?? []);
   return (
     <>
-      <Answer columns={3} label="This device in short">
+      <Answer columns={3} label={tr('This device in short')}>
         <AnswerCell
-          title="Now"
+          title={tr('Now')}
           value={<Badge variant={device.online ? 'success' : 'outline'}>{device.online ? 'Online' : 'Offline'}</Badge>}
         >
           {formatLiveSpeed(device.down, device.up, formatBitrate) ??
-            (device.online ? 'No live speed for this device' : 'Not connected')}
+            (device.online ? tr('No live speed for this device') : tr('Not connected'))}
         </AnswerCell>
         <AnswerCell
-          title="Data this period"
+          title={tr('Data this period')}
           value={<Figure>{used.data === undefined ? '—' : formatBytes(used.data.down + used.data.up)}</Figure>}
-          action={<GoLink href={href('data-statistics', mac)}>Data usage</GoLink>}
+          action={<GoLink href={href('data-statistics', mac)}>{tr('Data usage')}</GoLink>}
         >
           {used.data === undefined
             ? used.error === undefined
-              ? 'Reading…'
-              : 'Data usage is not counted now'
-            : `${formatBytes(used.data.down)} down, ${formatBytes(used.data.up)} up`}
+              ? tr('Reading…')
+              : tr('Data usage is not counted now')
+            : tr('{0} down, {1} up', formatBytes(used.data.down), formatBytes(used.data.up))}
         </AnswerCell>
         <AnswerCell
-          title="Blocked lately"
+          title={tr('Blocked lately')}
           value={<Figure>{blocked.data === undefined ? '—' : formatNumber(blocked.data.length)}</Figure>}
-          action={<GoLink href={href('content-filtering')}>Content Filtering</GoLink>}
+          action={<GoLink href={href('content-filtering')}>{tr('Content Filtering')}</GoLink>}
         >
-          {sites.length === 0 ? 'Nothing' : `${formatNumber(sites.length)} ${sites.length === 1 ? 'site' : 'sites'}`}
+          {sites.length === 0 ? tr('Nothing') : `${formatNumber(sites.length)} ${sites.length === 1 ? 'site' : 'sites'}`}
         </AnswerCell>
       </Answer>
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -296,15 +297,17 @@ function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply:
         <LimitCard mac={mac} busy={busy} apply={apply} />
         <VpnCard device={device} busy={busy} apply={apply} />
         <Card>
-          <CardHeading title="Blocked sites" />
+          <CardHeading title={tr('Blocked sites')} />
           <CardContent>
             {blocked.error !== undefined && <p className="text-sm text-destructive">{errorMessage(blocked.error)}</p>}
             {blocked.data !== undefined && sites.length === 0 && (
-              <p className="text-sm text-muted-foreground">Nothing lately. AdGuard Home lists what it blocks when it is on.</p>
+              <p className="text-sm text-muted-foreground">
+                {tr('Nothing lately. AdGuard Home lists what it blocks when it is on.')}
+              </p>
             )}
             {sites.slice(0, 12).map((s) => (
               <InfoRow key={s.domain} label={s.domain}>
-                {formatNumber(s.count)} {s.count === 1 ? 'time' : 'times'}
+                {formatNumber(s.count)} {s.count === 1 ? tr('time') : 'times'}
               </InfoRow>
             ))}
           </CardContent>
@@ -339,11 +342,11 @@ export function DevicePage({
           <>
             <Button variant="outline" asChild>
               <a href={href('clients')}>
-                <ArrowLeftIcon /> All Devices
+                <ArrowLeftIcon /> {tr('All Devices')}
               </a>
             </Button>
             <Button variant="outline" onClick={onEdit}>
-              <SquarePenIcon /> Name and address
+              <SquarePenIcon /> {tr('Name and address')}
             </Button>
           </>
         }
@@ -352,28 +355,32 @@ export function DevicePage({
         <ApplyStatus state={state} />
         {router && <Shared key={device.mac} device={device} busy={state.phase === 'applying'} apply={apply} />}
         <Card>
-          <CardHeading title="Connection" />
+          <CardHeading title={tr('Connection')} />
           <CardContent>
-            <InfoRow label="Connected by">{connectionText(device, data.vlanLabels)}</InfoRow>
-            {device.network !== undefined && <InfoRow label="Network">{placeLabel(device.network, data.vlanLabels)}</InfoRow>}
-            <InfoRow label="Address">
-              {device.ip === undefined ? 'None yet' : <span className="font-mono">{device.ip}</span>}
+            <InfoRow label={tr('Connected by')}>{connectionText(device, data.vlanLabels)}</InfoRow>
+            {device.network !== undefined && (
+              <InfoRow label={tr('Network')}>{placeLabel(device.network, data.vlanLabels)}</InfoRow>
+            )}
+            <InfoRow label={tr('Address')}>
+              {device.ip === undefined ? tr('None yet') : <span className="font-mono">{device.ip}</span>}
             </InfoRow>
             {wifi !== undefined && (
               <>
                 <InfoRow label="Signal">
                   <SignalReading dbm={wifi.signal} snr={wifi.snr} empty="—" className="justify-end" />
                 </InfoRow>
-                <InfoRow label="Link speed">{wifi.rate === undefined ? '—' : formatBitrate(wifi.rate)}</InfoRow>
-                <InfoRow label="Connected for">{wifi.connected === undefined ? '—' : formatDuration(wifi.connected)}</InfoRow>
+                <InfoRow label={tr('Link speed')}>{wifi.rate === undefined ? '—' : formatBitrate(wifi.rate)}</InfoRow>
+                <InfoRow label={tr('Connected for')}>
+                  {wifi.connected === undefined ? '—' : formatDuration(wifi.connected)}
+                </InfoRow>
               </>
             )}
             {device.wired !== undefined && (
               <InfoRow label="Link speed">
-                {formatBitrate(device.wired.rate)} on <span className="font-mono">{device.wired.port}</span>
+                {trNodes('{0} on {1}', formatBitrate(device.wired.rate), <span className="font-mono">{device.wired.port}</span>)}
               </InfoRow>
             )}
-            <InfoRow label="First seen">{formatFirstSeen(device.firstSeen) ?? 'Not recorded yet'}</InfoRow>
+            <InfoRow label={tr('First seen')}>{formatFirstSeen(device.firstSeen) ?? tr('Not recorded yet')}</InfoRow>
           </CardContent>
         </Card>
       </div>

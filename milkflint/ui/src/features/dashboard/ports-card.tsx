@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The router's Ethernet ports, as LuCI's port status shows them: each one
 // with a link or not, its speed, and its traffic now; the WAN port first.
 // A port says which network it carries only when that isn't the usual (the
@@ -22,7 +23,7 @@ function shortSpeed(mbit: number): string {
 
 /** What the port carries, when it isn't what its label says. */
 function unusual(p: Port): string | undefined {
-  if (p.networks.length === 0) return 'Not used';
+  if (p.networks.length === 0) return tr('Not used');
   const usual = p.wan ? 'Internet' : 'LAN';
   return p.networks.length === 1 && p.networks[0] === usual ? undefined : p.networks.join(', ');
 }
@@ -60,7 +61,7 @@ function TinyCell({ p, icons }: { p: Port; icons: boolean }): ReactElement {
         aria-hidden="true"
         className={cn('max-w-full truncate text-xs tabular', p.half ? 'text-warning' : 'text-muted-foreground')}
       >
-        {!p.link ? 'No link' : p.mbit === undefined ? 'On' : shortSpeed(p.mbit)}
+        {!p.link ? tr('No link') : p.mbit === undefined ? tr('On') : shortSpeed(p.mbit)}
       </span>
     </li>
   );
@@ -82,14 +83,14 @@ function PortCell({ p, icons }: { p: Port; icons: boolean }): ReactElement {
         <span className="truncate text-sm font-medium">{p.label}</span>
         <span className={cn('truncate text-xs tabular', p.half ? 'text-warning' : 'text-muted-foreground')}>
           {!p.link ? (
-            'No link'
+            tr('No link')
           ) : p.mbit === undefined ? (
-            'Connected'
+            tr('Connected')
           ) : (
             <>
               <span className="@sm:hidden">{shortSpeed(p.mbit)}</span>
               <span className="hidden @sm:inline">{speedText(p.mbit)}</span>
-              {p.half && ', half'}
+              {p.half && tr(', half')}
             </>
           )}
         </span>
@@ -124,7 +125,7 @@ export function PortsCard({ d }: { d: Dashboard }): ReactElement {
   if (ports.length === 0) {
     return (
       <Widget>
-        <OffNote action={link}>The router didn’t say which Ethernet ports it has.</OffNote>
+        <OffNote action={link}>{tr('The router didn’t say which Ethernet ports it has.')}</OffNote>
       </Widget>
     );
   }
@@ -135,14 +136,14 @@ export function PortsCard({ d }: { d: Dashboard }): ReactElement {
       aside={link}
     >
       {tiny ? (
-        <ul aria-label="Ethernet ports" className="grid grid-cols-3 content-start gap-x-2 gap-y-1.5 px-5">
+        <ul aria-label={tr('Ethernet ports')} className="grid grid-cols-3 content-start gap-x-2 gap-y-1.5 px-5">
           {ports.map((p) => (
             <TinyCell key={p.device} p={p} icons={icons} />
           ))}
         </ul>
       ) : (
         <ul
-          aria-label="Ethernet ports"
+          aria-label={tr('Ethernet ports')}
           // all in a row from 48rem: as many columns as there are ports
           style={{ '--ports': ports.length } as CSSProperties}
           className="grid grid-cols-2 content-start gap-x-3 gap-y-3 px-5 @sm:grid-cols-3 @sm:gap-y-4 @3xl:grid-cols-[repeat(var(--ports),minmax(0,1fr))]"

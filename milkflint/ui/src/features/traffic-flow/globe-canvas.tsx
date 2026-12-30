@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOnScreen } from '@/hooks/use-on-screen';
 import { arcColor, buildArcs, homeOf, type TrafficArc, type TrafficMapProps } from './arcs';
@@ -498,7 +499,7 @@ export function GlobeCanvas({
 
   return (
     <MapFrame
-      hint="Drag to turn · Scroll to zoom · Click a dot for that country"
+      hint={tr('Drag to turn · Scroll to zoom · Click a dot for that country')}
       filtered={filtered}
       onClearFilters={onClearFilters}
       hover={hover}
@@ -506,7 +507,7 @@ export function GlobeCanvas({
       <canvas
         ref={canvasRef}
         className="block h-full w-full cursor-grab active:cursor-grabbing"
-        aria-label="Spinning 3D world globe showing live traffic flows"
+        aria-label={tr('Spinning 3D world globe showing live traffic flows')}
         onPointerDown={(e) => {
           const r = rotRef.current;
           r.dragging = true;

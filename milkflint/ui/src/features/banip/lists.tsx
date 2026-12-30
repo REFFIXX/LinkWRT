@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The banIP page's Lists tab: your allowlist (always let through, ahead of
 // every list) and your blocklist (always blocked, both ways), edited as
 // banIP's files are: one address, network, MAC address or domain name a
@@ -47,16 +48,29 @@ function download(name: string, text: string): void {
 
 const TEXT: Record<ListName, { title: string; description: string; empty: string; icon: typeof ShieldCheckIcon }> = {
   allowlist: {
-    title: 'Allowlist',
-    description: 'Addresses, networks, devices (MAC addresses) and domain names that no list blocks.',
-    empty:
-      'Nothing allowed yet. Add an address that a list blocks by mistake, or use Always allow in a lookup or on the Activity tab.',
+    get title(): string {
+      return tr('Allowlist');
+    },
+    get description(): string {
+      return tr('Addresses, networks, devices (MAC addresses) and domain names that no list blocks.');
+    },
+    get empty(): string {
+      return tr(
+        'Nothing allowed yet. Add an address that a list blocks by mistake, or use Always allow in a lookup or on the Activity tab.',
+      );
+    },
     icon: ShieldCheckIcon,
   },
   blocklist: {
-    title: 'Blocklist',
-    description: 'Always blocked, both ways. A device listed by MAC address loses its internet access (not the router’s pages).',
-    empty: 'Nothing on the blocklist yet. banIP’s log monitor also adds addresses that fail to sign in.',
+    get title(): string {
+      return tr('Blocklist');
+    },
+    get description(): string {
+      return tr('Always blocked, both ways. A device listed by MAC address loses its internet access (not the router’s pages).');
+    },
+    get empty(): string {
+      return tr('Nothing on the blocklist yet. banIP’s log monitor also adds addresses that fail to sign in.');
+    },
     icon: ShieldXIcon,
   },
 };
@@ -139,10 +153,14 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
           nothingChanged: false,
           note:
             r.pending === true
-              ? `Saved. With big lists loaded, the change takes a few seconds to apply (${String(r.added ?? 0)} to add, ${String(r.removed ?? 0)} to remove).`
+              ? tr(
+                  'Saved. With big lists loaded, the change takes a few seconds to apply ({0} to add, {1} to remove).',
+                  String(r.added ?? 0),
+                  String(r.removed ?? 0),
+                )
               : r.applied === true
-                ? `In effect now: ${String(r.added ?? 0)} added, ${String(r.removed ?? 0)} removed from the loaded lists.`
-                : 'Saved. banIP reads it at its next start.',
+                ? tr('In effect now: {0} added, {1} removed from the loaded lists.', String(r.added ?? 0), String(r.removed ?? 0))
+                : tr('Saved. banIP reads it at its next start.'),
         });
         load();
         onSaved();
@@ -169,7 +187,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
                 download(`banip.${list}.txt`, text);
               }}
             >
-              <DownloadIcon /> Export
+              <DownloadIcon /> {tr('Export')}
             </Button>
             {!tooBig && (
               <Button
@@ -179,7 +197,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
                   file.current?.click();
                 }}
               >
-                <UploadIcon /> Import
+                <UploadIcon /> {tr('Import')}
               </Button>
             )}
             <input
@@ -210,7 +228,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
               setState({ phase: 'applying' });
               listEntry(list, 'add', quick.trim()).then(
                 () => {
-                  setState({ phase: 'done', nothingChanged: false, note: 'Added and in effect.' });
+                  setState({ phase: 'done', nothingChanged: false, note: tr('Added and in effect.') });
                   setQuick('');
                   load();
                 },
@@ -225,9 +243,9 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
           }}
         >
           <Input
-            aria-label={`Add to the ${list}`}
+            aria-label={tr('Add to the {0}', list)}
             value={quick}
-            placeholder="Add an address, network, MAC address or domain name"
+            placeholder={tr('Add an address, network, MAC address or domain name')}
             spellCheck={false}
             className="min-w-0 flex-1 font-mono placeholder:font-sans"
             aria-invalid={quick.trim() !== '' && !quickOk}
@@ -236,7 +254,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
             }}
           />
           <Button type="submit" variant="outline" disabled={!quickOk}>
-            <PlusIcon /> Add
+            <PlusIcon /> {tr('Add')}
           </Button>
         </form>
         {quick.trim() !== '' && !quickOk && (
@@ -244,8 +262,9 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
         )}
         {tooBig ? (
           <p className="text-sm text-muted-foreground">
-            This list is too big to edit here ({formatNumber(Math.round(saved.length / 1024))} KB). Export it to look through it.
-            You can still add single entries above.
+            {tr('This list is too big to edit here (')}
+            {formatNumber(Math.round(saved.length / 1024))}{' '}
+            {tr('KB). Export it to look through it. You can still add single entries above.')}
           </p>
         ) : (
           <div className="flex h-80 overflow-hidden rounded-md border bg-card focus-within:ring-2 focus-within:ring-ring">
@@ -275,7 +294,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
               })}
             </div>
             <textarea
-              aria-label={`The ${list}, one entry a line`}
+              aria-label={tr('The {0}, one entry a line', list)}
               value={text}
               spellCheck={false}
               wrap="off"
@@ -301,17 +320,24 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
             .join(', ')
             .replace(/^$/, 'Empty')}
           {summary.managed > 0 &&
-            `. ${String(summary.managed)} belong to LinkWRT and banIP (your networks, the internet connection) and come back if you change them`}
+            tr(
+              '. {0} belong to LinkWRT and banIP (your networks, the internet connection) and come back if you change them',
+              String(summary.managed),
+            )}
           .
         </p>
         {problems.length > 0 && (
           <ul className="flex flex-col gap-1 text-xs text-destructive">
             {problems.slice(0, 5).map((p) => (
               <li key={p.line}>
-                Line {p.line}: {ENTRY_PROBLEMS[p.e.reason ?? 'unknown'] ?? 'banIP doesn’t accept this.'}
+                {trNodes(
+                  'Line {0}: {1}',
+                  p.line,
+                  ENTRY_PROBLEMS[p.e.reason ?? tr('unknown')] ?? tr('banIP doesn’t accept this.'),
+                )}
               </li>
             ))}
-            {problems.length > 5 && <li>And {problems.length - 5} more.</li>}
+            {problems.length > 5 && <li>{trNodes('And {0} more.', problems.length - 5)}</li>}
           </ul>
         )}
         {conflicts.length > 0 && (
@@ -319,15 +345,15 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
             {conflicts
               .slice(0, 3)
-              .map((x) => `${x.value} is on your own network (${x.iface})`)
+              .map((x) => tr('{0} is on your own network ({1})', x.value, x.iface))
               .join('; ')}
-            , so the router won’t save it.
+            {tr(', so the router won’t save it.')}
           </p>
         )}
         {dirty && (
           <div className="flex items-center justify-end gap-2 border-t pt-3">
             <p className="mr-auto text-xs text-muted-foreground">
-              {problems.length > 0 || conflicts.length > 0 ? 'Fix the marked lines to save.' : 'Not saved yet.'}
+              {problems.length > 0 || conflicts.length > 0 ? tr('Fix the marked lines to save.') : tr('Not saved yet.')}
             </p>
             <Button
               variant="ghost"
@@ -338,11 +364,11 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
                 setState({ phase: 'idle' });
               }}
             >
-              Discard
+              {tr('Discard')}
             </Button>
             <Button size="sm" disabled={state.phase === 'applying' || problems.length > 0 || conflicts.length > 0} onClick={save}>
               {state.phase === 'applying' && <LoaderCircleIcon className="animate-spin" />}
-              Save &amp; apply
+              {tr('Save & apply')}
             </Button>
           </div>
         )}
@@ -355,10 +381,10 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Import into the {list}</DialogTitle>
+            <DialogTitle>{trNodes('Import into the {0}', list)}</DialogTitle>
             <DialogDescription>
-              {formatNumber((importing ?? '').split('\n').filter((l) => l.trim() !== '').length)} lines. Add them to the list, or
-              replace it? Nothing is saved until you save.
+              {formatNumber((importing ?? '').split('\n').filter((l) => l.trim() !== '').length)}{' '}
+              {tr('lines. Add them to the list, or replace it? Nothing is saved until you save.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -369,7 +395,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
                 setImporting(undefined);
               }}
             >
-              Replace
+              {tr('Replace')}
             </Button>
             <Button
               onClick={() => {
@@ -380,7 +406,7 @@ function ListEditor({ list, c, onSaved }: { list: ListName; c: BanipConfig; onSa
                 setImporting(undefined);
               }}
             >
-              Add them
+              {tr('Add them')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -413,7 +439,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
         setState({
           phase: 'done',
           nothingChanged: false,
-          note: c.enabled === true ? 'banIP is loading its lists again.' : undefined,
+          note: c.enabled === true ? tr('banIP is loading its lists again.') : undefined,
         });
         onSaved();
       },
@@ -424,13 +450,13 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
   };
   return (
     <Card>
-      <CardHeading icon={ListChecksIcon} title="What the allowlist does" />
+      <CardHeading icon={ListChecksIcon} title={tr('What the allowlist does')} />
       <CardContent className="flex flex-col gap-2">
         <ApplyStatus state={state} />
         <div className="divide-y">
           <Field
             id="banip-autoallow"
-            label="Keep it up to date"
+            label={tr('Keep it up to date')}
             {...explain(
               'Adds your internet connection’s addresses and the addresses of allowlist domains at each update, so you don’t lock yourself out.',
               ['banip.global.ban_autoallowlist'],
@@ -447,7 +473,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
           </Field>
           <Field
             id="banip-uplink"
-            label="Your internet connection"
+            label={tr('Your internet connection')}
             {...explain(
               'Keeps your provider’s gateway or subnet from being blocked. Its whole subnet is the safest choice and banIP’s default.',
               ['banip.global.ban_autoallowuplink'],
@@ -465,16 +491,16 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="subnet">Its whole subnet</SelectItem>
-                <SelectItem value="ip">Its address only</SelectItem>
-                <SelectItem value="disable">Not added</SelectItem>
+                <SelectItem value="subnet">{tr('Its whole subnet')}</SelectItem>
+                <SelectItem value="ip">{tr('Its address only')}</SelectItem>
+                <SelectItem value="disable">{tr('Not added')}</SelectItem>
               </SelectContent>
             </Select>
           </Field>
           <Field
             id="banip-allowurl"
-            label="Allowlists from the internet"
-            hint="Web addresses of more lists to allow, e.g. a country’s networks in allowlist-only mode."
+            label={tr('Allowlists from the internet')}
+            hint={tr('Web addresses of more lists to allow, e.g. a country’s networks in allowlist-only mode.')}
           >
             <div className="flex flex-col gap-2">
               {urls.map((u) => (
@@ -490,7 +516,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
                       });
                     }}
                   >
-                    Remove
+                    {tr('Remove')}
                   </Button>
                 </div>
               ))}
@@ -519,14 +545,14 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
                   }}
                 />
                 <Button type="submit" variant="outline" disabled={!URL_RE.test(url)}>
-                  Add
+                  {tr('Add')}
                 </Button>
               </form>
             </div>
           </Field>
           <Field
             id="banip-only"
-            label="Allowlist only"
+            label={tr('Allowlist only')}
             {...explain(
               'Blocks the whole internet, both ways, except the entries on your allowlist. Turn it on only for a tightly locked-down router or set of devices.',
               ['banip.global.ban_allowlistonly'],
@@ -545,8 +571,10 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
           {only && (
             <Field
               id="banip-monitorallowed"
-              label="Watch allowed addresses too"
-              hint="The log monitor may block an attacker inside an allowed range. Your own allowlist entries are never blocked."
+              label={tr('Watch allowed addresses too')}
+              hint={tr(
+                'The log monitor may block an attacker inside an allowed range. Your own allowlist entries are never blocked.',
+              )}
             >
               <Switch
                 id="banip-monitorallowed"
@@ -566,11 +594,11 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
                 setO(saved);
               }}
             >
-              Discard
+              {tr('Discard')}
             </Button>
             <Button disabled={state.phase === 'applying'} onClick={save}>
               {state.phase === 'applying' && <LoaderCircleIcon className="animate-spin" />}
-              Save &amp; apply
+              {tr('Save & apply')}
             </Button>
           </div>
         )}
@@ -578,10 +606,11 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
       <Dialog open={confirmOnly} onOpenChange={setConfirmOnly}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Block everything but the allowlist?</DialogTitle>
+            <DialogTitle>{tr('Block everything but the allowlist?')}</DialogTitle>
             <DialogDescription>
-              Every device loses the internet, both ways, except for the addresses on your allowlist and its lists from the
-              internet. The router, its pages and WireGuard keep working.
+              {tr(
+                'Every device loses the internet, both ways, except for the addresses on your allowlist and its lists from the internet. The router, its pages and WireGuard keep working.',
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -591,7 +620,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
                 setConfirmOnly(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -600,7 +629,7 @@ function AllowOptions({ c, onSaved }: { c: BanipConfig; onSaved: () => void }): 
                 setConfirmOnly(false);
               }}
             >
-              Allowlist only
+              {tr('Allowlist only')}
             </Button>
           </DialogFooter>
         </DialogContent>

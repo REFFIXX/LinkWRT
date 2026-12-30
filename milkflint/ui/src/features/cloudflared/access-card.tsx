@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Signing in with Cloudflare Access: the switch, and the three settings the
 // router checks a pass against. None of them is a secret, so they are shown.
 import { CircleCheckIcon } from 'lucide-react';
@@ -49,14 +50,14 @@ export function AccessCard({
   return (
     <Card>
       <CardHeading
-        title="Sign in with Cloudflare Access"
-        description="Skip the sign-in page when you open LinkWRT through the tunnel."
-        action={<Badge variant={access.enabled ? 'success' : 'secondary'}>{access.enabled ? 'On' : 'Off'}</Badge>}
+        title={tr('Sign in with Cloudflare Access')}
+        description={tr('Skip the sign-in page when you open LinkWRT through the tunnel.')}
+        action={<Badge variant={access.enabled ? 'success' : 'secondary'}>{access.enabled ? tr('On') : tr('Off')}</Badge>}
       />
       <CardContent>
         <Field
           id="access-on"
-          label="Sign in without a password"
+          label={tr('Sign in without a password')}
           {...explain(
             'Anyone on the list below who has signed in to Cloudflare Access goes straight to LinkWRT. This only works through the tunnel. The router checks that the sign-in comes from your Cloudflare team, was issued for this application and has not expired. If any of that is wrong, or you are at home, you sign in with the admin password as usual. Signing out of LinkWRT also signs you out of Cloudflare Access, including your team’s other applications.',
             ['milkflint.cloudflared.access'],
@@ -76,7 +77,7 @@ export function AccessCard({
         <form onSubmit={(event) => void submit(event)}>
           <Field
             id="access-team"
-            label="Team domain"
+            label={tr('Team domain')}
             {...explain(
               'Your Zero Trust team’s address. It is in the Cloudflare dashboard under Zero Trust, Settings. The router downloads your team’s public keys from there.',
               ['milkflint.cloudflared.access_team'],
@@ -96,7 +97,7 @@ export function AccessCard({
           </Field>
           <Field
             id="access-aud"
-            label="Application Audience (AUD) tag"
+            label={tr('Application Audience (AUD) tag')}
             {...explain(
               'Identifies the Access application for this router. In the Cloudflare dashboard, go to Zero Trust, Access controls, Applications. Edit the application for this router and copy the tag from Additional settings. The tag is not secret. If you delete the application and create it again, it gets a new one.',
               ['milkflint.cloudflared.access_aud'],
@@ -108,7 +109,7 @@ export function AccessCard({
               autoCapitalize="none"
               spellCheck={false}
               value={aud ?? access.aud}
-              placeholder="64 letters and digits"
+              placeholder={tr('64 letters and digits')}
               onChange={(event) => {
                 setAud(event.target.value);
               }}
@@ -116,7 +117,7 @@ export function AccessCard({
           </Field>
           <Field
             id="access-emails"
-            label="Who can sign in"
+            label={tr('Who can sign in')}
             {...explain(
               'Email addresses, separated by commas. Everyone on this list gets full control of the router. They also have to pass your policy in Cloudflare, so a policy that is too open does not let anyone else in. Service tokens do not work here because they have no email address.',
               ['milkflint.cloudflared.access_email'],
@@ -135,15 +136,23 @@ export function AccessCard({
             />
             <div className="flex flex-wrap gap-2">
               <Button type="submit" size="sm" disabled={busy || !changed}>
-                Save
+                {tr('Save')}
               </Button>
             </div>
           </Field>
         </form>
         {access.enabled && access.has_keys && (
-          <Note tone="success" icon={<CircleCheckIcon />} title={`The router has the keys for ${access.team}`}>
+          <Note tone="success" icon={<CircleCheckIcon />} title={tr('The router has the keys for {0}', access.team)}>
             {access.last_time > 0 &&
-              `Last sign-in: ${access.last_email}, ${new Date(access.last_time * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}`}
+              tr(
+                'Last sign-in: {0}, {1}',
+                access.last_email,
+                new Date(access.last_time * 1000).toLocaleString(LOCALE, {
+                  dateStyle: 'medium',
+                  timeStyle: 'medium',
+                  hourCycle: 'h23',
+                }),
+              )}
           </Note>
         )}
       </CardContent>

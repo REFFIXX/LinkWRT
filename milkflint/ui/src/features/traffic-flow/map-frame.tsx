@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What is around the globe and the flat map: the colours, a hint, and a card for the dot under the mouse.
 import type { ReactElement, ReactNode } from 'react';
 import type { TrafficArc } from './arcs';
@@ -44,7 +45,7 @@ export function MapFrame({
           <span className="size-1.5 rounded-full bg-chart-4" /> DNS/VPN
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-destructive" /> Blocked probe
+          <span className="size-1.5 rounded-full bg-destructive" /> {tr('Blocked probe')}
         </span>
       </div>
 
@@ -57,7 +58,7 @@ export function MapFrame({
           className="absolute top-3 right-3 cursor-pointer rounded-full border border-primary/40 bg-popover/90 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
           onClick={onClearFilters}
         >
-          Show all ×
+          {tr('Show all ×')}
         </button>
       )}
 

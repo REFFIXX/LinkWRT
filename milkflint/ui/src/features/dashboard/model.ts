@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Home's figures that are worked out rather than read straight off the
 // router: the wired devices online, the responsiveness summary and its
 // chart's scale, the busiest devices, and the path from the internet to the
@@ -82,6 +83,8 @@ export interface Responsiveness {
   /** Over the last five minutes. */
   recent: ProbeSummary;
   state: { tone: Tone; label: string };
+  /** Keep diagnosis independent of the translated display text. */
+  slower?: boolean;
 }
 
 /** Pings in the last five minutes with fewer answers than this are too few to compare. */
@@ -100,20 +103,20 @@ export function responsiveness(all: readonly ProbeSample[], now: number): Respon
   const hour = summarize(hourSamples).probes.internet;
   const recent = summarize(recentSamples).probes.internet;
   const last = hourSamples[hourSamples.length - 1];
-  let state: Responsiveness['state'];
-  if (recentSamples.length === 0) state = { tone: 'info', label: 'Measuring' };
-  else if (recent.answered === 0) state = { tone: 'destructive', label: 'Not answering' };
-  else if (recent.loss > 0.02) state = { tone: 'warning', label: 'Losing pings' };
-  else if (
+  const slower =
+    recent.loss <= 0.02 &&
     recent.answered >= MIN_ROUNDS &&
     hour.answered >= 5 * MIN_ROUNDS &&
     recent.typical !== undefined &&
     hour.typical !== undefined &&
-    recent.typical > hour.typical * 1.5 + 5
-  )
-    state = { tone: 'warning', label: 'Slower than usual' };
-  else state = { tone: 'success', label: 'Steady' };
-  return { now: last === undefined ? undefined : last.internet, hour, recent, state };
+    recent.typical > hour.typical * 1.5 + 5;
+  let state: Responsiveness['state'];
+  if (recentSamples.length === 0) state = { tone: 'info', label: tr('Measuring') };
+  else if (recent.answered === 0) state = { tone: 'destructive', label: tr('Not answering') };
+  else if (recent.loss > 0.02) state = { tone: 'warning', label: 'Losing pings' };
+  else if (slower) state = { tone: 'warning', label: tr('Slower than usual') };
+  else state = { tone: 'success', label: tr('Steady') };
+  return { now: last === undefined ? undefined : last.internet, hour, recent, state, ...(slower ? { slower: true } : {}) };
 }
 
 /**
@@ -136,8 +139,8 @@ export const ms = (v: number): string => `${formatNumber(v, v < 10 ? 1 : 0)} ms`
 /** Times for the foot of a chart that ends now: "2 min ago" and "Now". */
 export function agoLabels(from: number, to: number, spanText: string): { t: number; label: string }[] {
   return [
-    { t: from, label: `${spanText} ago` },
-    { t: to, label: 'Now' },
+    { t: from, label: tr('{0} ago', spanText) },
+    { t: to, label: tr('Now') },
   ];
 }
 
@@ -372,7 +375,7 @@ function internetDelays(probe: PathInput['probe']): { delays: PathStep['delays']
     return { delays: [], lines: [`Ping ${ms(probe.internet)}; the gateway doesn’t answer pings`] };
   }
   return {
-    delays: [{ label: 'Past the gateway, adds about', value: ms(Math.max(0, probe.internet - probe.gateway)) }],
+    delays: [{ label: tr('Past the gateway, adds about'), value: ms(Math.max(0, probe.internet - probe.gateway)) }],
     lines: [`To the gateway ${ms(probe.gateway)}`],
   };
 }
@@ -416,7 +419,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
     const up = p.cake.find((c) => !c.download);
     const busy = Math.max(shapingShare(down), shapingShare(up)) >= SHAPING_BUSY;
     const limit = (c: (typeof p.cake)[number] | undefined): string =>
-      c?.bandwidth === undefined ? 'no limit' : formatBitrate(c.bandwidth);
+      c?.bandwidth === undefined ? tr('no limit') : formatBitrate(c.bandwidth);
     const peaks = [down, up].flatMap((c) =>
       c?.peakDelayUs === undefined ? [] : [`${delay(c.peakDelayUs)} ${c.download ? 'down' : 'up'}`],
     );
@@ -475,7 +478,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
     state: r.off === true ? 'off' : r.up ? 'ok' : 'down',
     status: r.off === true ? 'Off' : r.up ? 'On' : 'Down',
     delays: [],
-    figure: r.up ? { label: 'Devices', value: formatNumber(r.clients) } : undefined,
+    figure: r.up ? { label: tr('Devices'), value: formatNumber(r.clients) } : undefined,
     lines:
       r.off === true
         ? ['No network switched on']
@@ -493,7 +496,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
     state: p.lanUp ? 'ok' : 'down',
     status: p.lanUp ? 'On' : 'Down',
     delays: [],
-    figure: p.wired === undefined ? undefined : { label: 'Devices', value: formatNumber(p.wired) },
+    figure: p.wired === undefined ? undefined : { label: tr('Devices'), value: formatNumber(p.wired) },
     lines: p.lanUp ? [] : ['LAN down'],
   });
 

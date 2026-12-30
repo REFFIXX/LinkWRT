@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // A setting's explanation, split the way Field shows it: the first sentence
 // on the row, the rest behind "Why?" with the UCI options the control writes.
 import { SparklesIcon } from 'lucide-react';
@@ -8,7 +9,7 @@ import { splitHint } from '@/lib/hint';
 function uciLine(options: readonly string[]): ReactElement {
   return (
     <p className="text-muted-foreground">
-      {options.length === 1 ? 'UCI option: ' : 'UCI options: '}
+      {options.length === 1 ? tr('UCI option: ') : tr('UCI options: ')}
       {options.map((o, i) => (
         <span key={o}>
           {i > 0 && ', '}
@@ -24,7 +25,7 @@ function recommendedLine(value: string): ReactElement {
   return (
     <p className="inline-flex w-fit items-center gap-1.5 rounded-md border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
       <SparklesIcon className="size-3 shrink-0" />
-      <span>Recommended: {value}</span>
+      <span>{trNodes('Recommended: {0}', value)}</span>
     </p>
   );
 }

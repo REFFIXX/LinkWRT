@@ -1,3 +1,4 @@
+import { trNodes } from '@/lib/i18n';
 import type { ReactElement } from 'react';
 import { cn } from '@/lib/utils';
 import type { TrafficPort } from './api';
@@ -27,11 +28,11 @@ export function PortTreemap({ title, ports, tone, selectedPort, onSelectPort }: 
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between text-xs font-medium tracking-wider text-muted-foreground uppercase">
         <span>{title}</span>
-        <span className="font-mono tabular">{String(top.length)} active</span>
+        <span className="font-mono tabular">{trNodes('{0} active', String(top.length))}</span>
       </div>
       {top.length === 0 ? (
         <div className="flex h-28 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">
-          No active {tone.toUpperCase()} ports
+          {trNodes('No active {0} ports', tone.toUpperCase())}
         </div>
       ) : (
         <div className="flex min-h-28 flex-wrap gap-1.5">

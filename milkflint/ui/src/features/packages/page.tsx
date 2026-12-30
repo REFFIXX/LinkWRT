@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Native apk software manager: browse installed packages (with LinkWRT-pinned
 // core builds locked), search configured feeds, update indexes, and install or
 // remove non-core packages while blocking mismatched snapshot kmod-* packages.
@@ -53,8 +54,18 @@ type SearchPkg = z.output<typeof searchPkgSchema>;
 type TabId = 'installed' | 'search';
 
 const TABS: readonly { id: TabId; label: string }[] = [
-  { id: 'installed', label: 'Installed' },
-  { id: 'search', label: 'Install New' },
+  {
+    id: 'installed',
+    get label(): string {
+      return tr('Installed');
+    },
+  },
+  {
+    id: 'search',
+    get label(): string {
+      return tr('Install New');
+    },
+  },
 ];
 
 function loadInstalled(): Promise<InstalledPkg[]> {
@@ -84,9 +95,9 @@ export function PackagesPage(): ReactElement {
     setLog(undefined);
     try {
       const r = await call('milkflint.packages', 'update', {}, actionReplySchema);
-      setLog({ ok: r.ok, title: r.ok ? 'Package index updated' : 'Index update failed', output: r.output });
+      setLog({ ok: r.ok, title: r.ok ? tr('Package index updated') : tr('Index update failed'), output: r.output });
     } catch (e) {
-      setLog({ ok: false, title: 'Index update failed', output: errorMessage(e) });
+      setLog({ ok: false, title: tr('Index update failed'), output: errorMessage(e) });
     } finally {
       setBusy(undefined);
     }
@@ -126,9 +137,9 @@ export function PackagesPage(): ReactElement {
         ok: r.ok,
         title: r.ok
           ? kind === 'install'
-            ? `Installed ${name}`
-            : `Removed ${name}`
-          : `${kind === 'install' ? 'Install' : 'Remove'} failed for ${name}`,
+            ? tr('Installed {0}', name)
+            : tr('Removed {0}', name)
+          : tr('{0} failed for {1}', kind === 'install' ? tr('Install') : tr('Remove'), name),
         output: r.output,
       });
       if (r.ok) {
@@ -138,7 +149,7 @@ export function PackagesPage(): ReactElement {
         }
       }
     } catch (e) {
-      setLog({ ok: false, title: `${name} failed`, output: errorMessage(e) });
+      setLog({ ok: false, title: tr('{0} failed', name), output: errorMessage(e) });
     } finally {
       setBusy(undefined);
     }
@@ -147,8 +158,8 @@ export function PackagesPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Software & Packages"
-        description="Search, install, and remove extra packages."
+        title={tr('Software & Packages')}
+        description={tr('Search, install, and remove extra packages.')}
         actions={
           <Button
             variant="outline"
@@ -158,7 +169,7 @@ export function PackagesPage(): ReactElement {
             }}
           >
             <RefreshCwIcon className={cn(busy === 'update' && 'animate-spin')} />
-            Update index
+            {tr('Update index')}
           </Button>
         }
       />
@@ -166,12 +177,15 @@ export function PackagesPage(): ReactElement {
       <div className="flex flex-col gap-4">
         <Alert>
           <ShieldAlertIcon />
-          <AlertTitle>Kernel modules stay built into firmware</AlertTitle>
+          <AlertTitle>{tr('Kernel modules stay built into firmware')}</AlertTitle>
           <AlertDescription>
             <p>
-              Kernel packages (<code>kmod-*</code>) from public snapshots do not match this router’s kernel, so they are blocked.
-              Core packages patched by LinkWRT ({pinnedCount} pinned) are locked, so upgrades cannot break Wi-Fi or the web
-              interface.
+              {tr('Kernel packages (')}
+              <code>kmod-*</code>
+              {tr(
+                ') from public snapshots do not match this router’s kernel, so they are blocked. Core packages patched by LinkWRT (',
+              )}
+              {pinnedCount} {tr('pinned) are locked, so upgrades cannot break Wi-Fi or the web interface.')}
             </p>
           </AlertDescription>
         </Alert>
@@ -201,17 +215,17 @@ export function PackagesPage(): ReactElement {
           ) : (
             <Card className="pb-0">
               <CardHeading
-                title="Installed packages"
-                description={`${String((data ?? []).length)} installed · ${String(pinnedCount)} pinned by LinkWRT`}
+                title={tr('Installed packages')}
+                description={tr('{0} installed · {1} pinned by LinkWRT', String((data ?? []).length), String(pinnedCount))}
                 action={
                   <Input
                     value={filter}
                     onChange={(e) => {
                       setFilter(e.target.value);
                     }}
-                    placeholder="Filter installed…"
+                    placeholder={tr('Filter installed…')}
                     className="w-52"
-                    aria-label="Filter installed packages"
+                    aria-label={tr('Filter installed packages')}
                   />
                 }
               />
@@ -219,17 +233,17 @@ export function PackagesPage(): ReactElement {
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="pl-6">Package</TableHead>
+                      <TableHead className="pl-6">{tr('Package')}</TableHead>
                       <TableHead>Version</TableHead>
-                      <TableHead className="hidden md:table-cell">Size</TableHead>
-                      <TableHead className="pr-6 text-right">Action</TableHead>
+                      <TableHead className="hidden md:table-cell">{tr('Size')}</TableHead>
+                      <TableHead className="pr-6 text-right">{tr('Action')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filtered.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="px-6 py-8 text-center text-sm text-muted-foreground">
-                          No installed packages match “{filter.trim()}”.
+                          {trNodes('No installed packages match “{0}”.', filter.trim())}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -241,7 +255,7 @@ export function PackagesPage(): ReactElement {
                                 {pkg.name}
                                 {pkg.pinned && (
                                   <Badge variant="secondary" className="gap-1">
-                                    <LockIcon className="size-3" /> Pinned
+                                    <LockIcon className="size-3" /> {tr('Pinned')}
                                   </Badge>
                                 )}
                                 {pkg.is_kmod && <Badge variant="outline">Kernel</Badge>}
@@ -258,7 +272,7 @@ export function PackagesPage(): ReactElement {
                           <TableCell className="pr-6 text-right">
                             {pkg.locked ? (
                               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                                <LockIcon className="size-3" /> Locked
+                                <LockIcon className="size-3" /> {tr('Locked')}
                               </span>
                             ) : (
                               <Button
@@ -270,7 +284,7 @@ export function PackagesPage(): ReactElement {
                                 }}
                               >
                                 {busy === `remove:${pkg.name}` ? <LoaderCircleIcon className="animate-spin" /> : <Trash2Icon />}
-                                Remove
+                                {tr('Remove')}
                               </Button>
                             )}
                           </TableCell>
@@ -281,7 +295,7 @@ export function PackagesPage(): ReactElement {
                 </Table>
                 {filtered.length > 150 && (
                   <p className="border-t px-6 py-3 text-xs text-muted-foreground">
-                    Showing first 150 of {filtered.length} packages. Narrow the filter to see more.
+                    Showing first 150 of {filtered.length} {tr('packages. Narrow the filter to see more.')}
                   </p>
                 )}
               </div>
@@ -299,15 +313,15 @@ export function PackagesPage(): ReactElement {
           />
           <Card>
             <CardHeading
-              title="Install a package"
-              description="Searches OpenWrt’s apk feeds. If you find nothing, update the index first."
+              title={tr('Install a package')}
+              description={tr('Searches OpenWrt’s apk feeds. If you find nothing, update the index first.')}
             />
             <CardContent className="flex flex-col gap-4">
               <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => void runSearch(e)}>
                 <div className="min-w-60 flex-1">
                   <Field
                     id="pkg-search"
-                    label="Package name"
+                    label={tr('Package name')}
                     {...explain(
                       'Finds tools such as tcpdump, htop, or iperf3. Kernel modules (kmod-*) are shown as blocked.',
                       [],
@@ -329,23 +343,23 @@ export function PackagesPage(): ReactElement {
                 </div>
                 <Button type="submit" disabled={busy !== undefined || query.trim().length < 2}>
                   {busy === 'search' ? <LoaderCircleIcon className="animate-spin" /> : <SearchIcon />}
-                  Search
+                  {tr('Search')}
                 </Button>
               </form>
 
               {results !== undefined &&
                 (results.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    No matching packages found. Try updating the package index first.
+                    {tr('No matching packages found. Try updating the package index first.')}
                   </p>
                 ) : (
                   <div className="overflow-x-auto rounded-lg border">
                     <Table>
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
-                          <TableHead className="pl-4">Package</TableHead>
+                          <TableHead className="pl-4">{tr('Package')}</TableHead>
                           <TableHead>Version</TableHead>
-                          <TableHead className="pr-4 text-right">Action</TableHead>
+                          <TableHead className="pr-4 text-right">{tr('Action')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -355,8 +369,8 @@ export function PackagesPage(): ReactElement {
                               <div className="flex flex-col gap-0.5">
                                 <span className="flex items-center gap-2 font-mono text-xs font-medium break-all">
                                   {pkg.name}
-                                  {pkg.is_kmod && <Badge variant="warning">Kernel module blocked</Badge>}
-                                  {pkg.installed && <Badge variant="success">Installed</Badge>}
+                                  {pkg.is_kmod && <Badge variant="warning">{tr('Kernel module blocked')}</Badge>}
+                                  {pkg.installed && <Badge variant="success">{tr('Installed')}</Badge>}
                                 </span>
                                 {pkg.description !== '' && (
                                   <span className="line-clamp-2 text-xs text-muted-foreground">{pkg.description}</span>
@@ -368,13 +382,13 @@ export function PackagesPage(): ReactElement {
                             </TableCell>
                             <TableCell className="pr-4 text-right">
                               {pkg.installed ? (
-                                <span className="text-xs text-muted-foreground">Already installed</span>
+                                <span className="text-xs text-muted-foreground">{tr('Already installed')}</span>
                               ) : pkg.locked ? (
                                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                                  <LockIcon className="size-3" /> Locked
+                                  <LockIcon className="size-3" /> {tr('Locked')}
                                 </span>
                               ) : pkg.is_kmod ? (
-                                <span className="text-xs text-warning">Use firmware image</span>
+                                <span className="text-xs text-warning">{tr('Use firmware image')}</span>
                               ) : (
                                 <Button
                                   size="sm"
@@ -388,7 +402,7 @@ export function PackagesPage(): ReactElement {
                                   ) : (
                                     <DownloadIcon />
                                   )}
-                                  Install
+                                  {tr('Install')}
                                 </Button>
                               )}
                             </TableCell>
@@ -411,10 +425,10 @@ export function PackagesPage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove {confirmRemove}?</DialogTitle>
+            <DialogTitle>{trNodes('Remove {0}?', confirmRemove)}</DialogTitle>
             <DialogDescription>
-              This runs <code className="font-mono">apk del -- {confirmRemove}</code>. Services and scripts that depend on it stop
-              working until you reinstall it.
+              {tr('This runs')} <code className="font-mono">apk del -- {confirmRemove}</code>
+              {tr('. Services and scripts that depend on it stop working until you reinstall it.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -424,7 +438,7 @@ export function PackagesPage(): ReactElement {
                 setConfirmRemove(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -434,7 +448,7 @@ export function PackagesPage(): ReactElement {
                 if (name !== undefined) void act('remove', name);
               }}
             >
-              Remove package
+              {tr('Remove package')}
             </Button>
           </DialogFooter>
         </DialogContent>

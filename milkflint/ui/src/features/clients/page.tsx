@@ -1,3 +1,4 @@
+import { trNodes, tr } from '@/lib/i18n';
 // All devices: every device the router knows of, opening on how many are
 // online and how (Wi-Fi by band, or wired), then the list. A row opens the
 // device's side sheet: rename it, reserve its address, and the way to block
@@ -35,7 +36,7 @@ function DevicesAnswer({ counts }: { counts: DeviceCounts }): ReactElement {
         value={
           <>
             <Figure>{counts.online}</Figure>
-            {offline > 0 && <span className="text-sm text-muted-foreground tabular">of {counts.known}</span>}
+            {offline > 0 && <span className="text-sm text-muted-foreground tabular">{trNodes('of {0}', counts.known)}</span>}
           </>
         }
       >
@@ -43,14 +44,14 @@ function DevicesAnswer({ counts }: { counts: DeviceCounts }): ReactElement {
       </AnswerCell>
       {wifi && (
         <AnswerCell
-          title="Wi-Fi"
+          title={tr('Wi-Fi')}
           value={<Figure>{counts.wifi}</Figure>}
-          action={<GoLink href={href('wifi')}>Wi-Fi networks</GoLink>}
+          action={<GoLink href={href('wifi')}>{tr('Wi-Fi networks')}</GoLink>}
         >
-          {counts.bands.length === 0 ? undefined : counts.bands.map((b) => `${String(b.count)} on ${b.band}`).join(' · ')}
+          {counts.bands.length === 0 ? undefined : counts.bands.map((b) => tr('{0} on {1}', String(b.count), b.band)).join(' · ')}
         </AnswerCell>
       )}
-      <AnswerCell title="Wired" value={<Figure>{counts.wired}</Figure>} />
+      <AnswerCell title={tr('Wired')} value={<Figure>{counts.wired}</Figure>} />
     </Answer>
   );
 }
@@ -128,10 +129,12 @@ export function ClientsPage(): ReactElement {
     const device = data.devices.find((d) => d.mac === mac);
     return device === undefined ? (
       <>
-        <PageHeader title="Unknown device" status={<span className="font-mono">{mac}</span>} />
+        <PageHeader title={tr('Unknown device')} status={<span className="font-mono">{mac}</span>} />
         <Card className="items-start gap-3 px-5 py-6 text-sm">
-          <p className="text-muted-foreground">The router does not know this device now. It shows again when it reconnects.</p>
-          <GoLink href={href('clients')}>All Devices</GoLink>
+          <p className="text-muted-foreground">
+            {tr('The router does not know this device now. It shows again when it reconnects.')}
+          </p>
+          <GoLink href={href('clients')}>{tr('All Devices')}</GoLink>
         </Card>
       </>
     ) : (
@@ -154,7 +157,7 @@ export function ClientsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="All Devices" description="Open a device for its data, speed limit, VPN and schedule." />
+      <PageHeader title={tr('All Devices')} description={tr('Open a device for its data, speed limit, VPN and schedule.')} />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (
@@ -169,11 +172,11 @@ export function ClientsPage(): ReactElement {
               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="text-base font-semibold">
-                    Devices{' '}
+                    {tr('Devices')}{' '}
                     <span className="text-sm font-normal text-muted-foreground tabular">
                       {query.trim() === '' && activeFilter === 'all'
                         ? `· ${String(data.devices.length)}`
-                        : `· ${String(shown.length)} of ${String(data.devices.length)}`}
+                        : tr('· {0} of {1}', String(shown.length), String(data.devices.length))}
                     </span>
                   </h2>
                   <ImportDialog
@@ -192,8 +195,8 @@ export function ClientsPage(): ReactElement {
                   />
                   <Input
                     type="search"
-                    aria-label="Search devices"
-                    placeholder="Search name, IP or MAC"
+                    aria-label={tr('Search devices')}
+                    placeholder={tr('Search name, IP or MAC')}
                     value={query}
                     className="pl-9"
                     onChange={(e) => {
@@ -203,7 +206,7 @@ export function ClientsPage(): ReactElement {
                 </div>
               </div>
               {networkTabs.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by network">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr('Filter by network')}>
                   <Button
                     size="sm"
                     variant={activeFilter === 'all' ? 'default' : 'outline'}
@@ -211,7 +214,7 @@ export function ClientsPage(): ReactElement {
                       setNetFilter('all');
                     }}
                   >
-                    All networks
+                    {tr('All networks')}
                   </Button>
                   {networkTabs.map((n) => (
                     <Button
@@ -230,7 +233,7 @@ export function ClientsPage(): ReactElement {
               {shown.length > 0 ? (
                 <>
                   {online.length > 0 && (
-                    <section aria-label="Online devices" className="flex flex-col gap-2">
+                    <section aria-label={tr('Online devices')} className="flex flex-col gap-2">
                       <GroupHeading title="Online" count={online.length} />
                       <DevicesList
                         devices={online}
@@ -241,7 +244,7 @@ export function ClientsPage(): ReactElement {
                     </section>
                   )}
                   {offline.length > 0 && (
-                    <section aria-label="Offline devices" className="mt-2 flex flex-col gap-2">
+                    <section aria-label={tr('Offline devices')} className="mt-2 flex flex-col gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                         <GroupHeading title="Offline" count={offline.length} />
                         {clearable.length > 0 && (
@@ -253,12 +256,15 @@ export function ClientsPage(): ReactElement {
                               void clearOffline();
                             }}
                           >
-                            <EraserIcon /> Clear {clearable.length === 1 ? '1 device' : `${String(clearable.length)} devices`}
+                            <EraserIcon /> {tr('Clear')}{' '}
+                            {clearable.length === 1 ? tr('1 device') : tr('{0} devices', String(clearable.length))}
                           </Button>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        A cleared device comes back when it connects again. Devices with a name or a reserved address stay.
+                        {tr(
+                          'A cleared device comes back when it connects again. Devices with a name or a reserved address stay.',
+                        )}
                       </p>
                       {clearError !== undefined && <p className="text-sm text-destructive">{clearError}</p>}
                       <DevicesList
@@ -275,16 +281,21 @@ export function ClientsPage(): ReactElement {
                   {query.trim() === '' && activeFilter === 'all' ? (
                     <>
                       <p className="text-muted-foreground">
-                        No devices yet. They show up here when they {wifi && 'join the Wi-Fi or '}plug into a LAN port.
+                        No devices yet. They show up here when they {wifi && tr('join the Wi-Fi or ')}
+                        {tr('plug into a LAN port.')}
                       </p>
-                      {wifi && <GoLink href={href('wifi')}>Wi-Fi networks</GoLink>}
+                      {wifi && <GoLink href={href('wifi')}>{tr('Wi-Fi networks')}</GoLink>}
                     </>
                   ) : (
                     <>
                       <p className="text-muted-foreground">
                         {query.trim() !== ''
-                          ? `No device matches “${query.trim()}”${activeFilter !== 'all' ? ` in ${placeLabel(activeFilter, data.vlanLabels)}` : ''}.`
-                          : `No device on ${placeLabel(activeFilter, data.vlanLabels)}.`}
+                          ? tr(
+                              'No device matches “{0}”{1}.',
+                              query.trim(),
+                              activeFilter !== 'all' ? ` in ${placeLabel(activeFilter, data.vlanLabels)}` : '',
+                            )
+                          : tr('No device on {0}.', placeLabel(activeFilter, data.vlanLabels) ?? '')}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {query.trim() !== '' && (
@@ -295,7 +306,7 @@ export function ClientsPage(): ReactElement {
                               setQuery('');
                             }}
                           >
-                            <XIcon /> Clear the search
+                            <XIcon /> {tr('Clear the search')}
                           </Button>
                         )}
                         {activeFilter !== 'all' && (
@@ -306,7 +317,7 @@ export function ClientsPage(): ReactElement {
                               setNetFilter('all');
                             }}
                           >
-                            Show all networks
+                            {tr('Show all networks')}
                           </Button>
                         )}
                       </div>

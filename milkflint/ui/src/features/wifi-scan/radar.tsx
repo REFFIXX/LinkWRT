@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The radar: this router in the middle, the networks it heard around it.
 // The rim is a dial of channels, each band a sector of its own, so networks
 // on the same channel line up and the ones on this router's channels fall in
@@ -200,7 +201,10 @@ export function Radar({
         viewBox={`${String(-VIEW)} ${String(-VIEW)} ${String(2 * VIEW)} ${String(2 * VIEW)}`}
         className="absolute inset-0 size-full overflow-visible select-none"
         role="group"
-        aria-label={`Radar of ${String(blips.length)} nearby networks: the closer to the middle, the stronger the signal here`}
+        aria-label={tr(
+          'Radar of {0} nearby networks: the closer to the middle, the stronger the signal here',
+          String(blips.length),
+        )}
         onPointerLeave={() => {
           onFocus(undefined);
         }}
@@ -305,7 +309,13 @@ export function Radar({
                 )}
                 role="button"
                 tabIndex={0}
-                aria-label={`${name}, channel ${String(p.network.channel)}, covers ${coverLabel(p.network)}, ${p.network.signal === null ? 'signal unknown' : `${String(p.network.signal)} dBm`}`}
+                aria-label={tr(
+                  '{0}, channel {1}, covers {2}, {3}',
+                  name,
+                  String(p.network.channel),
+                  coverLabel(p.network),
+                  p.network.signal === null ? tr('signal unknown') : `${String(p.network.signal)} dBm`,
+                )}
                 aria-pressed={isFocused}
                 onPointerEnter={() => {
                   onFocus(p.network.bssid);
@@ -402,20 +412,20 @@ export function Radar({
           className="pointer-events-none absolute z-10 w-max max-w-60 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md bg-foreground px-2.5 py-1.5 text-xs text-background shadow-md"
           style={{ left: `${f(((tipAt.x + VIEW) / (2 * VIEW)) * 100)}%`, top: `${f(((tipAt.y + VIEW) / (2 * VIEW)) * 100)}%` }}
         >
-          <div className="truncate font-medium">{tip.network.ssid ?? 'Hidden network'}</div>
+          <div className="truncate font-medium">{tip.network.ssid ?? tr('Hidden network')}</div>
           <div className="tabular opacity-80">
-            Channel {tip.network.channel} · {tip.network.width} MHz · covers {coverLabel(tip.network)}
+            {trNodes('Channel {0} · {1} MHz · covers {2}', tip.network.channel, tip.network.width, coverLabel(tip.network))}
           </div>
           <div className="tabular opacity-80">
             {tip.network.signal === null
-              ? 'Signal unknown'
+              ? tr('Signal unknown')
               : `${String(tip.network.signal)} dBm, ${signalWord(tip.network.signal).toLowerCase()}`}{' '}
             · {securityOf(tip.network).label}
           </div>
           {tip.shares && (
             <div className="mt-0.5 flex items-center gap-1.5">
               <span className="size-1.5 rounded-full bg-primary" />
-              Overlaps your channels
+              {tr('Overlaps your channels')}
             </div>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // A band's radio, in the band's card under its network's fields: its Wi-Fi
 // mode, width, channel and power, then the rarely changed (a hidden name, a
 // random address, a forced cipher, beamforming), all shown; the card's foot
@@ -180,7 +181,7 @@ export function RadioFields({
         )}
         <Field
           id={id('mode')}
-          label="Wi-Fi mode"
+          label={tr('Wi-Fi mode')}
           {...explain(
             `${standard?.hint ?? 'Set outside this page.'} The newest standard the radio runs, and the oldest a device needs to join. In OpenWrt’s terms: ${htmode}${form.requireMode === '' ? '' : `, require_mode ${form.requireMode}`}.`,
             [`${radio}.htmode`, `${radio}.require_mode`],
@@ -208,8 +209,11 @@ export function RadioFields({
               ))}
               {standard === undefined && (
                 <SelectItem value={`${form.modePrefix}:${form.requireMode}`}>
-                  {form.modePrefix}
-                  {form.requireMode === '' ? '' : `, require_mode ${form.requireMode}`} (set elsewhere)
+                  {trNodes(
+                    '{0}{1} (set elsewhere)',
+                    form.modePrefix,
+                    form.requireMode === '' ? '' : `, require_mode ${form.requireMode}`,
+                  )}
                 </SelectItem>
               )}
             </SelectContent>
@@ -218,7 +222,7 @@ export function RadioFields({
         {form.modePrefix !== 'NOHT' && (
           <Field
             id={id('width')}
-            label="Channel width"
+            label={tr('Channel width')}
             {...explain(
               'Wider is faster, but narrower reaches further and meets less interference. On 2.4 GHz leave 20 MHz. On 5 GHz leave 80 MHz unless nearby networks crowd the channel.',
               [`${radio}.htmode`],
@@ -245,14 +249,16 @@ export function RadioFields({
                     {w} MHz
                   </SelectItem>
                 ))}
-                {!modeWidths.includes(form.width) && <SelectItem value={form.width}>{form.width} MHz (not allowed)</SelectItem>}
+                {!modeWidths.includes(form.width) && (
+                  <SelectItem value={form.width}>{trNodes('{0} MHz (not allowed)', form.width)}</SelectItem>
+                )}
               </SelectContent>
             </Select>
           </Field>
         )}
         <Field
           id={id('channel')}
-          label="Channel"
+          label={tr('Channel')}
           {...explain(
             form.band === '6g'
               ? block === undefined
@@ -279,12 +285,12 @@ export function RadioFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="auto">Auto</SelectItem>
+              <SelectItem value="auto">{tr('Auto')}</SelectItem>
               {channels.map((c) => (
                 <SelectItem key={c.mhz} value={String(c.channel)}>
                   {c.channel} ({(c.mhz / 1000).toFixed(3)} GHz)
                   {form.band === '6g' && isPsc6g(c.channel) ? ' · PSC' : ''}
-                  {dfs.has(c.mhz) ? ' · DFS, radar check' : ''}
+                  {dfs.has(c.mhz) ? tr(' · DFS, radar check') : ''}
                 </SelectItem>
               ))}
               {!hasCurrent && <SelectItem value={form.channel}>{form.channel}</SelectItem>}
@@ -295,7 +301,7 @@ export function RadioFields({
         {form.band === '5g' && (options?.dfs.length ?? 0) > 0 && (
           <Field
             id={id('dfs')}
-            label="Use radar channels (DFS)"
+            label={tr('Use radar channels (DFS)')}
             {...explain(
               'More channels, often quieter. The router first listens for radar for a minute or more, and moves away if radar appears. When off, Auto avoids these channels and they leave the channel list.',
               [`${radio}.acs_exclude_dfs`],
@@ -315,7 +321,7 @@ export function RadioFields({
         )}
         <Field
           id={id('txpower')}
-          label="Transmit power"
+          label={tr('Transmit power')}
           {...explain(
             limit === undefined
               ? 'Maximum allowed uses the highest power your country code and hardware permit. You can also choose a value up to 30 dBm (1000 mW). The driver and radio calibration still hold actual output to legal and hardware limits. You are responsible for complying with local regulations; LinkWRT takes no responsibility for radio power settings.'
@@ -337,26 +343,28 @@ export function RadioFields({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="max">Maximum allowed</SelectItem>
+                <SelectItem value="max">{tr('Maximum allowed')}</SelectItem>
                 {powers.map((d) => (
                   <SelectItem key={d} value={String(d)}>
                     {d} dBm ({Math.round(10 ** (d / 10))} mW)
-                    {limit !== undefined && d > limit ? ' · above country limit' : ''}
+                    {limit !== undefined && d > limit ? tr(' · above country limit') : ''}
                   </SelectItem>
                 ))}
                 {form.txpower !== '' && (savedPower === undefined || !powers.includes(savedPower)) && (
                   <SelectItem value={form.txpower}>
                     {form.txpower} dBm
                     {savedPower !== undefined ? ` (${String(Math.round(10 ** (savedPower / 10)))} mW)` : ''}
-                    {overLimit ? ' · above country limit' : ''}
+                    {overLimit ? tr(' · above country limit') : ''}
                   </SelectItem>
                 )}
               </SelectContent>
             </Select>
             {overLimit && (
               <p className="text-xs text-warning">
-                Above the {limit} dBm country limit. The driver and hardware calibration may still hold actual output lower. You
-                are responsible for complying with local regulations; LinkWRT assumes no liability for radio power settings.
+                {tr('Above the')} {limit}{' '}
+                {tr(
+                  'dBm country limit. The driver and hardware calibration may still hold actual output lower. You are responsible for complying with local regulations; LinkWRT assumes no liability for radio power settings.',
+                )}
               </p>
             )}
           </div>
@@ -370,7 +378,7 @@ export function RadioFields({
               <>
                 <Field
                   id={id('hidden')}
-                  label="Hide the network name"
+                  label={tr('Hide the network name')}
                   {...explain(
                     'Devices must type the name to join. Leave this off. Hiding the name does not keep the network safe.',
                     [`${iface}.hidden`],
@@ -386,7 +394,7 @@ export function RadioFields({
                 </Field>
                 <Field
                   id={id('custom-bssid')}
-                  label="Custom BSSID (MAC)"
+                  label={tr('Custom BSSID (MAC)')}
                   {...explain(
                     'Optional fixed hardware address (BSSID). Only the first byte may differ from this radio’s factory address, and no other network on the band may use it. Any other address is ignored so devices can still join. A saved “new address at each start” is cleared, because this radio cannot use one.',
                     [`${iface}.macaddr`],
@@ -399,7 +407,7 @@ export function RadioFields({
                       className="max-w-52 font-mono"
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder="Hardware default"
+                      placeholder={tr('Hardware default')}
                       value={form.customBssid ?? ''}
                       aria-invalid={bssidError !== undefined}
                       onChange={(e) => {
@@ -415,7 +423,7 @@ export function RadioFields({
                           set('customBssid', '');
                         }}
                       >
-                        Reset
+                        {tr('Reset')}
                       </Button>
                     )}
                   </div>
@@ -423,7 +431,7 @@ export function RadioFields({
               </>
             )}
             {iface !== undefined && ciphers.length > 0 && (
-              <Field id={id('cipher')} label="Encryption cipher" {...explain(cipherHint, [`${iface}.encryption`])}>
+              <Field id={id('cipher')} label={tr('Encryption cipher')} {...explain(cipherHint, [`${iface}.encryption`])}>
                 <Select
                   value={form.cipher === '' ? 'auto' : form.cipher}
                   onValueChange={(v) => {
@@ -434,14 +442,14 @@ export function RadioFields({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="auto">Auto (CCMP)</SelectItem>
+                    <SelectItem value="auto">{tr('Auto (CCMP)')}</SelectItem>
                     {ciphers.map((c) => (
                       <SelectItem key={c.value} value={c.value}>
                         {c.label}
                       </SelectItem>
                     ))}
                     {form.cipher !== '' && !ciphers.some((c) => c.value === form.cipher) && (
-                      <SelectItem value={form.cipher}>{cipher?.label ?? form.cipher} (set elsewhere)</SelectItem>
+                      <SelectItem value={form.cipher}>{trNodes('{0} (set elsewhere)', cipher?.label ?? form.cipher)}</SelectItem>
                     )}
                   </SelectContent>
                 </Select>
@@ -497,9 +505,9 @@ export function RadioFields({
       </div>
       {/* the card's foot: where the rest of the radio's settings are */}
       <p className="col-span-full self-end border-t pt-4 text-sm text-muted-foreground">
-        Airtime, wake schedules and more:{' '}
+        {tr('Airtime, wake schedules and more:')}{' '}
         <a href={href('wifi-driver')} className="font-medium link">
-          Wi-Fi Driver
+          {tr('Wi-Fi Driver')}
         </a>
       </p>
     </>

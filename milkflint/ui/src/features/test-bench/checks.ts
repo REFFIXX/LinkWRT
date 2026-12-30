@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The report's verdicts: each check grades one thing a run measured against
 // its thresholds (pass, warn, fail), notes something that isn't a fault
 // (info), or says why it couldn't be measured (skip). The thresholds are
@@ -28,23 +29,175 @@ export interface ThresholdDef {
 }
 
 export const THRESHOLDS = {
-  wanAdded: { label: 'Internet latency added under load', unit: 'ms', better: 'lower', pass: 15, warn: 30, step: 1 },
-  lanAdded: { label: 'Latency to the router added under load', unit: 'ms', better: 'lower', pass: 20, warn: 50, step: 1 },
-  spikes: { label: 'Latency spikes (p99 under load)', unit: 'ms', better: 'lower', pass: 100, warn: 250, step: 5 },
-  lanLoss: { label: 'Loss on the home network', unit: '%', better: 'lower', pass: 0.1, warn: 1, step: 0.1 },
-  sqmDelay: { label: 'Smart Queue delay with the line full', unit: 'ms', better: 'lower', pass: 10, warn: 20, step: 1 },
-  shaperReach: { label: 'Shaped rate reached', unit: '%', better: 'higher', pass: 85, step: 1 },
-  cpu: { label: 'Busiest core under load (p95)', unit: '%', better: 'lower', pass: 80, warn: 95, step: 1 },
-  squeeze: { label: 'softnet squeezes', unit: 'a second', better: 'lower', pass: 10, warn: 100, step: 1 },
-  ifDrops: { label: 'Interface and driver drops', unit: '% of packets', better: 'lower', pass: 0, warn: 0.1, step: 0.01 },
-  offload: { label: 'Established connections offloaded', unit: '%', better: 'higher', pass: 90, warn: 50, step: 1 },
-  wifiRetries: { label: 'Wi-Fi retries', unit: '% of frames', better: 'lower', pass: 10, warn: 25, step: 1 },
-  wifiFailed: { label: 'Wi-Fi frames that failed', unit: '%', better: 'lower', pass: 0.1, warn: 1, step: 0.1 },
-  wifiSignal: { label: 'Wi-Fi signal', unit: 'dBm', better: 'higher', pass: -67, warn: -75, step: 1 },
-  dnsCached: { label: 'DNS answers from the cache', unit: 'ms', better: 'lower', pass: 2, warn: 10, step: 0.5 },
-  dnsUpstream: { label: 'DNS lookups passed on', unit: 'ms', better: 'lower', pass: 150, warn: 400, step: 10 },
-  overhead: { label: 'The bench’s own CPU', unit: '% of a core', better: 'lower', pass: 2, warn: 5, step: 0.5 },
-  clock: { label: 'Clock sync uncertainty', unit: 'ms', better: 'lower', pass: 10, warn: 25, step: 1 },
+  wanAdded: {
+    get label(): string {
+      return tr('Internet latency added under load');
+    },
+    unit: 'ms',
+    better: 'lower',
+    pass: 15,
+    warn: 30,
+    step: 1,
+  },
+  lanAdded: {
+    get label(): string {
+      return tr('Latency to the router added under load');
+    },
+    unit: 'ms',
+    better: 'lower',
+    pass: 20,
+    warn: 50,
+    step: 1,
+  },
+  spikes: {
+    get label(): string {
+      return tr('Latency spikes (p99 under load)');
+    },
+    unit: 'ms',
+    better: 'lower',
+    pass: 100,
+    warn: 250,
+    step: 5,
+  },
+  lanLoss: {
+    get label(): string {
+      return tr('Loss on the home network');
+    },
+    unit: '%',
+    better: 'lower',
+    pass: 0.1,
+    warn: 1,
+    step: 0.1,
+  },
+  sqmDelay: {
+    get label(): string {
+      return tr('Smart Queue delay with the line full');
+    },
+    unit: 'ms',
+    better: 'lower',
+    pass: 10,
+    warn: 20,
+    step: 1,
+  },
+  shaperReach: {
+    get label(): string {
+      return tr('Shaped rate reached');
+    },
+    unit: '%',
+    better: 'higher',
+    pass: 85,
+    step: 1,
+  },
+  cpu: {
+    get label(): string {
+      return tr('Busiest core under load (p95)');
+    },
+    unit: '%',
+    better: 'lower',
+    pass: 80,
+    warn: 95,
+    step: 1,
+  },
+  squeeze: {
+    get label(): string {
+      return tr('softnet squeezes');
+    },
+    unit: 'a second',
+    better: 'lower',
+    pass: 10,
+    warn: 100,
+    step: 1,
+  },
+  ifDrops: {
+    get label(): string {
+      return tr('Interface and driver drops');
+    },
+    unit: '% of packets',
+    better: 'lower',
+    pass: 0,
+    warn: 0.1,
+    step: 0.01,
+  },
+  offload: {
+    get label(): string {
+      return tr('Established connections offloaded');
+    },
+    unit: '%',
+    better: 'higher',
+    pass: 90,
+    warn: 50,
+    step: 1,
+  },
+  wifiRetries: {
+    get label(): string {
+      return tr('Wi-Fi retries');
+    },
+    unit: '% of frames',
+    better: 'lower',
+    pass: 10,
+    warn: 25,
+    step: 1,
+  },
+  wifiFailed: {
+    get label(): string {
+      return tr('Wi-Fi frames that failed');
+    },
+    unit: '%',
+    better: 'lower',
+    pass: 0.1,
+    warn: 1,
+    step: 0.1,
+  },
+  wifiSignal: {
+    get label(): string {
+      return tr('Wi-Fi signal');
+    },
+    unit: 'dBm',
+    better: 'higher',
+    pass: -67,
+    warn: -75,
+    step: 1,
+  },
+  dnsCached: {
+    get label(): string {
+      return tr('DNS answers from the cache');
+    },
+    unit: 'ms',
+    better: 'lower',
+    pass: 2,
+    warn: 10,
+    step: 0.5,
+  },
+  dnsUpstream: {
+    get label(): string {
+      return tr('DNS lookups passed on');
+    },
+    unit: 'ms',
+    better: 'lower',
+    pass: 150,
+    warn: 400,
+    step: 10,
+  },
+  overhead: {
+    get label(): string {
+      return tr('The bench’s own CPU');
+    },
+    unit: '% of a core',
+    better: 'lower',
+    pass: 2,
+    warn: 5,
+    step: 0.5,
+  },
+  clock: {
+    get label(): string {
+      return tr('Clock sync uncertainty');
+    },
+    unit: 'ms',
+    better: 'lower',
+    pass: 10,
+    warn: 25,
+    step: 1,
+  },
 } as const satisfies Record<string, ThresholdDef>;
 
 export type ThresholdKey = keyof typeof THRESHOLDS;
@@ -139,17 +292,17 @@ const count = (n: number): string => formatNumber(n);
 function source(r: Pick<LatencyRow, 'member' | 'target'>, name: (id: string | null) => string): string {
   switch (r.target) {
     case 'router':
-      return `${name(r.member)}, to the router`;
+      return tr('{0}, to the router', name(r.member));
     case 'internet':
-      return `${name(r.member)}, to the internet`;
+      return tr('{0}, to the internet', name(r.member));
     case 'peers':
-      return `${name(r.member)}, to its peers`;
+      return tr('{0}, to its peers', name(r.member));
     case 'ping':
-      return `The router’s pings to ${name(r.member)}`;
+      return tr('The router’s pings to {0}', name(r.member));
     case 'wan':
-      return 'The router’s pings to its gateway';
+      return tr('The router’s pings to its gateway');
     case 'far':
-      return 'The router’s pings to the internet';
+      return tr('The router’s pings to the internet');
   }
 }
 
@@ -180,15 +333,16 @@ function addedCheck(
   why: string,
 ): Check {
   const base = { id, title, uses: [key], why };
-  if (!x.windows.some((w) => kinds.has(w.phase.kind))) return skip({ ...base, detail: 'The plan has no phase that loads it.' });
+  if (!x.windows.some((w) => kinds.has(w.phase.kind)))
+    return skip({ ...base, detail: tr('The plan has no phase that loads it.') });
   if (!x.windows.some((w) => w.phase.kind === 'idle'))
-    return skip({ ...base, detail: 'The plan has no idle phase to compare with.' });
+    return skip({ ...base, detail: tr('The plan has no idle phase to compare with.') });
   const found = x.rows
     .filter((r) => targets.includes(r.target) && !r.silent)
     .flatMap((r) =>
       r.phases.filter((p) => kinds.has(p.window.phase.kind) && p.added !== undefined).map((p) => ({ r, p, added: p.added ?? 0 })),
     );
-  if (found.length === 0) return skip({ ...base, detail: 'Nothing measured it both idle and under load.' });
+  if (found.length === 0) return skip({ ...base, detail: tr('Nothing measured it both idle and under load.') });
   const top = found.reduce((a, b) => (b.added > a.added ? b : a));
   // each device's (and the router's) worst
   const perWho = new Map<string, (typeof found)[number]>();
@@ -201,7 +355,13 @@ function addedCheck(
     ...base,
     status: grade(key, top.added, x.t),
     value: signed(top.added),
-    detail: `${source(top.r, x.name)}, in ${phaseName(top.p.window.phase)}: ${ms(top.r.idle.median ?? 0)} idle, ${ms(top.p.stats.p95 ?? 0)} at the 95th percentile.`,
+    detail: tr(
+      '{0}, in {1}: {2} idle, {3} at the 95th percentile.',
+      source(top.r, x.name),
+      phaseName(top.p.window.phase),
+      ms(top.r.idle.median ?? 0),
+      ms(top.p.stats.p95 ?? 0),
+    ),
     notes: [...perWho.values()].map((f) => `${source(f.r, x.name)}: ${signed(f.added)} (${phaseName(f.p.window.phase)})`),
   };
 }
@@ -209,20 +369,25 @@ function addedCheck(
 function spikes(x: Context): Check {
   const base = {
     id: 'spikes' as const,
-    title: 'Latency spikes',
+    title: tr('Latency spikes'),
     uses: ['spikes' as const],
     why: 'Short stalls you notice even when the typical figures are fine.',
   };
   const found = x.rows
     .filter((r) => !r.silent)
     .flatMap((r) => r.phases.filter((p) => p.stats.p99 !== undefined).map((p) => ({ r, p, p99: p.stats.p99 ?? 0 })));
-  if (found.length === 0) return skip({ ...base, detail: 'Nothing was measured under load.' });
+  if (found.length === 0) return skip({ ...base, detail: tr('Nothing was measured under load.') });
   const top = found.reduce((a, b) => (b.p99 > a.p99 ? b : a));
   return {
     ...base,
     status: grade('spikes', top.p99, x.t),
     value: ms(top.p99),
-    detail: `The 99th percentile: ${source(top.r, x.name)}, in ${phaseName(top.p.window.phase)} (at most ${ms(top.p.stats.max ?? top.p99)}).`,
+    detail: tr(
+      'The 99th percentile: {0}, in {1} (at most {2}).',
+      source(top.r, x.name),
+      phaseName(top.p.window.phase),
+      ms(top.p.stats.max ?? top.p99),
+    ),
     notes: [],
   };
 }
@@ -230,7 +395,7 @@ function spikes(x: Context): Check {
 function lanLoss(x: Context): Check {
   const base = {
     id: 'lan-loss' as const,
-    title: 'Loss on the home network',
+    title: tr('Loss on the home network'),
     uses: ['lanLoss' as const],
     why: 'Wi-Fi resends lost frames itself, so any loss seen here means a queue dropped packets.',
   };
@@ -256,7 +421,7 @@ function lanLoss(x: Context): Check {
     }
   }
   if (sources.length === 0)
-    return { ...skip({ ...base, detail: 'Not measured. No pings were answered and no devices were paired.' }), notes };
+    return { ...skip({ ...base, detail: tr('Not measured. No pings were answered and no devices were paired.') }), notes };
   const top = sources.reduce((a, b) => (b.lost / b.sent > a.lost / a.sent ? b : a));
   const share = top.lost / top.sent;
   return {
@@ -265,9 +430,9 @@ function lanLoss(x: Context): Check {
     value: pct(share),
     detail:
       top.lost === 0
-        ? `Nothing lost, of ${count(sources.reduce((a, s) => a + s.sent, 0))} probes and pings.`
-        : `The most: ${top.who}, ${count(top.lost)} of ${count(top.sent)} lost.`,
-    notes: [...sources.map((s) => `${s.who}: ${count(s.lost)} of ${count(s.sent)} lost`), ...notes],
+        ? tr('Nothing lost, of {0} probes and pings.', count(sources.reduce((a, s) => a + s.sent, 0)))
+        : tr('The most: {0}, {1} of {2} lost.', top.who, count(top.lost), count(top.sent)),
+    notes: [...sources.map((s) => tr('{0}: {1} of {2} lost', s.who, count(s.lost), count(s.sent))), ...notes],
   };
 }
 
@@ -290,14 +455,14 @@ const arrow = { down: '↓', up: '↑' } as const;
 function sqm(x: Context): Check {
   const base = {
     id: 'sqm' as const,
-    title: 'Smart Queue with the line full',
+    title: tr('Smart Queue with the line full'),
     uses: ['sqmDelay' as const],
     why: 'When the line is full, CAKE has to drop or mark packets to keep its queue near its target.',
   };
   const rates = shaper(x.data.meta.settings);
-  if (rates === undefined) return skip({ ...base, detail: 'Smart Queue is off.' });
+  if (rates === undefined) return skip({ ...base, detail: tr('Smart Queue is off.') });
   const dirs = wanDirections(x);
-  if (dirs.length === 0) return skip({ ...base, detail: 'The plan loads no internet traffic.' });
+  if (dirs.length === 0) return skip({ ...base, detail: tr('The plan loads no internet traffic.') });
   const statuses: Status[] = [];
   const values: string[] = [];
   const notes: string[] = [];
@@ -341,9 +506,9 @@ function sqm(x: Context): Check {
     value: values.length === 0 ? undefined : values.join(' · '),
     detail:
       values.length > 0
-        ? 'CAKE’s average delay while it sent at 90% of its rate or more, weighted by what each queue sent.'
+        ? tr('CAKE’s average delay while it sent at 90% of its rate or more, weighted by what each queue sent.')
         : status === 'info'
-          ? 'The line never came near the shaped rate, so Smart Queue wasn’t the limit.'
+          ? tr('The line never came near the shaped rate, so Smart Queue wasn’t the limit.')
           : 'The line was never full long enough to judge.',
     notes,
   };
@@ -352,14 +517,14 @@ function sqm(x: Context): Check {
 function shaperReach(x: Context): Check {
   const base = {
     id: 'shaper' as const,
-    title: 'Shaped rate reached',
+    title: tr('Shaped rate reached'),
     uses: ['shaperReach' as const],
     why: 'Shows whether the shaper, the line or a server was the limit.',
   };
   const rates = shaper(x.data.meta.settings);
-  if (rates === undefined) return skip({ ...base, detail: 'Smart Queue is off, so there’s no shaped rate to compare with.' });
+  if (rates === undefined) return skip({ ...base, detail: tr('Smart Queue is off, so there’s no shaped rate to compare with.') });
   const dirs = wanDirections(x);
-  if (dirs.length === 0) return skip({ ...base, detail: 'The plan loads no internet traffic.' });
+  if (dirs.length === 0) return skip({ ...base, detail: tr('The plan loads no internet traffic.') });
   const statuses: Status[] = [];
   const values: string[] = [];
   const notes: string[] = [];
@@ -388,8 +553,8 @@ function shaperReach(x: Context): Check {
     value: values.join(' · '),
     detail:
       status === 'info'
-        ? 'Below the shaped rate. Something else was the limit (the line, the server, a device or its link).'
-        : 'What CAKE sent, as a share of its shaped rate.',
+        ? tr('Below the shaped rate. Something else was the limit (the line, the server, a device or its link).')
+        : tr('What CAKE sent, as a share of its shaped rate.'),
     notes,
   };
 }
@@ -397,7 +562,7 @@ function shaperReach(x: Context): Check {
 function cpu(x: Context): Check {
   const base = {
     id: 'cpu' as const,
-    title: 'Router CPU',
+    title: tr('Router CPU'),
     uses: ['cpu' as const],
     why: 'Forwarding and CAKE run in softirqs. A fully busy core queues and drops packets.',
   };
@@ -410,7 +575,8 @@ function cpu(x: Context): Check {
   if (busiest.length === 0)
     return skip({
       ...base,
-      detail: ws.length === 0 ? 'The plan has no phase that loads the network.' : 'The router recorded nothing under load.',
+      detail:
+        ws.length === 0 ? tr('The plan has no phase that loads the network.') : tr('The router recorded nothing under load.'),
     });
   const warnAt = (x.t.cpu.warn ?? 95) / 100;
   let run = 0;
@@ -429,7 +595,11 @@ function cpu(x: Context): Check {
     ...base,
     status: pegged ? 'fail' : grade('cpu', p95 * 100, x.t),
     value: `${pct(p95)} (p95)`,
-    detail: `The busiest core each second under load: ${pct(p95)} at the 95th percentile, ${pct(Math.max(...busiest))} at most.`,
+    detail: tr(
+      'The busiest core each second under load: {0} at the 95th percentile, {1} at most.',
+      pct(p95),
+      pct(Math.max(...busiest)),
+    ),
     notes: pegged ? [`A core stayed at ${pct(warnAt)} or more for ${count(longest)} s in a row.`] : [],
   };
 }
@@ -452,13 +622,13 @@ function softnet(x: Context): Check {
       squeezed += c[2] ?? 0;
     }
   }
-  if (secs === 0) return skip({ ...base, detail: 'The router recorded nothing.' });
+  if (secs === 0) return skip({ ...base, detail: tr('The router recorded nothing.') });
   const rate = squeezed / secs;
   return {
     ...base,
     status: drops > 0 ? 'fail' : grade('squeeze', rate, x.t),
     value: `${count(drops)} dropped · ${formatNumber(rate, rate < 10 ? 1 : 0)} squeezes/s`,
-    detail: `Over the run: ${count(drops)} packets dropped from a backlog, ${count(squeezed)} squeezes.`,
+    detail: tr('Over the run: {0} packets dropped from a backlog, {1} squeezes.', count(drops), count(squeezed)),
     notes: [],
   };
 }
@@ -466,13 +636,13 @@ function softnet(x: Context): Check {
 function drops(x: Context): Check {
   const base = {
     id: 'drops' as const,
-    title: 'Interface and driver drops',
+    title: tr('Interface and driver drops'),
     uses: ['ifDrops' as const],
     why: 'Packets that were dropped or bad at an interface or its driver.',
   };
   const loaded = x.windows.filter((w) => LOAD_KINDS.has(w.phase.kind));
   const idle = x.windows.filter((w) => w.phase.kind === 'idle');
-  if (loaded.length === 0) return skip({ ...base, detail: 'The plan has no phase that loads the network.' });
+  if (loaded.length === 0) return skip({ ...base, detail: tr('The plan has no phase that loads the network.') });
   const sum = (ws: readonly PhaseWindow[]): { counts: Map<string, number[]>; secs: number } => {
     const counts = new Map<string, number[]>();
     let secs = 0;
@@ -515,7 +685,7 @@ function drops(x: Context): Check {
     if (bad > 0) notes.unshift(`${dev}: ${count(bad)} dropped or bad of ${count(p)} packets under load`);
     if (p > 0 && (top === undefined || bad / p > top.bad / top.packets)) top = { dev, bad, packets: p };
   }
-  if (top === undefined || packets === 0) return skip({ ...base, detail: 'The router recorded no packets under load.' });
+  if (top === undefined || packets === 0) return skip({ ...base, detail: tr('The router recorded no packets under load.') });
   const share = top.bad / top.packets;
   return {
     ...base,
@@ -523,8 +693,8 @@ function drops(x: Context): Check {
     value: top.bad === 0 ? 'none' : `${pct(share)} on ${top.dev}`,
     detail:
       top.bad === 0
-        ? 'No interface had dropped or bad packets under load.'
-        : `The most: ${top.dev}, ${count(top.bad)} of ${count(top.packets)} packets under load.`,
+        ? tr('No interface had dropped or bad packets under load.')
+        : tr('The most: {0}, {1} of {2} packets under load.', top.dev, count(top.bad), count(top.packets)),
     notes,
   };
 }
@@ -532,13 +702,13 @@ function drops(x: Context): Check {
 function offload(x: Context): Check {
   const base = {
     id: 'offload' as const,
-    title: 'Connections offloaded',
+    title: tr('Connections offloaded'),
     uses: ['offload' as const],
     why: 'Every packet of a connection that isn’t offloaded takes the slow path through the firewall.',
   };
-  if (x.data.meta.settings.firewall.flow_offloading !== '1') return skip({ ...base, detail: 'Flow offloading is off.' });
+  if (x.data.meta.settings.firewall.flow_offloading !== '1') return skip({ ...base, detail: tr('Flow offloading is off.') });
   const ws = x.windows.filter((w) => WAN_KINDS.has(w.phase.kind));
-  if (ws.length === 0) return skip({ ...base, detail: 'The plan loads no internet traffic.' });
+  if (ws.length === 0) return skip({ ...base, detail: tr('The plan loads no internet traffic.') });
   const per = new Map<string, [number, number]>();
   for (const l of x.data.router) {
     if (!inAny(l.t, ws) || l.ct_scan === null || l.ct_scan === undefined) continue;
@@ -552,21 +722,21 @@ function offload(x: Context): Check {
   }
   const off = [...per.values()].reduce((a, v) => a + v[0], 0);
   const est = [...per.values()].reduce((a, v) => a + v[1], 0);
-  if (est === 0) return skip({ ...base, detail: 'The scans found no established connections from the devices under load.' });
+  if (est === 0) return skip({ ...base, detail: tr('The scans found no established connections from the devices under load.') });
   const share = Math.min(1, off / est);
   return {
     ...base,
     status: grade('offload', share * 100, x.t),
     value: pct(share),
-    detail: 'Share of the devices’ established connections the router saw under load, without those to the router itself.',
-    notes: [...per].map(([id, [o, e]]) => `${x.name(id)}: ${count(o)} of ${count(e)}`),
+    detail: tr('Share of the devices’ established connections the router saw under load, without those to the router itself.'),
+    notes: [...per].map(([id, [o, e]]) => tr('{0}: {1} of {2}', x.name(id), count(o), count(e))),
   };
 }
 
 function wifi(x: Context): Check {
   const base = {
     id: 'wifi' as const,
-    title: 'Wi-Fi links',
+    title: tr('Wi-Fi links'),
     uses: ['wifiRetries' as const, 'wifiFailed' as const, 'wifiSignal' as const],
     why: 'Many retries or failed frames mean a weak or crowded link. A weak signal means a slow rate.',
   };
@@ -601,13 +771,14 @@ function wifi(x: Context): Check {
     notes.push(`${m.name}: ${text === '' ? 'no figures' : text}`);
     if (top === undefined || rank[st] > rank[top.status]) top = { status: st, text: `${m.name}: ${text}` };
   }
-  if (top === undefined) return skip({ ...base, detail: 'No device was on the router’s Wi-Fi.' });
+  if (top === undefined) return skip({ ...base, detail: tr('No device was on the router’s Wi-Fi.') });
   return {
     ...base,
     status: worst(statuses),
     value: top.text,
-    detail:
+    detail: tr(
       'Each Wi-Fi device’s link as the router saw it: retries and failed frames of those it sent under load, and its typical signal.',
+    ),
     notes,
   };
 }
@@ -620,9 +791,9 @@ function dns(x: Context): Check {
     why: 'Lookups that dnsmasq answers from its cache should take no time. Those it passes on take as long as its upstream.',
   };
   if (!x.windows.some((w) => w.phase.kind === 'dns' || w.phase.kind === 'household'))
-    return skip({ ...base, detail: 'The plan has no DNS or busy-household phase.' });
+    return skip({ ...base, detail: tr('The plan has no DNS or busy-household phase.') });
   const sites = routerSites(x.data.dns.lookups.filter((l) => l.t >= x.t0 && l.t < x.end));
-  if (sites.length === 0) return skip({ ...base, detail: 'The router’s own lookups didn’t run.' });
+  if (sites.length === 0) return skip({ ...base, detail: tr('The router’s own lookups didn’t run.') });
   const cached = siteMedian(sites.flatMap((s) => (s.fromCache.median === undefined ? [] : [s.fromCache.median])));
   const passed = siteMedian(sites.flatMap((s) => (s.cold.median === undefined ? [] : [s.cold.median])));
   const statuses: Status[] = [];
@@ -657,8 +828,12 @@ function dns(x: Context): Check {
       .join(' · '),
     detail:
       x.data.dns.via === 'adguardhome'
-        ? 'The router’s own lookups, which go through AdGuard Home and dnsmasq like your devices’. Typical over the sites, for a name in dnsmasq’s cache and a made-up name it had to pass on.'
-        : 'The router’s own lookups. Typical over the sites, for a name in dnsmasq’s cache and a made-up name it had to pass on.',
+        ? tr(
+            'The router’s own lookups, which go through AdGuard Home and dnsmasq like your devices’. Typical over the sites, for a name in dnsmasq’s cache and a made-up name it had to pass on.',
+          )
+        : tr(
+            'The router’s own lookups. Typical over the sites, for a name in dnsmasq’s cache and a made-up name it had to pass on.',
+          ),
     notes,
   };
 }
@@ -666,14 +841,14 @@ function dns(x: Context): Check {
 function overhead(x: Context): Check {
   const base = {
     id: 'overhead' as const,
-    title: 'The bench’s own cost',
+    title: tr('The bench’s own cost'),
     uses: ['overhead' as const],
     why: 'The recorder must not change what it measures.',
   };
   const shares = x.data.router.flatMap((l) =>
     l.self === undefined || l.t < x.t0 || l.t >= x.end ? [] : [l.self.reduce((a, b) => a + b, 0)],
   );
-  if (shares.length === 0) return skip({ ...base, detail: 'The router recorded nothing.' });
+  if (shares.length === 0) return skip({ ...base, detail: tr('The router recorded nothing.') });
   const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
   const peak = Math.max(...shares);
   // what the members' polls cost the router's web side
@@ -685,7 +860,7 @@ function overhead(x: Context): Check {
     ...base,
     status: grade('overhead', mean * 100, x.t),
     value: `${pct(mean)} of a core`,
-    detail: `The recorder, its pings and its DNS lookups: ${pct(mean)} of a core on average, ${pct(peak)} at most.`,
+    detail: tr('The recorder, its pings and its DNS lookups: {0} of a core on average, {1} at most.', pct(mean), pct(peak)),
     notes:
       webMean === undefined
         ? []
@@ -698,7 +873,7 @@ function overhead(x: Context): Check {
 function quality(x: Context): Check {
   const base = {
     id: 'quality' as const,
-    title: 'Data quality',
+    title: tr('Data quality'),
     uses: ['clock' as const],
     why: 'The figures need accurate device clocks and pages that stay open.',
   };
@@ -730,8 +905,9 @@ function quality(x: Context): Check {
     ...base,
     status: worst(statuses),
     value: `clock ±${ms(clock)}`,
-    detail:
+    detail: tr(
       'How far a device’s clock could be off at worst, and whether every device started its phases, stayed in front and kept in touch.',
+    ),
     notes,
   };
 }
@@ -747,7 +923,7 @@ export function runChecks(data: RunData, t: Thresholds): Check[] {
     end: run.ended?.at ?? run.end,
     windows: runWindows(run, data.meta.schedule.phases),
     rows: latencyRows(data),
-    name: (id) => (id === null ? 'The router' : (names.get(id) ?? id)),
+    name: (id) => (id === null ? tr('The router') : (names.get(id) ?? id)),
   };
   if (data.meta.schedule.dry) return [quality(x)];
   return [

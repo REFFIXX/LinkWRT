@@ -1,6 +1,7 @@
 import { RoomsPicture } from './rooms-picture';
 import { roomsOf, touched } from './rooms';
 import { EMPTY_PENDING } from './pending';
+import { tr } from '@/lib/i18n';
 import { EthernetPortIcon, LoaderCircleIcon, LockIcon, WifiIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { explain } from '@/components/explain';
@@ -17,11 +18,36 @@ import { speedText } from '../dashboard/ports';
 import { isGuestSsid, nextFreeSubnet, type PortBindMode, validateVlanDraft, type VlanDraft, type VlanState } from './model';
 
 const LEASE_OPTIONS = [
-  { value: '1h', label: '1 hour' },
-  { value: '4h', label: '4 hours' },
-  { value: '12h', label: '12 hours' },
-  { value: '1d', label: '1 day' },
-  { value: '7d', label: '1 week' },
+  {
+    value: '1h',
+    get label(): string {
+      return tr('1 hour');
+    },
+  },
+  {
+    value: '4h',
+    get label(): string {
+      return tr('4 hours');
+    },
+  },
+  {
+    value: '12h',
+    get label(): string {
+      return tr('12 hours');
+    },
+  },
+  {
+    value: '1d',
+    get label(): string {
+      return tr('1 day');
+    },
+  },
+  {
+    value: '7d',
+    get label(): string {
+      return tr('1 week');
+    },
+  },
 ] as const;
 
 function portModeOf(d: VlanDraft, device: string): PortBindMode {
@@ -150,20 +176,22 @@ export function VlanDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{draft.isNew ? 'Add VLAN network' : `Edit ${current?.label ?? draft.label}`}</DialogTitle>
+          <DialogTitle>{draft.isNew ? tr('Add VLAN network') : tr('Edit {0}', current?.label ?? draft.label)}</DialogTitle>
           <DialogDescription>
             {isMain
-              ? 'Gateway, DHCP pool, ports, and Wi-Fi of the Main Network (VLAN 1).'
-              : 'Each VLAN gets its own bridge, IP subnet, DHCP pool, and firewall zone. Untagged ports you pick leave their previous network.'}
+              ? tr('Gateway, DHCP pool, ports, and Wi-Fi of the Main Network (VLAN 1).')
+              : tr(
+                  'Each VLAN gets its own bridge, IP subnet, DHCP pool, and firewall zone. Untagged ports you pick leave their previous network.',
+                )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-5 py-2">
           <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
-            <Field id="vlan-label" label="Network name" error={errors.label}>
+            <Field id="vlan-label" label={tr('Network name')} error={errors.label}>
               <Input
                 id="vlan-label"
-                placeholder="Homelab Network"
+                placeholder={tr('Homelab Network')}
                 value={draft.label}
                 aria-invalid={errors.label !== undefined}
                 onChange={(e) => {
@@ -173,7 +201,7 @@ export function VlanDialog({
             </Field>
             <Field
               id="vlan-vid"
-              label="VLAN ID"
+              label={tr('VLAN ID')}
               {...explain(
                 isMain
                   ? 'Main Network uses untagged VLAN 1 on br-lan.'
@@ -198,7 +226,7 @@ export function VlanDialog({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="vlan-ip" label="Gateway IP" error={errors.ipaddr}>
+            <Field id="vlan-ip" label={tr('Gateway IP')} error={errors.ipaddr}>
               <Input
                 id="vlan-ip"
                 className="font-mono tabular"
@@ -211,7 +239,7 @@ export function VlanDialog({
                 }}
               />
             </Field>
-            <Field id="vlan-mask" label="Netmask" error={errors.netmask}>
+            <Field id="vlan-mask" label={tr('Netmask')} error={errors.netmask}>
               <Input
                 id="vlan-mask"
                 className="font-mono tabular"
@@ -227,15 +255,16 @@ export function VlanDialog({
           </div>
           {mainNotStatic && (
             <p className="-mt-3 text-xs text-muted-foreground">
-              Main Network uses {current.proto} addressing (Access Point mode). Change it on the Operating Mode page.
+              {tr('Main Network uses')} {current.proto}{' '}
+              {tr('addressing (Access Point mode). Change it on the Operating Mode page.')}
             </p>
           )}
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium">Physical Ethernet ports</span>
+              <span className="text-sm font-medium">{tr('Physical Ethernet ports')}</span>
               <span className="text-xs text-muted-foreground">
-                {allowTagged ? 'Click to cycle: Off → Untagged → Tagged' : 'Click to toggle access port binding'}
+                {allowTagged ? tr('Click to cycle: Off → Untagged → Tagged') : tr('Click to toggle access port binding')}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -253,9 +282,9 @@ export function VlanDialog({
                     aria-pressed={mode !== 'off'}
                     title={
                       p.isWan
-                        ? 'In use for an internet connection. Move that to another port first.'
+                        ? tr('In use for an internet connection. Move that to another port first.')
                         : owner !== undefined
-                          ? `Currently on ${owner.label}. Click to move it here.`
+                          ? tr('Currently on {0}. Click to move it here.', owner.label)
                           : p.label
                     }
                     onClick={() => {
@@ -286,9 +315,9 @@ export function VlanDialog({
                       {p.isWan
                         ? 'WAN'
                         : mode === 'untagged'
-                          ? 'Untagged'
+                          ? tr('Untagged')
                           : mode === 'tagged'
-                            ? `Tagged .${draft.vid}`
+                            ? tr('Tagged .{0}', draft.vid)
                             : p.maxMbit !== undefined
                               ? speedText(p.maxMbit).replace(' Gbit/s', 'G').replace(' Mbit/s', 'M')
                               : p.device}
@@ -301,7 +330,7 @@ export function VlanDialog({
             {errors.taggedPorts !== undefined && <p className="text-xs text-destructive">{errors.taggedPorts}</p>}
             {mainLockout && (
               <p role="alert" className="text-xs text-destructive">
-                Keep at least one port or Wi-Fi network on Main Network, or you lose access to LinkWRT.
+                {tr('Keep at least one port or Wi-Fi network on Main Network, or you lose access to LinkWRT.')}
               </p>
             )}
           </div>
@@ -309,10 +338,10 @@ export function VlanDialog({
           {state.ssids.length > 0 && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-medium">Wi-Fi networks</span>
+                <span className="text-sm font-medium">{tr('Wi-Fi networks')}</span>
                 {isMain && (
                   <span className="text-xs text-muted-foreground">
-                    To move a Wi-Fi network off Main Network, assign it to another VLAN instead.
+                    {tr('To move a Wi-Fi network off Main Network, assign it to another VLAN instead.')}
                   </span>
                 )}
               </div>
@@ -330,9 +359,9 @@ export function VlanDialog({
                       aria-pressed={active}
                       title={
                         guestLocked
-                          ? 'Guest Wi-Fi SSIDs are managed on the Guest Wi-Fi page.'
+                          ? tr('Guest Wi-Fi SSIDs are managed on the Guest Wi-Fi page.')
                           : lockedOnMain
-                            ? 'Assign this SSID to another VLAN to move it off Main Network.'
+                            ? tr('Assign this SSID to another VLAN to move it off Main Network.')
                             : undefined
                       }
                       onClick={() => {
@@ -348,7 +377,7 @@ export function VlanDialog({
                     >
                       {guestLocked ? <LockIcon className="size-3.5" /> : <WifiIcon className="size-3.5" />}
                       <span>{g.ssid}</span>
-                      {guestLocked && <Badge variant="outline">Guest Wi-Fi</Badge>}
+                      {guestLocked && <Badge variant="outline">{tr('Guest Wi-Fi')}</Badge>}
                       {g.bands.length > 0 && <Badge variant="outline">{g.bands.join('/')}</Badge>}
                     </button>
                   );
@@ -358,7 +387,11 @@ export function VlanDialog({
           )}
 
           <div className="divide-y rounded-lg border px-4">
-            <Field id="vlan-dhcp" label="DHCP server" hint="Assign IPv4 addresses automatically to devices on this network.">
+            <Field
+              id="vlan-dhcp"
+              label={tr('DHCP server')}
+              hint={tr('Assign IPv4 addresses automatically to devices on this network.')}
+            >
               <Switch
                 id="vlan-dhcp"
                 disabled={mainNotStatic}
@@ -370,7 +403,7 @@ export function VlanDialog({
             </Field>
             {draft.dhcpEnabled && (
               <div className="grid gap-3 py-3 sm:grid-cols-3">
-                <Field id="vlan-start" label="Pool start" error={errors.start}>
+                <Field id="vlan-start" label={tr('Pool start')} error={errors.start}>
                   <Input
                     id="vlan-start"
                     inputMode="numeric"
@@ -381,7 +414,7 @@ export function VlanDialog({
                     }}
                   />
                 </Field>
-                <Field id="vlan-limit" label="Pool size" error={errors.limit}>
+                <Field id="vlan-limit" label={tr('Pool size')} error={errors.limit}>
                   <Input
                     id="vlan-limit"
                     inputMode="numeric"
@@ -392,7 +425,7 @@ export function VlanDialog({
                     }}
                   />
                 </Field>
-                <Field id="vlan-lease" label="Lease time">
+                <Field id="vlan-lease" label={tr('Lease time')}>
                   <Select
                     value={draft.leasetime}
                     onValueChange={(v) => {
@@ -413,11 +446,15 @@ export function VlanDialog({
                 </Field>
                 <Field
                   id="vlan-dns"
-                  label={isMain ? 'DNS servers for this network' : 'DNS servers for this VLAN'}
+                  label={isMain ? tr('DNS servers for this network') : tr('DNS servers for this VLAN')}
                   hint={
                     isMain
-                      ? 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another VLAN, the firewall opens only port 53 of that server. This is the same setting as “Your devices’ DNS server” on the DNS page. It turns “Catch devices with their own DNS” off.'
-                      : 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another network of this router, the firewall opens only port 53 of that server. The DNS page then does not catch this VLAN’s lookups.'
+                      ? tr(
+                          'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another VLAN, the firewall opens only port 53 of that server. This is the same setting as “Your devices’ DNS server” on the DNS page. It turns “Catch devices with their own DNS” off.',
+                        )
+                      : tr(
+                          'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another network of this router, the firewall opens only port 53 of that server. The DNS page then does not catch this VLAN’s lookups.',
+                        )
                   }
                   error={errors.dnsServers}
                 >
@@ -437,7 +474,7 @@ export function VlanDialog({
 
             {!isMain && (
               <>
-                <Field id="vlan-internet" label="Internet access">
+                <Field id="vlan-internet" label={tr('Internet access')}>
                   <Switch
                     id="vlan-internet"
                     checked={draft.internetAccess}
@@ -446,7 +483,7 @@ export function VlanDialog({
                     }}
                   />
                 </Field>
-                <Field id="vlan-isolate" label="Isolate from other LANs">
+                <Field id="vlan-isolate" label={tr('Isolate from other LANs')}>
                   <Switch
                     id="vlan-isolate"
                     checked={draft.isolateFromLans}
@@ -457,7 +494,7 @@ export function VlanDialog({
                 </Field>
                 <Field
                   id="vlan-block-admin"
-                  label="Block router admin access"
+                  label={tr('Block router admin access')}
                   {...explain(
                     'Blocks SSH and the web interface from this VLAN. DHCP (UDP 67–68) and DNS (TCP/UDP 53) stay open.',
                     [],
@@ -474,7 +511,7 @@ export function VlanDialog({
                 </Field>
                 <Field
                   id="vlan-block-wan-subnet"
-                  label="Block WAN subnet"
+                  label={tr('Block WAN subnet')}
                   {...explain(
                     'Blocks this VLAN from private addresses beyond the WAN port (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16).',
                     [],
@@ -504,7 +541,7 @@ export function VlanDialog({
 
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </Button>
           <Button
             disabled={busy || hasErrors}
@@ -520,7 +557,7 @@ export function VlanDialog({
             }}
           >
             {busy && <LoaderCircleIcon className="animate-spin" />}
-            {busy ? 'Applying…' : draft.isNew ? 'Create VLAN' : 'Save VLAN'}
+            {busy ? tr('Applying…') : draft.isNew ? tr('Create VLAN') : tr('Save VLAN')}
           </Button>
         </DialogFooter>
       </DialogContent>

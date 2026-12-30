@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Import many DHCP reservations at once from a GL.iNet or OpenWrt dhcp file.
 import { FolderOpenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
 import { type ReactElement, useId, useRef, useState } from 'react';
@@ -80,7 +81,7 @@ export function ImportDialog({
           setOpen(true);
         }}
       >
-        <UploadIcon /> Import reservations
+        <UploadIcon /> {tr('Import reservations')}
       </Button>
       <Dialog
         open={open}
@@ -91,17 +92,17 @@ export function ImportDialog({
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Import DHCP reservations</DialogTitle>
+            <DialogTitle>{tr('Import DHCP reservations')}</DialogTitle>
             <DialogDescription>
-              A dhcp config from GL.iNet or OpenWrt, or a JSON list of mac, ip, and name.{' '}
+              {tr('A dhcp config from GL.iNet or OpenWrt, or a JSON list of mac, ip, and name.')}{' '}
               {ap
-                ? 'This is an access point, so the main router gives out the addresses. Only the names are used here.'
-                : `This LAN is ${routerIp}/${String(prefix)}.`}
+                ? tr('This is an access point, so the main router gives out the addresses. Only the names are used here.')
+                : tr('This LAN is {0}/{1}.', routerIp, String(prefix))}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <label htmlFor={fileId} className="text-sm font-medium">
-              DHCP file
+              {tr('DHCP file')}
             </label>
             <div className="flex min-w-0 items-center gap-3">
               <Button
@@ -110,9 +111,9 @@ export function ImportDialog({
                   picker.current?.click();
                 }}
               >
-                <FolderOpenIcon /> Choose file
+                <FolderOpenIcon /> {tr('Choose file')}
               </Button>
-              <span className="min-w-0 truncate text-sm text-muted-foreground">{fileName ?? 'No file chosen'}</span>
+              <span className="min-w-0 truncate text-sm text-muted-foreground">{fileName ?? tr('No file chosen')}</span>
             </div>
             <input
               ref={picker}
@@ -126,7 +127,7 @@ export function ImportDialog({
                 setFileName(file.name);
                 if (file.size > LIMIT) {
                   setRows(undefined);
-                  setError('That file is too large. Choose etc/config/dhcp from the backup.');
+                  setError(tr('That file is too large. Choose etc/config/dhcp from the backup.'));
                   return;
                 }
                 void file
@@ -135,7 +136,7 @@ export function ImportDialog({
                     const parsed = parseReservationText(text);
                     if (parsed.error !== undefined || parsed.hosts.length === 0) {
                       setRows(undefined);
-                      setError(parsed.error ?? 'No reservations with a MAC address and an IPv4 address were found.');
+                      setError(parsed.error ?? tr('No reservations with a MAC address and an IPv4 address were found.'));
                       return;
                     }
                     setError(undefined);
@@ -143,7 +144,7 @@ export function ImportDialog({
                   })
                   .catch(() => {
                     setRows(undefined);
-                    setError('Could not read that file.');
+                    setError(tr('Could not read that file.'));
                   });
               }}
             />
@@ -151,14 +152,17 @@ export function ImportDialog({
             {tally !== undefined && (
               <>
                 <p className="text-sm">
-                  {String(tally.fresh)} new, {String(tally.same)} already the same, {String(tally.conflict)} differ
-                  {tally.address > 0 ? `, ${String(tally.address)} use an address another device already has` : ''}.
+                  {String(tally.fresh)} {tr('new,')} {String(tally.same)} {tr('already the same,')} {String(tally.conflict)}{' '}
+                  differ
+                  {tally.address > 0 ? tr(', {0} use an address another device already has', String(tally.address)) : ''}.
                 </p>
                 {!ap && tally.outside > 0 && (
                   <Note tone="warning" icon={<TriangleAlertIcon />}>
-                    {String(tally.outside)} {tally.outside === 1 ? 'address is' : 'addresses are'} outside {routerIp}/
-                    {String(prefix)}. GL.iNet often uses 192.168.8.0/24. You can still import them, but they have no effect until
-                    the LAN matches.
+                    {String(tally.outside)} {tally.outside === 1 ? tr('address is') : tr('addresses are')} outside {routerIp}/
+                    {String(prefix)}
+                    {tr(
+                      '. GL.iNet often uses 192.168.8.0/24. You can still import them, but they have no effect until the LAN matches.',
+                    )}
                   </Note>
                 )}
                 {preview.length > 0 && (
@@ -172,7 +176,7 @@ export function ImportDialog({
                 )}
                 {tally.conflict > 0 && (
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <span id={`${fileId}-replace`}>Replace ones that differ</span>
+                    <span id={`${fileId}-replace`}>{tr('Replace ones that differ')}</span>
                     <Switch checked={replace} aria-labelledby={`${fileId}-replace`} onCheckedChange={setReplace} />
                   </div>
                 )}
@@ -181,7 +185,7 @@ export function ImportDialog({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={close}>
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               disabled={busy || rows === undefined || applying === 0}
@@ -189,11 +193,11 @@ export function ImportDialog({
                 if (rows === undefined) return;
                 void onApply(importChanges(rows, replace)).then((ok) => {
                   if (ok) close();
-                  else setError('The reservations were not applied. Check the status message above.');
+                  else setError(tr('The reservations were not applied. Check the status message above.'));
                 });
               }}
             >
-              Import {applying > 0 ? String(applying) : ''}
+              {tr('Import')} {applying > 0 ? String(applying) : ''}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The save bar with what the save will do above it, for a save with
 // consequences: on the Wi-Fi pages, which band's devices drop, have to join
 // again or lose Wi-Fi, this browser's device among them if it's on that band.
@@ -81,7 +82,7 @@ export function SaveArea({
                 setAsking(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"

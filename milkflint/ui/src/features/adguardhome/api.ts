@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { bcryptHash } from '@/lib/bcrypt';
 import { sharedCall } from '@/lib/shared-call';
@@ -145,8 +146,8 @@ export async function getLookups(search: string, blocked: boolean): Promise<{ it
       r.error === 'not_running'
         ? 'AdGuard Home isn’t running right now.'
         : r.error === 'search'
-          ? 'That search is too long.'
-          : 'AdGuard Home didn’t give its log. It may still be starting.',
+          ? tr('That search is too long.')
+          : tr('AdGuard Home didn’t give its log. It may still be starting.'),
     );
   }
   return { items: r.items ?? [], off: r.off === true };
@@ -180,7 +181,7 @@ const errors: Record<string, string> = {
 
 async function act(method: string, params: Record<string, unknown>): Promise<z.output<typeof resultSchema>> {
   const r = await call('milkflint.adguardhome', method, params, resultSchema);
-  if (r.error !== undefined) throw new Error(errors[r.error] ?? `The router couldn’t: ${r.error}.`);
+  if (r.error !== undefined) throw new Error(errors[r.error] ?? tr('The router couldn’t: {0}.', r.error));
   return r;
 }
 

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // AmneziaWG: WireGuard with its packets disguised, for networks that block
 // VPNs. A provider's .conf for it is WireGuard's with these fields more, and
 // network's protocol "amneziawg" (amneziawg-tools in the packages feed) takes
@@ -80,21 +81,22 @@ export function disguiseError(d: Disguise): string | undefined {
   for (const f of DISGUISE_FIELDS) {
     const v = d[f.option];
     if (v === undefined) continue;
-    if (!f.form.test(v) || v.length > 8192) return `Its ${f.name} isn’t a value AmneziaWG knows.`;
-    if (f.form === number && Number(v) > 65535) return `Its ${f.name} is too large.`;
+    if (!f.form.test(v) || v.length > 8192) return tr('Its {0} isn’t a value AmneziaWG knows.', f.name);
+    if (f.form === number && Number(v) > 65535) return tr('Its {0} is too large.', f.name);
     if (f.form === range) {
       const [lo, hi] = bounds(v);
-      if (lo > hi || hi > (/^awg_h\d$/.test(f.option) ? 4294967295 : 65535)) return `Its ${f.name} isn’t a range that works.`;
+      if (lo > hi || hi > (/^awg_h\d$/.test(f.option) ? 4294967295 : 65535))
+        return tr('Its {0} isn’t a range that works.', f.name);
     }
   }
   // the kernel tells the four kinds of packet apart by these
   const headers = [1, 2, 3, 4].map((n) => bounds(d[`awg_h${String(n)}`] ?? String(n)));
   if (headers.some(([lo, hi], i) => headers.some(([lo2, hi2], j) => j > i && lo <= hi2 && lo2 <= hi)))
-    return 'Its H1, H2, H3 and H4 overlap. Each has to be different.';
+    return tr('Its H1, H2, H3 and H4 overlap. Each has to be different.');
   if (d['awg_jmin'] !== undefined && d['awg_jmax'] !== undefined && Number(d['awg_jmin']) > Number(d['awg_jmax']))
-    return 'Its Jmin is larger than its Jmax.';
+    return tr('Its Jmin is larger than its Jmax.');
   if (d['awg_header_protection_key'] !== undefined && [1, 2, 3, 4].some((n) => Number(d[`awg_s${String(n)}`] ?? 0) < 12))
-    return 'Its HeaderProtectionKey needs S1, S2, S3 and S4 of 12 or more.';
+    return tr('Its HeaderProtectionKey needs S1, S2, S3 and S4 of 12 or more.');
   return undefined;
 }
 

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A page's own on/off, in one place on every page that has one: the page
 // header's actions, the state in words beside the switch, and what a save
 // will do while it differs from what's saved. (Smart Queue and Network
@@ -31,7 +32,7 @@ export function PowerSwitch({
         checked={on}
         disabled={disabled}
         onCheckedChange={onChange}
-        aria-label={`${name} on`}
+        aria-label={tr('{0} on', name)}
         aria-describedby={`${id}-state`}
       />
     </div>

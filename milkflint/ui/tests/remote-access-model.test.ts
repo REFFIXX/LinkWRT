@@ -1,3 +1,4 @@
+import { setMessageLanguage } from '@/lib/i18n';
 // The Remote access page's sections, from its settings: moving the tunnel,
 // the checks on its port and addresses, what each switch opens, and off
 // against Remove.
@@ -445,4 +446,13 @@ test('DNS servers are kept, and gone when cleared', () => {
   assert.deepEqual(toChanges(form(), data(form(), { present })), [
     { op: 'delete', config: 'milkflint', section: 'remote_access' },
   ]);
+});
+
+test('a peer without a name has a stable download name in German', async () => {
+  await setMessageLanguage('de');
+  try {
+    assert.equal(confFileName(peer({ name: '', ip: '10.0.0.2' })), 'Device-10.0.0.2.conf');
+  } finally {
+    await setMessageLanguage('en');
+  }
 });

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Networks & Radios: the country first (it decides what every band may do),
 // then one card per band with its network (on air now, name, password,
 // security, QR code) and its radio together, the Multi-Link (MLO) network
@@ -55,16 +56,16 @@ function WifiOffNotice({ forms, onTurnOn }: { forms: readonly RadioForm[]; onTur
   return (
     <Alert variant="info">
       <WifiOffIcon />
-      <AlertTitle>{turningOn ? 'Wi-Fi turns on when you save' : 'Wi-Fi is off'}</AlertTitle>
+      <AlertTitle>{turningOn ? tr('Wi-Fi turns on when you save') : tr('Wi-Fi is off')}</AlertTitle>
       <AlertDescription className="gap-3">
         {turningOn ? (
-          <p>Every band is on below. Check each one’s network name and password, then save.</p>
+          <p>{tr('Every band is on below. Check each one’s network name and password, then save.')}</p>
         ) : (
           <>
-            <p>Your Wi-Fi network is off on every band. Turn it on, give it a name and a password, and save.</p>
+            <p>{tr('Your Wi-Fi network is off on every band. Turn it on, give it a name and a password, and save.')}</p>
             <Button size="sm" onClick={onTurnOn}>
               <WifiIcon />
-              Turn on Wi-Fi
+              {tr('Turn on Wi-Fi')}
             </Button>
           </>
         )}
@@ -146,14 +147,18 @@ export function WifiPage(): ReactElement {
       ? undefined
       : allOff
         ? {
-            title: 'Turn off Wi-Fi?',
-            description:
+            title: tr('Turn off Wi-Fi?'),
+            description: tr(
               'Every band turns off when you save. Devices on Wi-Fi lose their connection, this one too if it’s on Wi-Fi. Then only a cable reaches the router.',
+            ),
             action: 'Turn off Wi-Fi',
           }
         : {
-            title: `Turn off ${turningOff.join(' and ')}?`,
-            description: `Devices on ${turningOff.join(' and ')} lose Wi-Fi when you save, this one too if it’s connected there. It then reaches the router over another band or a cable.`,
+            title: tr('Turn off {0}?', turningOff.join(' and ')),
+            description: tr(
+              'Devices on {0} lose Wi-Fi when you save, this one too if it’s connected there. It then reaches the router over another band or a cable.',
+              turningOff.join(' and '),
+            ),
             action: `Turn off ${turningOff.join(' and ')}`,
           };
 
@@ -205,7 +210,10 @@ export function WifiPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Networks & Radios" description="Your Wi-Fi network on each band: its name, password and radio." />
+      <PageHeader
+        title={tr('Networks & Radios')}
+        description={tr('Your Wi-Fi network on each band: its name, password and radio.')}
+      />
       <div className="flex flex-col gap-4">
         {data !== undefined && data.forms.length > 0 && data.forms.every((f) => !f.enabled) && !data.mlo.enabled && (
           <WifiOffNotice
@@ -236,8 +244,8 @@ export function WifiPage(): ReactElement {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground"
               >
                 <span>
-                  Choose your Wi-Fi country below before you turn on Wi-Fi (now set to{' '}
-                  <span className="font-mono font-semibold">{country === '' ? 'GB' : country}</span> so 5 GHz can start).
+                  {tr('Choose your Wi-Fi country below before you turn on Wi-Fi (now set to')}{' '}
+                  <span className="font-mono font-semibold">{country === '' ? 'GB' : country}</span> {tr('so 5 GHz can start).')}
                 </span>
                 <Button
                   size="sm"
@@ -247,7 +255,7 @@ export function WifiPage(): ReactElement {
                     setCountryConfirmed(true);
                   }}
                 >
-                  {country === '' ? 'Use GB' : `Confirm ${country}`}
+                  {country === '' ? tr('Use GB') : tr('Confirm {0}', country)}
                 </Button>
               </div>
             )}

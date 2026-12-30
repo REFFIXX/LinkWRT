@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The disks on the USB ports, and the shares on them. Sharing is on while a share is active.
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -105,7 +106,7 @@ export function UsbSharePage(): ReactElement {
           // This also reads the disks at once.
           setWaitFor(undefined);
           if (status.state !== 'complete') return;
-          setMessage({ text: `${diskName({ model: '', ...status.disk })} is empty and ready.`, addTo: status.dev });
+          setMessage({ text: tr('{0} is empty and ready.', diskName({ model: '', ...status.disk })), addTo: status.dev });
           focusOn.current = diskTitleId({ name: status.dev });
         })
         .catch(() => undefined);
@@ -220,8 +221,9 @@ export function UsbSharePage(): ReactElement {
         { dev: disk.name, id: disk.id },
         z.object({ ok: z.boolean(), error: z.string().optional() }),
       );
-      if (res.error === 'busy') throw new Error('A disk format is still running.');
-      if (!res.ok && res.error !== 'in_use' && res.error !== 'changed') throw new Error(`Could not eject ${diskName(disk)}.`);
+      if (res.error === 'busy') throw new Error(tr('A disk format is still running.'));
+      if (!res.ok && res.error !== 'in_use' && res.error !== 'changed')
+        throw new Error(tr('Could not eject {0}.', diskName(disk)));
       setToast({ phase: 'idle' });
       if (res.error === 'changed') {
         // Read the disks again only after the person closes the message on the card.
@@ -246,9 +248,9 @@ export function UsbSharePage(): ReactElement {
         { key: disk.key },
         z.object({ ok: z.boolean(), error: z.string().optional() }),
       );
-      if (res.error === 'busy') throw new Error('A disk format is still running.');
+      if (res.error === 'busy') throw new Error(tr('A disk format is still running.'));
       if (res.error === 'changed') reload();
-      if (!res.ok) throw new Error(`Could not forget ${diskName(disk)}.`);
+      if (!res.ok) throw new Error(tr('Could not forget {0}.', diskName(disk)));
     });
   };
 
@@ -377,7 +379,11 @@ export function UsbSharePage(): ReactElement {
           shares={shares}
           onRemove={() => {
             const { account } = dialog;
-            changeNow('delete_account', { name: account }, { text: `The account ${account} is removed.`, focus: ACCOUNTS_TITLE });
+            changeNow(
+              'delete_account',
+              { name: account },
+              { text: tr('The account {0} is removed.', account), focus: ACCOUNTS_TITLE },
+            );
           }}
           onClose={closeDialog}
         />
@@ -404,7 +410,7 @@ export function UsbSharePage(): ReactElement {
               'share_delete',
               { section, accounts },
               {
-                text: `“${share.name}” is deleted. Its files are still on ${place?.name ?? 'the disk'}.`,
+                text: tr('“{0}” is deleted. Its files are still on {1}.', share.name, place?.name ?? tr('the disk')),
                 focus: on === undefined ? '' : diskTitleId(on),
               },
             );
@@ -416,11 +422,11 @@ export function UsbSharePage(): ReactElement {
     switch (dialog.action) {
       case 'connect':
         return (
-          <CardDialog open step={0} onClose={closeDialog} title={`Connect to “${share.name}”`}>
+          <CardDialog open step={0} onClose={closeDialog} title={tr('Connect to “{0}”', share.name)}>
             <Connect share={share} host={status.host} passwords={passwords} />
             <Actions>
               <Button className="border border-transparent" onClick={closeDialog}>
-                Close
+                {tr('Close')}
               </Button>
             </Actions>
           </CardDialog>
@@ -467,11 +473,11 @@ export function UsbSharePage(): ReactElement {
             status={status}
             onSame={() => {
               closeDialog();
-              setMessage({ text: 'Nothing changed.' });
+              setMessage({ text: tr('Nothing changed.') });
             }}
             onSave={async (request) => {
               const text =
-                share.paused === 0 ? 'Saved. Devices can connect again.' : 'Saved. The changes apply after you resume.';
+                share.paused === 0 ? tr('Saved. Devices can connect again.') : tr('Saved. The changes apply after you resume.');
               const refused = await change('share_save', { ...request }, { text, focus: shareTitleId(section) });
               if (refused !== '') return refused;
               closeDialog();
@@ -490,11 +496,11 @@ export function UsbSharePage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="USB Sharing"
+        title={tr('USB Sharing')}
         description={
           data !== undefined && connected.length + absent.length === 0
-            ? 'Connect a USB disk to share it with the devices in your home.'
-            : 'Share your disks with the devices in your home.'
+            ? tr('Connect a USB disk to share it with the devices in your home.')
+            : tr('Share your disks with the devices in your home.')
         }
       />
       <div className="flex flex-col gap-4">
@@ -509,14 +515,15 @@ export function UsbSharePage(): ReactElement {
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
                 {active.length > 0 ? (
                   <>
-                    <Badge variant="success">Sharing is on</Badge>
+                    <Badge variant="success">{tr('Sharing is on')}</Badge>
                     <span className="text-xs">
-                      {active.length} active{paused.length > 0 ? `, ${paused.length} paused` : ''}
+                      {active.length} {tr('active')}
+                      {paused.length > 0 ? tr(', {0} paused', paused.length) : ''}
                     </span>
                   </>
                 ) : (
                   <Badge variant="secondary" className="before:size-1.5 before:rounded-full before:bg-current">
-                    {shares.every((share) => share.paused !== 0) ? 'All shares are paused.' : 'No share is active now.'}
+                    {shares.every((share) => share.paused !== 0) ? tr('All shares are paused.') : tr('No share is active now.')}
                   </Badge>
                 )}
               </div>
@@ -539,8 +546,10 @@ export function UsbSharePage(): ReactElement {
                 <UsbPortArt className="size-4.5 shrink-0" />
                 <span>
                   {connected.length === 1
-                    ? 'One USB port is free. Connect another disk and it shows here.'
-                    : 'No USB disk found. Connect one to the router and it shows here in a few seconds. Some large disks need their own power supply.'}
+                    ? tr('One USB port is free. Connect another disk and it shows here.')
+                    : tr(
+                        'No USB disk found. Connect one to the router and it shows here in a few seconds. Some large disks need their own power supply.',
+                      )}
                 </span>
               </div>
             )}
@@ -558,7 +567,7 @@ export function UsbSharePage(): ReactElement {
               <Card aria-labelledby="usb-other">
                 <CardContent className="flex flex-col gap-3">
                   <h2 id="usb-other" className="font-medium">
-                    Other shares
+                    {tr('Other shares')}
                   </h2>
                   <ul className="flex flex-col gap-2 text-sm">
                     {otherShares.map((share) => (
@@ -574,13 +583,13 @@ export function UsbSharePage(): ReactElement {
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`Delete the share ${share.name}`}
+                            aria-label={tr('Delete the share {0}', share.name)}
                             disabled={locked}
                             onClick={() => {
                               setDialog({ action: 'delete', section: share.section ?? '' });
                             }}
                           >
-                            Delete
+                            {tr('Delete')}
                           </Button>
                         )}
                       </li>
@@ -589,7 +598,7 @@ export function UsbSharePage(): ReactElement {
                 </CardContent>
               </Card>
             )}
-            <p className="text-sm text-muted-foreground">Only USB disks show here, never the router’s own storage.</p>
+            <p className="text-sm text-muted-foreground">{tr('Only USB disks show here, never the router’s own storage.')}</p>
             {message !== undefined && (
               <div
                 role="status"
@@ -602,7 +611,7 @@ export function UsbSharePage(): ReactElement {
                       size="sm"
                       variant="ghost"
                       className="border border-current text-background hover:bg-background/20"
-                      aria-label={`Resume ${message.resume.name} now`}
+                      aria-label={tr('Resume {0} now', message.resume.name)}
                       disabled={locked}
                       onClick={() => {
                         const share = shares.find((s) => s.section === message.resume?.section);
@@ -610,7 +619,7 @@ export function UsbSharePage(): ReactElement {
                         if (share !== undefined) onAction('resume', share);
                       }}
                     >
-                      Resume
+                      {tr('Resume')}
                     </Button>
                   )}
                   {connected.some((disk) => disk.name === message.addTo) && (
@@ -625,19 +634,19 @@ export function UsbSharePage(): ReactElement {
                         if (disk !== undefined) setAddTo({ disk });
                       }}
                     >
-                      Add a share
+                      {tr('Add a share')}
                     </Button>
                   )}
                   <Button
                     size="sm"
                     variant="ghost"
                     className="border border-transparent text-background hover:bg-background/20"
-                    aria-label="Hide this message"
+                    aria-label={tr('Hide this message')}
                     onClick={() => {
                       setMessage(undefined);
                     }}
                   >
-                    Hide
+                    {tr('Hide')}
                   </Button>
                 </span>
               </div>
@@ -687,7 +696,7 @@ function NextStep({ title, onDone, children }: { title: string; onDone: () => vo
       </h3>
       {children}
       <Button variant="outline" className="w-fit" onClick={onDone}>
-        Done
+        {tr('Done')}
       </Button>
     </div>
   );

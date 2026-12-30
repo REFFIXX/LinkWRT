@@ -144,7 +144,13 @@ export const topLevel: readonly Feature[] = listed.filter((f) => f.group === und
 
 /** Groups that have pages, each with its pages in menu order. */
 export const menuGroups: readonly (Group & { features: readonly Feature[] })[] = groups
-  .map((g) => ({ ...g, features: listed.filter((f) => f.group === g.id).sort((a, b) => a.order - b.order) }))
+  .map((g) => ({
+    ...g,
+    get title(): string {
+      return g.title;
+    },
+    features: listed.filter((f) => f.group === g.id).sort((a, b) => a.order - b.order),
+  }))
   .filter((g) => g.features.length > 0)
   .sort((a, b) => a.order - b.order);
 

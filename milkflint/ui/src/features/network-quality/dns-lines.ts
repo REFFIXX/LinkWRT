@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Network Quality page's DNS servers: a name for each (the DNS page's
 // provider when it's one of them) and a chart line for each, from the
 // probe's samples or history.
@@ -18,11 +19,11 @@ function hostOf(url: string): string | undefined {
  */
 export function providerName(key: string): string | undefined {
   // the probe's line for AdGuard Home on the router, in front of the servers
-  if (key === 'adguardhome') return 'AdGuard Home (this router)';
+  if (key === 'adguardhome') return tr('AdGuard Home (this router)');
   // a DNS program on the router set up outside LinkWRT (ctrld, ...): timed through it
   const local = parseLocalKey(key);
   if (local !== undefined)
-    return `${local.program === undefined ? `Port ${String(local.port)}` : programName(local.program)} (this router)`;
+    return tr('{0} (this router)', local.program === undefined ? `Port ${String(local.port)}` : programName(local.program));
   const all: readonly DnsProvider[] = Object.values(providers);
   for (const p of all) {
     for (const [i, s] of p.servers.entries()) {
@@ -92,7 +93,7 @@ export function dnsLines<P>(
   if (points.some((p) => servers(p) === undefined && single(p) !== null && single(p) !== undefined)) {
     lines.push({
       key: '',
-      label: 'DNS (earlier)',
+      label: tr('DNS (earlier)'),
       current: false,
       values: points.map((p) => (servers(p) === undefined ? (single(p) ?? undefined) : undefined)),
     });

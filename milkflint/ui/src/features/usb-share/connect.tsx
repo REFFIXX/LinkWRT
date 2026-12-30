@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // How a device opens a share: its addresses, and the accounts to sign in with.
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -26,30 +27,39 @@ export function Connect({
     const address = `smb://${host}.local/${share.name}`;
     return (
       <>
-        <p>On your Mac, connected to your home network:</p>
+        <p>{tr('On your Mac, connected to your home network:')}</p>
         <Steps
           steps={[
             <>
-              Open <b>System Settings</b>, then General, then Time Machine.
+              {tr('Open')} <b>{tr('System Settings')}</b>
+              {tr(', then General, then Time Machine.')}
             </>,
             <>
-              Click <b>Add Backup Disk</b>, or the + button.
+              {tr('Click')} <b>{tr('Add Backup Disk')}</b>
+              {tr(', or the + button.')}
             </>,
             <>
-              Choose <b>“{share.name}”</b> on “{host}”. Click <b>Set Up Disk</b>.
+              {tr('Choose')} <b>“{share.name}”</b> {tr('on “')}
+              {host}
+              {tr('”. Click')} <b>{tr('Set Up Disk')}</b>.
             </>,
-            <>Sign in as a registered user.{accounts}</>,
             <>
-              Turn on <b>Encrypt Backup</b> and choose a backup password. Keep it in a safe place. Without it, nobody can restore
-              the backup.
+              {tr('Sign in as a registered user.')}
+              {accounts}
+            </>,
+            <>
+              {tr('Turn on')} <b>{tr('Encrypt Backup')}</b>{' '}
+              {tr('and choose a backup password. Keep it in a safe place. Without it, nobody can restore the backup.')}
             </>,
           ]}
         />
         <p className={small}>
-          Disk not in the list? In Finder, choose Go, then Connect to Server. Enter <Code>{address}</Code>{' '}
-          <Copy text={address} what="the address" /> Then try step 2 again.
+          {tr('Disk not in the list? In Finder, choose Go, then Connect to Server. Enter')} <Code>{address}</Code>{' '}
+          <Copy text={address} what="the address" /> {tr('Then try step 2 again.')}
         </p>
-        {onCard && <p className="text-sm/4.5 text-muted-foreground">Before you trust this disk, restore one file from it.</p>}
+        {onCard && (
+          <p className="text-sm/4.5 text-muted-foreground">{tr('Before you trust this disk, restore one file from it.')}</p>
+        )}
       </>
     );
   }
@@ -57,13 +67,17 @@ export function Connect({
   return (
     <>
       <Addresses share={share} host={host} />
-      {!share.show && <p>This share is not in the network list. Type the address.</p>}
-      {share.access === 'accounts' && <p>Sign in with:</p>}
-      {share.access === 'guests' && <p>No password is needed. Everyone on your home network can {can} the files.</p>}
+      {!share.show && <p>{tr('This share is not in the network list. Type the address.')}</p>}
+      {share.access === 'accounts' && <p>{tr('Sign in with:')}</p>}
+      {share.access === 'guests' && (
+        <p>
+          No password is needed. Everyone on your home network can {can} {tr('the files.')}
+        </p>
+      )}
       {share.access === 'both' && (
         <p>
-          Everyone on your home network can {can} the files without a password.{' '}
-          {share.guestWrite ? 'You can also' : 'To change files,'} sign in:
+          Everyone on your home network can {can} {tr('the files without a password.')}{' '}
+          {share.guestWrite ? tr('You can also') : tr('To change files,')} {tr('sign in:')}
         </p>
       )}
       {share.access !== 'guests' && accounts}
@@ -76,11 +90,12 @@ export function ConnectTv({ onAlso }: { /** Not possible without the disk. */ on
   return (
     <>
       <p>
-        On the TV or player, open the media app and choose <b>“LinkWRT”</b>. No password is needed.
+        {tr('On the TV or player, open the media app and choose')} <b>{tr('“LinkWRT”')}</b>
+        {tr('. No password is needed.')}
       </p>
-      <p>To add or change files from a computer, also share this folder as a Shared folder.</p>
+      <p>{tr('To add or change files from a computer, also share this folder as a Shared folder.')}</p>
       <Button variant="outline" className="w-fit" disabled={onAlso === undefined} onClick={onAlso}>
-        Also share it as a Shared folder…
+        {tr('Also share it as a Shared folder…')}
       </Button>
     </>
   );
@@ -96,7 +111,7 @@ export function Addresses({ share, host }: { share: SavedShare; host: string }):
           'Home network',
           <>
             <p>
-              Mac, phone: <Code>{mac}</Code> <Copy text={mac} what="the Mac address" />
+              {tr('Mac, phone:')} <Code>{mac}</Code> <Copy text={mac} what="the Mac address" />
             </p>
             <p>
               Windows: <Code>{windows}</Code> <Copy text={windows} what="the Windows address" />
@@ -138,20 +153,20 @@ function Account({ name, password, onCard }: { name: string; password: string | 
         <Copy text={name} what="the name" />
       </div>
       {password === undefined ? (
-        <div className="text-sm/4 text-muted-foreground">Use the password of this account.</div>
+        <div className="text-sm/4 text-muted-foreground">{tr('Use the password of this account.')}</div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5">
           <span>
-            Password <Code>{shown ? password : '••••••••'}</Code>
+            {tr('Password')} <Code>{shown ? password : '••••••••'}</Code>
           </span>
           <span className="flex flex-wrap items-center gap-x-3.5">
             <LinkButton
-              aria-label="Show or hide the password"
+              aria-label={tr('Show or hide the password')}
               onClick={() => {
                 setShown(!shown);
               }}
             >
-              {shown ? 'Hide' : 'Show'}
+              {shown ? tr('Hide') : tr('Show')}
             </LinkButton>
             <Copy text={password} what="the password" />
           </span>
@@ -169,7 +184,7 @@ function Copy({ text, what }: { text: string; what: string }): ReactElement {
   const [done, setDone] = useState<string>();
   return (
     <LinkButton
-      aria-label={`Copy ${what}`}
+      aria-label={tr('Copy {0}', what)}
       onClick={(event) => {
         void copyText(text, event.currentTarget).then((copied) => {
           setDone(copied ? 'Copied' : 'Not copied');
@@ -179,7 +194,7 @@ function Copy({ text, what }: { text: string; what: string }): ReactElement {
         });
       }}
     >
-      {done ?? 'Copy'}
+      {done ?? tr('Copy')}
     </LinkButton>
   );
 }

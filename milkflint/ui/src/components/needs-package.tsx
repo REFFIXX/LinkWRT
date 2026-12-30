@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // LinkUI on someone's own OpenWrt: a page whose package isn't there offers to
 // install it. LinkWRT's images have them all, so there the page says what to
 // do in its own words (`children`).
@@ -61,7 +62,7 @@ export function NeedsPackage({
       }
       setBusy(false);
       if (s.ok) done();
-      else setError(s.error === '' ? 'The install did not finish. Try again.' : s.error);
+      else setError(s.error === '' ? tr('The install did not finish. Try again.') : s.error);
     };
     timer = window.setTimeout(() => void look(), 1500);
     return () => {
@@ -88,7 +89,9 @@ export function NeedsPackage({
       <PackageIcon />
       <AlertTitle>{name} is not on your router yet</AlertTitle>
       <AlertDescription>
-        <p>{what} It comes from your firmware’s own packages. Nothing else on your router changes.</p>
+        <p>
+          {what} {tr('It comes from your firmware’s own packages. Nothing else on your router changes.')}
+        </p>
         {error !== '' && (
           <pre role="alert" className="mt-2 max-h-40 overflow-auto font-mono text-xs whitespace-pre-wrap text-destructive">
             {error}
@@ -96,7 +99,7 @@ export function NeedsPackage({
         )}
         <Button size="sm" className="mt-3" disabled={busy} onClick={() => void install()}>
           {busy ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
-          {busy ? 'Installing… this can take a minute' : `Install ${name}`}
+          {busy ? tr('Installing… this can take a minute') : tr('Install {0}', name)}
         </Button>
       </AlertDescription>
     </Alert>

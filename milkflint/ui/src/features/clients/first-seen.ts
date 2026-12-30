@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // First-seen / last-seen for devices: the shape milkflint.devices keeps in
 // /etc/milkflint/devices.json, and the merge + 30-day forget the router (and
 // these helpers) apply when All devices refreshes.
@@ -54,12 +55,12 @@ export function forgetStale(store: FirstSeenStore, now: number, retainSeconds = 
 export function formatFirstSeen(epochSeconds: number | undefined, now = Date.now() / 1000): string | undefined {
   if (epochSeconds === undefined || epochSeconds <= 0) return undefined;
   const age = Math.max(0, now - epochSeconds);
-  if (age < 60) return 'just now';
-  if (age < 3600) return `${String(Math.floor(age / 60))} min ago`;
-  if (age < 86400) return `${String(Math.floor(age / 3600))} h ago`;
+  if (age < 60) return tr('just now');
+  if (age < 3600) return tr('{0} min ago', String(Math.floor(age / 60)));
+  if (age < 86400) return tr('{0} h ago', String(Math.floor(age / 3600)));
   if (age < RETAIN_SECONDS) {
     const days = Math.floor(age / 86400);
-    return days === 1 ? '1 day ago' : `${String(days)} days ago`;
+    return days === 1 ? tr('1 day ago') : tr('{0} days ago', String(days));
   }
   return new Date(epochSeconds * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 }

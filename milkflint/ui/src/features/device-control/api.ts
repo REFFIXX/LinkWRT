@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the Device control page reads and does. The people and their times
 // are UCI (milkflint person sections, firewall rules), read with the
 // Firewall page's own loader so both pages see the same rules; what's
@@ -74,7 +75,7 @@ const errors: Record<string, string> = {
 
 async function act(method: 'pause' | 'extra' | 'resume', params: Record<string, unknown>): Promise<void> {
   const r = await call('milkflint.devicecontrol', method, params, resultSchema);
-  if (r.error !== undefined) throw new Error(errors[r.error] ?? `The router couldn’t: ${r.error}.`);
+  if (r.error !== undefined) throw new Error(errors[r.error] ?? tr('The router couldn’t: {0}.', r.error));
 }
 
 /** Their internet off until then (null: until resumed); open connections end. */

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The folder that a person chooses for a share: its rules and its texts.
 
 export interface FolderList {
@@ -104,21 +105,23 @@ export const NOT_MADE = 'The router cannot make a folder to share.';
 
 /** Why this folder cannot be shared, or ''. */
 export function folderError(choice: FolderChoice): string {
-  if (choice.mode === 'reading') return 'Wait until the router has read the disk.';
-  if (choice.mode === 'stopped') return 'Connect the disk again.';
+  if (choice.mode === 'reading') return tr('Wait until the router has read the disk.');
+  if (choice.mode === 'stopped') return tr('Connect the disk again.');
   if (choice.kind === 'new') {
     const name = choice.name.trim();
-    if (name === '') return 'Type a name for the folder.';
-    if (CANNOT_MAKE.test(name)) return 'Do not start with a dot, and do not use two spaces together or / \\ : * ? " < > | %';
-    if (new TextEncoder().encode(name).length > 255) return 'This name is too long.';
+    if (name === '') return tr('Type a name for the folder.');
+    if (CANNOT_MAKE.test(name)) return tr('Do not start with a dot, and do not use two spaces together or / \\ : * ? " < > | %');
+    if (new TextEncoder().encode(name).length > 255) return tr('This name is too long.');
     if (siblings(choice).some((other) => other.toLowerCase() === name.toLowerCase()))
-      return `${name} already exists here. Choose it in the list, or type another name.`;
+      return tr('{0} already exists here. Choose it in the list, or type another name.', name);
   }
   if (choice.kind === 'typed') {
-    if (choice.typed.trim() === '') return 'Type the folder.';
+    if (choice.typed.trim() === '') return tr('Type the folder.');
     if (targetOf(choice).some((name) => CANNOT_SHARE.test(name)))
-      return 'Sharing cannot use this folder name. Choose another folder, or rename it on a computer. Not possible: two spaces together, a space at the start or end, \\, or % directly before another character.';
+      return tr(
+        'Sharing cannot use this folder name. Choose another folder, or rename it on a computer. Not possible: two spaces together, a space at the start or end, \\, or % directly before another character.',
+      );
   }
-  if (choice.kind === 'list' && choice.path.length === 0) return 'Choose a folder.';
+  if (choice.kind === 'list' && choice.path.length === 0) return tr('Choose a folder.');
   return '';
 }

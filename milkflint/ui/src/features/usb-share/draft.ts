@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What a person chooses for a share, before the router saves it.
 import { type FolderChoice, NEW_FOLDER, NOT_FOUND, NOT_MADE, targetOf } from './folders';
 import type { SavedShare } from './schema';
@@ -32,9 +33,28 @@ export interface ShareDraft {
 }
 
 export const TYPES = {
-  shared: { title: 'Shared folder', text: 'Open, add and change files from computers and phones.' },
-  media: { title: 'Media library', text: 'Play videos, music and photos on TVs and players at home.' },
-  tm: { title: 'Time Machine', text: 'Back up Macs to a folder on this disk.' },
+  shared: {
+    get title(): string {
+      return tr('Shared folder');
+    },
+    get text(): string {
+      return tr('Open, add and change files from computers and phones.');
+    },
+  },
+  media: {
+    get title(): string {
+      return tr('Media library');
+    },
+    get text(): string {
+      return tr('Play videos, music and photos on TVs and players at home.');
+    },
+  },
+  tm: {
+    title: 'Time Machine',
+    get text(): string {
+      return tr('Back up Macs to a folder on this disk.');
+    },
+  },
 } as const;
 
 /** What is wrong, for each field. The number is the place of the person in the list. */
@@ -73,7 +93,7 @@ const ACCOUNT_REFUSED = 'The router already uses this name. Choose another.';
 export const TM_NEEDS_EXT4 = 'Backups need a disk with the ext4 format.';
 
 const nobody = (draft: Pick<ShareDraft, 'section'>): string =>
-  `Choose at least one person.${draft.section === '' ? '' : ' Or pause the share.'}`;
+  tr('Choose at least one person.{0}', draft.section === '' ? '' : tr(' Or pause the share.'));
 
 /** Why the router refused a change, if it is not about one field. */
 export function refusalText(error: string): string {
@@ -133,8 +153,8 @@ export function autoName(type: ShareType, folder: FolderChoice, shares: readonly
 }
 
 function passwordError(password: string): string {
-  if (password.length < 8) return 'Use at least 8 characters.';
-  return password.length > 64 ? 'Use at most 64 characters.' : '';
+  if (password.length < 8) return tr('Use at least 8 characters.');
+  return password.length > 64 ? tr('Use at most 64 characters.') : '';
 }
 
 /** What is wrong with the name and the people. */

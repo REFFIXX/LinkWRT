@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The DNS page's opening answer, in plain words from the saved settings: who
 // your devices ask, where the router sends their lookups, and what the cache
 // and protection do. Plain functions, so ui/tests can run them.
@@ -34,25 +35,25 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
           value: 'Your own server',
           text:
             own.includes(routerIp) && splitAddresses(f.devices.ipv6).length === 0
-              ? `At ${own[0] ?? ''} first, then ${own.slice(1).join(', ')}. Guest networks keep using the router.`
-              : `At ${own.join(', ')}. Guest networks keep using the router.`,
+              ? tr('At {0} first, then {1}. Guest networks keep using the router.', own[0] ?? '', own.slice(1).join(', '))
+              : tr('At {0}. Guest networks keep using the router.', own.join(', ')),
         }
       : outside?.how === 'front'
         ? {
             who: 'outside',
             value: outsideName(outside),
-            text: `On the router. It answers on port 53 in place of dnsmasq and was set up outside LinkWRT.${stepsIn}`,
+            text: tr('On the router. It answers on port 53 in place of dnsmasq and was set up outside LinkWRT.{0}', stepsIn),
           }
         : adguard
           ? {
               who: 'adguard',
               value: 'AdGuard Home',
-              text: `On the router: it filters each lookup first, and what it doesn’t block goes on as below.${stepsIn}`,
+              text: tr('On the router: it filters each lookup first, and what it doesn’t block goes on as below.{0}', stepsIn),
             }
           : {
               who: 'router',
               value: 'This router',
-              text: `At ${routerIp}. It also answers names on your network, such as name.${f.domain}.${stepsIn}`,
+              text: tr('At {0}. It also answers names on your network, such as name.{1}.{2}', routerIp, f.domain, stepsIn),
             };
 
   const main = mainPick(f);
@@ -72,7 +73,7 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
         ? {
             value: 'Your provider',
             encrypted: false,
-            text: 'Your internet provider’s DNS servers. Your provider sees every lookup.',
+            text: tr('Your internet provider’s DNS servers. Your provider sees every lookup.'),
           }
         : {
             value: capital(backup === undefined ? shortName(main) : `${shortName(main)} and ${shortName(backup)}`),
@@ -110,11 +111,14 @@ export function outsideNote(o: OutsideDns, mode: Mode): { title: string; text: s
   const name = outsideName(o);
   if (o.how === 'front')
     return {
-      title: `${name} answers your devices’ lookups`,
-      text: `It was set up outside LinkWRT and answers on port 53 in place of dnsmasq. These settings only apply to lookups it passes on to dnsmasq. Change where lookups go in ${name} itself.`,
+      title: tr('{0} answers your devices’ lookups', name),
+      text: tr(
+        'It was set up outside LinkWRT and answers on port 53 in place of dnsmasq. These settings only apply to lookups it passes on to dnsmasq. Change where lookups go in {0} itself.',
+        name,
+      ),
     };
   return {
-    title: `${name} handles DNS on this router`,
+    title: tr('{0} handles DNS on this router', name),
     status: `Lookups go to ${name}, set up outside LinkWRT${mode === 'auto' ? '.' : ', and to the servers below.'}`,
     text:
       `It was set up outside LinkWRT, and dnsmasq sends lookups to it. ` +

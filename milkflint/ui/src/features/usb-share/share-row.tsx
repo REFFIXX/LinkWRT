@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // One share on the card of its disk, and what a person can do with it.
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -53,11 +54,11 @@ export function ShareRow({
           {name}
         </b>
         <span className="block text-sm/4 break-words text-muted-foreground">
-          {applying ? 'This takes a few seconds.' : state.text}
+          {applying ? tr('This takes a few seconds.') : state.text}
         </span>
       </div>
       {applying ? (
-        <Badge variant="info">Applying…</Badge>
+        <Badge variant="info">{tr('Applying…')}</Badge>
       ) : (
         <Badge
           variant={state.tone}
@@ -80,7 +81,7 @@ export function ShareRow({
               {active && action('connect', 'How to connect', `How to connect to ${name}`, 'hidden @min-[653px]:inline-flex')}
               {active && action('pause', 'Pause', `Pause ${name}`)}
               {action('edit', 'Edit', `Edit ${name}`)}
-              <Menu label={`More for ${name}`}>
+              <Menu label={tr('More for {0}', name)}>
                 {active &&
                   action('connect', 'How to connect', `How to connect to ${name}`, 'justify-start px-2.5 @min-[653px]:hidden')}
                 {action('details', 'Details', `Details of ${name}`, 'justify-start px-2.5')}
@@ -128,7 +129,7 @@ function Menu({ label, children }: { label: string; children: ReactNode }): Reac
           setOpen(!open);
         }}
       >
-        More
+        {tr('More')}
       </Button>
       {open && (
         <div className="absolute top-[calc(100%+4px)] left-0 z-5 grid min-w-[170px] rounded-[10px] border border-rule bg-card p-1.5 shadow-lg @min-[653px]:right-0 @min-[653px]:left-auto">

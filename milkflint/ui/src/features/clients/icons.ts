@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The icon that a person picks for a device: a device_icon section of
 // milkflint's config. Without one, a device has the icon of its connection.
 import {
@@ -40,40 +41,125 @@ import { PlayStationLogo, RazerLogo, RogLogo, XboxLogo } from './logos';
 
 /** By what is saved. The order is the order of the list. */
 export const DEVICE_ICONS: Readonly<Record<string, { label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }>> = {
-  phone: { label: 'Phone', icon: SmartphoneIcon },
+  phone: {
+    get label(): string {
+      return tr('Phone');
+    },
+    icon: SmartphoneIcon,
+  },
   tablet: { label: 'Tablet', icon: TabletIcon },
   laptop: { label: 'Laptop', icon: LaptopIcon },
   computer: { label: 'Computer', icon: MonitorIcon },
   gaming: { label: 'Gaming PC', icon: JoystickIcon },
-  tv: { label: 'TV', icon: TvIcon },
+  tv: {
+    get label(): string {
+      return tr('TV');
+    },
+    icon: TvIcon,
+  },
   streamer: { label: 'TV box or stick', icon: CastIcon },
-  console: { label: 'Game console', icon: Gamepad2Icon },
+  console: {
+    get label(): string {
+      return tr('Game console');
+    },
+    icon: Gamepad2Icon,
+  },
   playstation: { label: 'PlayStation', icon: PlayStationLogo },
   xbox: { label: 'Xbox', icon: XboxLogo },
   rog: { label: 'ASUS ROG', icon: RogLogo },
   razer: { label: 'Razer', icon: RazerLogo },
-  speaker: { label: 'Speaker', icon: SpeakerIcon },
-  headphones: { label: 'Headphones', icon: HeadphonesIcon },
-  watch: { label: 'Watch', icon: WatchIcon },
-  projector: { label: 'Projector', icon: ProjectorIcon },
-  printer: { label: 'Printer', icon: PrinterIcon },
-  nas: { label: 'Network storage', icon: HardDriveIcon },
+  speaker: {
+    get label(): string {
+      return tr('Speaker');
+    },
+    icon: SpeakerIcon,
+  },
+  headphones: {
+    get label(): string {
+      return tr('Headphones');
+    },
+    icon: HeadphonesIcon,
+  },
+  watch: {
+    get label(): string {
+      return tr('Watch');
+    },
+    icon: WatchIcon,
+  },
+  projector: {
+    get label(): string {
+      return tr('Projector');
+    },
+    icon: ProjectorIcon,
+  },
+  printer: {
+    get label(): string {
+      return tr('Printer');
+    },
+    icon: PrinterIcon,
+  },
+  nas: {
+    get label(): string {
+      return tr('Network storage');
+    },
+    icon: HardDriveIcon,
+  },
   server: { label: 'Server', icon: ServerIcon },
-  router: { label: 'Router or access point', icon: RouterIcon },
-  camera: { label: 'Camera', icon: CctvIcon },
-  light: { label: 'Light', icon: LightbulbIcon },
-  plug: { label: 'Smart plug', icon: PlugIcon },
+  router: {
+    get label(): string {
+      return tr('Router or access point');
+    },
+    icon: RouterIcon,
+  },
+  camera: {
+    get label(): string {
+      return tr('Camera');
+    },
+    icon: CctvIcon,
+  },
+  light: {
+    get label(): string {
+      return tr('Light');
+    },
+    icon: LightbulbIcon,
+  },
+  plug: {
+    get label(): string {
+      return tr('Smart plug');
+    },
+    icon: PlugIcon,
+  },
   thermostat: { label: 'Thermostat', icon: ThermometerIcon },
   heater: { label: 'Heating', icon: HeaterIcon },
   aircon: { label: 'Air conditioner', icon: AirVentIcon },
   lock: { label: 'Door lock', icon: LockIcon },
   solar: { label: 'Solar panels', icon: SolarPanelIcon },
   vacuum: { label: 'Robot vacuum', icon: RobotVacuumIcon },
-  washer: { label: 'Washing machine', icon: WashingMachineIcon },
-  fridge: { label: 'Fridge', icon: RefrigeratorIcon },
-  oven: { label: 'Oven or microwave', icon: MicrowaveIcon },
+  washer: {
+    get label(): string {
+      return tr('Washing machine');
+    },
+    icon: WashingMachineIcon,
+  },
+  fridge: {
+    get label(): string {
+      return tr('Fridge');
+    },
+    icon: RefrigeratorIcon,
+  },
+  oven: {
+    get label(): string {
+      return tr('Oven or microwave');
+    },
+    icon: MicrowaveIcon,
+  },
   coffee: { label: 'Coffee machine', icon: CoffeeIcon },
-  car: { label: 'Car', icon: CarIcon },
+  car: {
+    get label(): string {
+      return tr('Car');
+    },
+    icon: CarIcon,
+  },
   board: { label: 'Small computer', icon: CpuIcon },
 };
 

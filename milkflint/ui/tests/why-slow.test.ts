@@ -1,3 +1,4 @@
+import { setMessageLanguage } from '@/lib/i18n';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { responsiveness } from '@/features/dashboard/model';
@@ -162,4 +163,14 @@ test('just started, or Network Quality off: it says that it does not know', () =
   assert.equal(d.answer, undefined);
   assert.equal(d.measuring, true);
   assert.deepEqual(new Set(d.checks.map((c) => c.state)), new Set(['unknown']));
+});
+
+test('a slower connection gives the same diagnosis with translated labels', async () => {
+  await setMessageLanguage('de');
+  try {
+    assert.equal(answer({ line: line(12, 90) })?.id, 'internet');
+    assert.equal(answer({ line: line(12, 90), down: 95e6 })?.id, 'busy');
+  } finally {
+    await setMessageLanguage('en');
+  }
 });

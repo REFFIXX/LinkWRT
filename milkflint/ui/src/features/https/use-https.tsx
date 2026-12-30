@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the HTTPS part of Router access reads and does: uhttpd's settings
 // and what the running web server does, the form, the save and a new
 // certificate; and the answer it gives at the top of the page.
@@ -37,8 +38,8 @@ export type Renew =
 /** Why this firmware can't serve HTTPS. */
 export function cantServeText(s: HttpsStatus): string {
   return s.tls
-    ? 'This firmware has no certificate and can’t make one, because px5g (from the luci-ssl package) isn’t installed.'
-    : 'This firmware lacks uhttpd’s TLS library (libustream-mbedtls, from the luci-ssl package).';
+    ? tr('This firmware has no certificate and can’t make one, because px5g (from the luci-ssl package) isn’t installed.')
+    : tr('This firmware lacks uhttpd’s TLS library (libustream-mbedtls, from the luci-ssl package).');
 }
 
 /** HTTPS works with this firmware: the TLS library, and a certificate or a way to make one. */
@@ -140,14 +141,17 @@ function siteOf(status: HttpsStatus): string {
 export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; next?: ReactNode } {
   const status = h.data?.status;
   const config = h.data?.config;
-  if (status === undefined) return { badge: <Badge variant="secondary">Checking</Badge>, text: 'Asking the web server…' };
+  if (status === undefined)
+    return { badge: <Badge variant="secondary">{tr('Checking')}</Badge>, text: tr('Asking the web server…') };
   if (config === undefined) {
     return {
-      badge: <Badge variant="warning">No settings</Badge>,
-      text: 'The router’s web server, uhttpd, has no settings. Its main section is missing from /etc/config/uhttpd. Put it back by hand, or restore a backup.',
+      badge: <Badge variant="warning">{tr('No settings')}</Badge>,
+      text: tr(
+        'The router’s web server, uhttpd, has no settings. Its main section is missing from /etc/config/uhttpd. Put it back by hand, or restore a backup.',
+      ),
       next: (
         <a href={href('backup-reset')} className={link}>
-          Backup &amp; reset
+          {tr('Backup & reset')}
           <ChevronRightIcon className="size-4" />
         </a>
       ),
@@ -155,24 +159,25 @@ export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; n
   }
   if (!canServe(status)) {
     return {
-      badge: <Badge variant="warning">Can’t serve HTTPS</Badge>,
-      text: `${cantServeText(status)} LinkWRT’s releases include it.`,
+      badge: <Badge variant="warning">{tr('Can’t serve HTTPS')}</Badge>,
+      text: tr('{0} LinkWRT’s releases include it.', cantServeText(status)),
       next: (
         <a href={href('upgrade')} className={link}>
-          Upgrade
+          {tr('Upgrade')}
           <ChevronRightIcon className="size-4" />
         </a>
       ),
     };
   }
-  if (!formOf(config).https) return { badge: <Badge variant="secondary">Off</Badge>, text: 'LinkWRT answers over HTTP only.' };
+  if (!formOf(config).https)
+    return { badge: <Badge variant="secondary">{tr('Off')}</Badge>, text: tr('LinkWRT answers over HTTP only.') };
   if (status.https.length === 0) {
     return {
-      badge: <Badge variant="warning">Not answering yet</Badge>,
-      text: 'The web server makes its certificate when it starts. Restart the router (or uhttpd) to bring HTTPS up.',
+      badge: <Badge variant="warning">{tr('Not answering yet')}</Badge>,
+      text: tr('The web server makes its certificate when it starts. Restart the router (or uhttpd) to bring HTTPS up.'),
       next: (
         <a href={href('backup-reset')} className={link}>
-          Restart the router
+          {tr('Restart the router')}
           <ChevronRightIcon className="size-4" />
         </a>
       ),
@@ -180,10 +185,10 @@ export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; n
   }
   const site = siteOf(status);
   return {
-    badge: <Badge variant="success">On</Badge>,
+    badge: <Badge variant="success">{tr('On')}</Badge>,
     text: (
       <>
-        LinkWRT answers at{' '}
+        {tr('LinkWRT answers at')}{' '}
         {window.location.protocol === 'https:' ? (
           <span className="font-mono text-foreground">{site}</span>
         ) : (
@@ -194,7 +199,7 @@ export function httpsAnswer(h: Https): { badge: ReactElement; text: ReactNode; n
             {site}
           </a>
         )}
-        {status.redirect ? ', and HTTP sends people there.' : ' as well as over HTTP.'}
+        {status.redirect ? tr(', and HTTP sends people there.') : tr(' as well as over HTTP.')}
       </>
     ),
   };

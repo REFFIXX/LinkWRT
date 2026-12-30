@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Scheduled tasks as the Scheduled tasks page and Home's widget show them:
 // the jobs in root's crontab (cron.ts), each with what it does in words
 // (restart the router, Wi-Fi off or on, LCD on/off/idle, the lights on or off, banIP's update, or a
@@ -25,18 +26,62 @@ export { DAYS as days, describeDays };
 
 /** What the Tasks view adds and edits, and the line each is in the crontab. */
 export const actions = {
-  reboot: { label: 'Restart the router', done: 'restarts the router', command: '/sbin/reboot' },
-  wifi_off: { label: 'Turn Wi-Fi off', done: 'turns Wi-Fi off', command: '/sbin/wifi down' },
-  wifi_on: { label: 'Turn Wi-Fi on', done: 'turns Wi-Fi on', command: '/sbin/wifi up' },
-  lcd_on: { label: 'Turn LCD on', done: 'turns the LCD on', command: '/usr/libexec/milkflint/lcd-ctl on' },
-  lcd_off: { label: 'Turn LCD off', done: 'turns the LCD off', command: '/usr/libexec/milkflint/lcd-ctl off' },
-  lcd_idle: { label: 'Set LCD to idle', done: 'sets the LCD to idle', command: '/usr/libexec/milkflint/lcd-ctl idle' },
+  reboot: {
+    get label(): string {
+      return tr('Restart the router');
+    },
+    done: 'restarts the router',
+    command: '/sbin/reboot',
+  },
+  wifi_off: {
+    get label(): string {
+      return tr('Turn Wi-Fi off');
+    },
+    done: 'turns Wi-Fi off',
+    command: '/sbin/wifi down',
+  },
+  wifi_on: {
+    get label(): string {
+      return tr('Turn Wi-Fi on');
+    },
+    done: 'turns Wi-Fi on',
+    command: '/sbin/wifi up',
+  },
+  lcd_on: {
+    get label(): string {
+      return tr('Turn LCD on');
+    },
+    done: 'turns the LCD on',
+    command: '/usr/libexec/milkflint/lcd-ctl on',
+  },
+  lcd_off: {
+    get label(): string {
+      return tr('Turn LCD off');
+    },
+    done: 'turns the LCD off',
+    command: '/usr/libexec/milkflint/lcd-ctl off',
+  },
+  lcd_idle: {
+    get label(): string {
+      return tr('Set LCD to idle');
+    },
+    done: 'sets the LCD to idle',
+    command: '/usr/libexec/milkflint/lcd-ctl idle',
+  },
   lights_off: {
-    label: 'Turn the router’s lights off',
+    get label(): string {
+      return tr('Turn the router’s lights off');
+    },
     done: 'turns the router’s lights off',
     command: '/etc/init.d/led turnoff',
   },
-  lights_on: { label: 'Turn the router’s lights on', done: 'turns the router’s lights on', command: '/etc/init.d/led turnon' },
+  lights_on: {
+    get label(): string {
+      return tr('Turn the router’s lights on');
+    },
+    done: 'turns the router’s lights on',
+    command: '/etc/init.d/led turnon',
+  },
 } as const;
 export type Action = keyof typeof actions;
 
@@ -88,7 +133,7 @@ export function tasksFrom(text: string): Task[] {
 /** What it does: "Restart the router", "Update banIP’s lists", else its command. */
 export function label(t: Task): string {
   if (isAction(t.kind)) return actions[t.kind].label;
-  return t.kind === 'banip' ? 'Update banIP’s lists' : t.job.command;
+  return t.kind === 'banip' ? tr('Update banIP’s lists') : t.job.command;
 }
 
 /** When it runs, in words: "at 04:00 every day". */
@@ -212,5 +257,5 @@ export function whenText(r: NextRun): string {
           : r.inDays === 7
             ? `next ${name}`
             : `on ${d.toLocaleDateString(LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'long' })}`;
-  return `${on} at ${time}`;
+  return tr('{0} at {1}', on, time);
 }

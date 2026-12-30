@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Country, city and server pickers for a Burrow tunnel. The provider list
 // comes from Burrow's cache; when that list is missing the same fields stay
 // editable as codes so a tunnel can still be saved.
@@ -86,7 +87,7 @@ export function LocationListField({
                   <button
                     type="button"
                     className="text-muted-foreground hover:text-foreground"
-                    aria-label={`Remove ${code}`}
+                    aria-label={tr('Remove {0}', code)}
                     onClick={() => {
                       const next = value.filter((item) => item !== code);
                       onChange(next);
@@ -103,7 +104,7 @@ export function LocationListField({
             id={id}
             options={options.filter((o) => !value.includes(o.value))}
             value=""
-            placeholder="Add a country or city"
+            placeholder={tr('Add a country or city')}
             onChange={add}
           />
         </div>
@@ -138,7 +139,7 @@ export function CountryCityFields({
   const countryOpts = useMemo(() => {
     if (countries === undefined) return [];
     return [
-      { value: '', label: 'Any country' },
+      { value: '', label: tr('Any country') },
       ...countries.map((c) => ({
         value: c.code,
         label: `${countryName(c.code, c.display_name ?? c.name ?? c.code)} (${c.code})`,
@@ -152,13 +153,17 @@ export function CountryCityFields({
   );
   return (
     <>
-      <Field id={`burrow-country-${instance}`} label="Country" hint="Country of the server. Leave empty to let Burrow pick.">
+      <Field
+        id={`burrow-country-${instance}`}
+        label={tr('Country')}
+        hint={tr('Country of the server. Leave empty to let Burrow pick.')}
+      >
         {countryOpts.length > 1 ? (
           <SearchSelect
             id={`burrow-country-${instance}`}
             options={countryOpts}
             value={country}
-            placeholder="Any country"
+            placeholder={tr('Any country')}
             onChange={(value) => {
               onCountry(value.length > 0 ? value : null);
               onCity(null);
@@ -175,13 +180,13 @@ export function CountryCityFields({
           />
         )}
       </Field>
-      <Field id={`burrow-city-${instance}`} label="City" hint="City in the chosen country, if you want one.">
+      <Field id={`burrow-city-${instance}`} label={tr('City')} hint={tr('City in the chosen country, if you want one.')}>
         {cities.length > 0 ? (
           <SearchSelect
             id={`burrow-city-${instance}`}
-            options={[{ value: '', label: 'Any city' }, ...cities]}
+            options={[{ value: '', label: tr('Any city') }, ...cities]}
             value={city}
-            placeholder="Any city"
+            placeholder={tr('Any city')}
             onChange={(value) => {
               onCity(value.length > 0 ? value : null);
             }}
@@ -248,13 +253,13 @@ export function ServerField({
     keywords: `${relay.id} ${relay.city ?? ''} ${relay.country ?? ''}`,
   }));
   if (listed && value !== '' && !options.some((o) => o.value === value)) {
-    options.unshift({ value, label: `${value} (saved)`, keywords: value });
+    options.unshift({ value, label: tr('{0} (saved)', value), keywords: value });
   }
 
   return (
     <Field id={id} label={label} hint={hint}>
       {listed ? (
-        <SearchSelect id={id} options={options} value={value} placeholder="Choose a server" onChange={onChange} />
+        <SearchSelect id={id} options={options} value={value} placeholder={tr('Choose a server')} onChange={onChange} />
       ) : (
         <Input
           id={id}

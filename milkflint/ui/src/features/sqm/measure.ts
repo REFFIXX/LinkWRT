@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Measuring the line on the router (features/sqm/bin/line-speed there), and
 // the limits it suggests.
 import { z } from 'zod';
@@ -42,14 +43,14 @@ export function addedDelay(m: Measured): number | undefined {
 /** Whether Smart Queue is worth it on this line, in words. */
 export function advice(m: Measured): string {
   const added = addedDelay(m);
-  if (added === undefined) return 'The router could not measure the delay, only the speeds.';
-  if (added >= 30) return `With the line full, everything waits ${String(added)} ms longer. Smart Queue fixes that.`;
-  if (added >= 5) return `With the line full, everything waits ${String(added)} ms longer. Smart Queue makes that shorter.`;
-  return 'The delay stays short with the line full. You can leave Smart Queue off.';
+  if (added === undefined) return tr('The router could not measure the delay, only the speeds.');
+  if (added >= 30) return tr('With the line full, everything waits {0} ms longer. Smart Queue fixes that.', String(added));
+  if (added >= 5) return tr('With the line full, everything waits {0} ms longer. Smart Queue makes that shorter.', String(added));
+  return tr('The delay stays short with the line full. You can leave Smart Queue off.');
 }
 
 export function measureError(code: string | undefined): string {
   return code === 'offline'
-    ? 'The router has no internet connection now.'
-    : 'The router could not reach the speed test. Try again in a minute.';
+    ? tr('The router has no internet connection now.')
+    : tr('The router could not reach the speed test. Try again in a minute.');
 }

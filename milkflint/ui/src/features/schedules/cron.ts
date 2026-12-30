@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // root's crontab (/etc/crontabs/root) as the router's cron (busybox crond)
 // reads it: each line a job (five time fields, then the command), a comment,
 // a variable (PATH=…) or blank. A job commented out ("# 0 4 * * * reboot")
@@ -80,13 +81,14 @@ const JOB = /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S.*)$/;
 
 /** A job's text: its fields and command, or why cron won't read it. */
 function parseJob(text: string): { job: Omit<Job, 'enabled'> } | { error: string } {
-  if (text.startsWith('@')) return { error: 'this router’s cron doesn’t accept @ words (like @daily). Write the five times' };
+  if (text.startsWith('@')) return { error: tr('this router’s cron doesn’t accept @ words (like @daily). Write the five times') };
   const m = JOB.exec(text);
-  if (m === null) return { error: 'a job is five times (minute, hour, day, month, weekday), then the command' };
+  if (m === null) return { error: tr('a job is five times (minute, hour, day, month, weekday), then the command') };
   const fields = [m[1], m[2], m[3], m[4], m[5]].map((f) => f ?? '') as unknown as Fields;
   for (const [i, f] of fields.entries()) {
     const spec = SPECS[i];
-    if (spec === undefined || parseField(f, spec) === undefined) return { error: `“${f}” isn’t a ${FIELD_NAMES[i] ?? 'time'}` };
+    if (spec === undefined || parseField(f, spec) === undefined)
+      return { error: tr('“{0}” isn’t a {1}', f, FIELD_NAMES[i] ?? tr('time')) };
   }
   return { job: { fields, command: (m[6] ?? '').trim() } };
 }
@@ -181,13 +183,55 @@ export function nextTime(t: Times, localtime: number): number | undefined {
 // ---- In words ----
 
 export const DAYS = [
-  { n: 1, label: 'Mon', name: 'Monday' },
-  { n: 2, label: 'Tue', name: 'Tuesday' },
-  { n: 3, label: 'Wed', name: 'Wednesday' },
-  { n: 4, label: 'Thu', name: 'Thursday' },
-  { n: 5, label: 'Fri', name: 'Friday' },
-  { n: 6, label: 'Sat', name: 'Saturday' },
-  { n: 0, label: 'Sun', name: 'Sunday' },
+  {
+    n: 1,
+    get label(): string {
+      return tr('Mon');
+    },
+    name: 'Monday',
+  },
+  {
+    n: 2,
+    get label(): string {
+      return tr('Tue');
+    },
+    name: 'Tuesday',
+  },
+  {
+    n: 3,
+    get label(): string {
+      return tr('Wed');
+    },
+    name: 'Wednesday',
+  },
+  {
+    n: 4,
+    get label(): string {
+      return tr('Thu');
+    },
+    name: 'Thursday',
+  },
+  {
+    n: 5,
+    get label(): string {
+      return tr('Fri');
+    },
+    name: 'Friday',
+  },
+  {
+    n: 6,
+    get label(): string {
+      return tr('Sat');
+    },
+    name: 'Saturday',
+  },
+  {
+    n: 0,
+    get label(): string {
+      return tr('Sun');
+    },
+    name: 'Sunday',
+  },
 ] as const;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -199,13 +243,16 @@ export function clock(h: number, m: number): string {
 
 /** "every day", "on weekdays", "at weekends", "on Mon, Wed" (cron's numbering, 0 Sunday) */
 export function describeDays(d: readonly number[]): string {
-  if (d.length === 0 || d.length === 7) return 'every day';
+  if (d.length === 0 || d.length === 7) return tr('every day');
   const set = new Set(d);
-  if (set.size === 5 && [1, 2, 3, 4, 5].every((n) => set.has(n))) return 'on weekdays';
-  if (set.size === 2 && set.has(0) && set.has(6)) return 'at weekends';
-  return `on ${DAYS.filter((x) => set.has(x.n))
-    .map((x) => x.label)
-    .join(', ')}`;
+  if (set.size === 5 && [1, 2, 3, 4, 5].every((n) => set.has(n))) return tr('on weekdays');
+  if (set.size === 2 && set.has(0) && set.has(6)) return tr('at weekends');
+  return tr(
+    'on {0}',
+    DAYS.filter((x) => set.has(x.n))
+      .map((x) => x.label)
+      .join(', '),
+  );
 }
 
 /** "1st", "2nd", "11th", "23rd" */
@@ -236,26 +283,26 @@ export function describeTimes(fields: Fields): string {
   if (t.months.length !== 12) return raw;
   const days =
     t.domAll && t.dowAll
-      ? 'every day'
+      ? tr('every day')
       : t.domAll
         ? describeDays(t.dows)
         : t.dowAll && t.doms.length === 1
           ? `on the ${ordinal(t.doms[0] ?? 1)} of the month`
           : undefined;
   if (days === undefined) return raw;
-  const daily = days === 'every day' ? '' : ` ${days}`;
+  const daily = days === tr('every day') ? '' : ` ${days}`;
   const minuteStep = every(t.minutes, 60);
-  if (t.hours.length === 24 && t.minutes.length === 60) return `every minute${daily}`;
-  if (t.hours.length === 24 && minuteStep !== undefined) return `every ${String(minuteStep)} minutes${daily}`;
+  if (t.hours.length === 24 && t.minutes.length === 60) return tr('every minute{0}', daily);
+  if (t.hours.length === 24 && minuteStep !== undefined) return tr('every {0} minutes{1}', String(minuteStep), daily);
   if (t.minutes.length !== 1) return raw;
   const m = t.minutes[0] ?? 0;
   const hourStep = every(t.hours, 24);
-  if (t.hours.length === 24) return `every hour at :${pad(m)}${daily}`;
-  if (hourStep !== undefined) return `every ${String(hourStep)} hours at :${pad(m)}${daily}`;
+  if (t.hours.length === 24) return tr('every hour at :{0}{1}', pad(m), daily);
+  if (hourStep !== undefined) return tr('every {0} hours at :{1}{2}', String(hourStep), pad(m), daily);
   if (t.hours.length <= 4) {
     const times = t.hours.map((h) => clock(h, m));
     const list = new Intl.ListFormat(LOCALE).format(times);
-    return `at ${list} ${days}`;
+    return tr('at {0} {1}', list, days);
   }
   return raw;
 }

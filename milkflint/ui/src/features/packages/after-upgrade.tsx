@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What an upgrade does with the packages someone added: the switch, the ones
 // it is putting back right now, and the ones it could not.
 import { LoaderCircleIcon, RotateCcwIcon } from 'lucide-react';
@@ -43,23 +44,23 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
   return (
     <Card>
       <CardHeading
-        title="After an upgrade"
+        title={tr('After an upgrade')}
         description={
           !data.enabled
-            ? 'Packages you add here are gone after a firmware upgrade.'
+            ? tr('Packages you add here are gone after a firmware upgrade.')
             : data.added.length === 0
-              ? 'Packages you add here come back by themselves after a firmware upgrade.'
-              : 'You added these. They come back by themselves after a firmware upgrade.'
+              ? tr('Packages you add here come back by themselves after a firmware upgrade.')
+              : tr('You added these. They come back by themselves after a firmware upgrade.')
         }
       />
       <CardContent className="flex flex-col gap-4">
         {data.added.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label="Packages you added">
+          <ul className="flex flex-wrap gap-2" aria-label={tr('Packages you added')}>
             {data.added.map((p) => (
               <li key={p.name}>
                 <Badge variant={p.file && !p.copy ? 'warning' : 'secondary'} className="font-mono">
                   {p.name}
-                  {p.file && <span className="font-sans"> · {p.copy ? 'from a file' : 'does not come back'}</span>}
+                  {p.file && <span className="font-sans"> · {p.copy ? tr('from a file') : tr('does not come back')}</span>}
                 </Badge>
               </li>
             ))}
@@ -67,13 +68,14 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
         )}
         {data.enabled && data.added.some((p) => p.file && !p.copy) && (
           <p className="text-sm text-muted-foreground">
-            The router has no copy of the file that this package came from. Install it once more, the same way or under{' '}
-            <strong className="font-medium text-foreground">Install New</strong>, and it comes back after the next upgrade.
+            {tr('The router has no copy of the file that this package came from. Install it once more, the same way or under')}{' '}
+            <strong className="font-medium text-foreground">{tr('Install New')}</strong>
+            {tr(', and it comes back after the next upgrade.')}
           </p>
         )}
         <Field
           id="pkg-restore"
-          label="Put my packages back"
+          label={tr('Put my packages back')}
           {...explain(
             'A firmware upgrade removes the packages you added. With this on, the router installs them again once it is online, from the same package source or file. It needs Keep settings.',
             ['milkflint.packages.restore'],
@@ -93,15 +95,18 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
         {data.pending.length > 0 && (
           <Alert>
             <LoaderCircleIcon className="animate-spin" />
-            <AlertTitle>Putting your packages back</AlertTitle>
+            <AlertTitle>{tr('Putting your packages back')}</AlertTitle>
             <AlertDescription>
-              <p>Still to do: {data.pending.join(', ')}. You can leave this page. Without internet, the router keeps trying.</p>
+              <p>
+                {tr('Still to do:')} {data.pending.join(', ')}. You can leave this page. Without internet, the router keeps
+                trying.
+              </p>
             </AlertDescription>
           </Alert>
         )}
         {data.failed.length > 0 && (
           <Alert variant="warning">
-            <AlertTitle>Not back after the upgrade</AlertTitle>
+            <AlertTitle>{tr('Not back after the upgrade')}</AlertTitle>
             <AlertDescription>
               <ul className="flex flex-col gap-1">
                 {data.failed.map((f) => (
@@ -114,11 +119,11 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
                 {data.failed.some((f) => f.reason !== 'file') && (
                   <Button size="sm" disabled={busy} onClick={() => void act('restore', { again: true })}>
                     <RotateCcwIcon />
-                    Try again
+                    {tr('Try again')}
                   </Button>
                 )}
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void act('restore', { again: false })}>
-                  Dismiss
+                  {tr('Dismiss')}
                 </Button>
               </div>
             </AlertDescription>

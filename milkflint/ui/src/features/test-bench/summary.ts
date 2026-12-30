@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The bench's state in words, for the answer on top of the page: who has
 // joined and whether they're ready, and where a run is. Each state comes
 // with the status badge it shows as (a word and a dot, never colour alone).
@@ -28,28 +29,34 @@ export function devicesStatus(
 ): StatusWord & { ready: number; total: number } {
   const total = members.length;
   const ready = members.filter((m) => presence(m) === 'ready').length;
-  if (total === 0) return { text: 'None yet', tone: 'outline', ready, total };
-  if (ready === total) return { text: total === 1 ? 'Ready' : `All ${String(total)} ready`, tone: 'success', ready, total };
+  if (total === 0) return { text: tr('None yet'), tone: 'outline', ready, total };
+  if (ready === total)
+    return { text: total === 1 ? tr('Ready') : tr('All {0} ready', String(total)), tone: 'success', ready, total };
   const out = total - ready;
-  return { text: total === 1 ? 'Not ready' : `${String(out)} of ${String(total)} not ready`, tone: 'warning', ready, total };
+  return {
+    text: total === 1 ? tr('Not ready') : tr('{0} of {1} not ready', String(out), String(total)),
+    tone: 'warning',
+    ready,
+    total,
+  };
 }
 
 /** A run's state as a status word; no run: none. */
 export function runStatus(run: Pick<Run, 'state' | 'ended'> | null | undefined): StatusWord {
-  if (run === undefined || run === null) return { text: 'Nothing running', tone: 'outline' };
+  if (run === undefined || run === null) return { text: tr('Nothing running'), tone: 'outline' };
   switch (run.state) {
     case 'scheduled':
-      return { text: 'Starting', tone: 'info' };
+      return { text: tr('Starting'), tone: 'info' };
     case 'running':
-      return { text: 'Running', tone: 'success' };
+      return { text: tr('Running'), tone: 'success' };
     case 'stopping':
-      return { text: 'Stopping', tone: 'warning' };
+      return { text: tr('Stopping'), tone: 'warning' };
     case 'collecting':
-      return { text: 'Collecting results', tone: 'info' };
+      return { text: tr('Collecting results'), tone: 'info' };
     case 'done':
       return run.ended === undefined || run.ended === null || run.ended.reason === 'completed'
-        ? { text: 'Finished', tone: 'success' }
-        : { text: 'Ended early', tone: 'warning' };
+        ? { text: tr('Finished'), tone: 'success' }
+        : { text: tr('Ended early'), tone: 'warning' };
   }
 }
 

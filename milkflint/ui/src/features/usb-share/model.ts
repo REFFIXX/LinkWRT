@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The rules and texts of the cards. Kept pure, so that they can be tested without a router.
 
 import { LOCALE } from '@/lib/locale';
@@ -40,14 +41,14 @@ export function formatMistakes(
   needs: { word: boolean; sure: boolean },
 ): { label?: string; sure?: string; word?: string } {
   return {
-    ...(/^[A-Za-z0-9-]{1,11}$/.test(draft.label) ? {} : { label: 'Use 1 to 11 letters, numbers or dashes.' }),
+    ...(/^[A-Za-z0-9-]{1,11}$/.test(draft.label) ? {} : { label: tr('Use 1 to 11 letters, numbers or dashes.') }),
     ...(needs.sure && !draft.sure ? { sure: 'Confirm which disk to erase.' } : {}),
     ...(needs.word && draft.word.trim().toLowerCase() !== 'erase' ? { word: 'Type the word erase to confirm.' } : {}),
   };
 }
 
 export function diskName(disk: { model: string }): string {
-  return disk.model === '' ? 'USB disk' : disk.model;
+  return disk.model === '' ? tr('USB disk') : disk.model;
 }
 
 /** The headings that get the focus after a change. */
@@ -86,12 +87,14 @@ export function spaceOf(
   const percent = Math.round(Math.min(100, Math.max(0, used)) * 10) / 10;
   if (!low) return { percent, warning: '', note: '' };
   if (kinds.every((kind) => kind === 'tm'))
-    return { percent, warning: '', note: 'This is normal. Time Machine deletes its oldest backups when it needs space.' };
-  if (full) return { percent, warning: 'Full', note: 'Devices cannot save more files.' };
+    return { percent, warning: '', note: tr('This is normal. Time Machine deletes its oldest backups when it needs space.') };
+  if (full) return { percent, warning: 'Full', note: tr('Devices cannot save more files.') };
   return {
     percent,
     warning: 'Almost full',
-    note: kinds.includes('tm') ? 'Backups and files share this disk.' : 'Delete files, or use another disk for new files.',
+    note: kinds.includes('tm')
+      ? tr('Backups and files share this disk.')
+      : tr('Delete files, or use another disk for new files.'),
   };
 }
 
@@ -118,18 +121,21 @@ export function shareState(
   const who = share.access === 'guests' ? 'guests only' : share.access === 'both' ? `${people} and guests` : people;
   const what = folder === '' ? `All of ${disk.name}` : share.type === 'tm' ? 'Time Machine' : 'Shared folder';
   const text =
-    share.type === 'media' ? `Media library${folder === '' ? `, all of ${disk.name}` : ''} · No password` : `${what} · ${who}`;
+    share.type === 'media'
+      ? tr('Media library{0} · No password', folder === '' ? tr(', all of {0}', disk.name) : '')
+      : `${what} · ${who}`;
   if (!disk.plugged) return { tone: 'warning', badge: 'Not connected', text };
   if (share.paused !== 0)
-    return { tone: 'secondary', badge: 'Paused', text: `Paused${sinceText(share.paused)}. Settings and files are safe.` };
-  if (share.missing) return { tone: 'warning', badge: 'Folder not found', text: `The folder ${folder} is not on the disk.` };
+    return { tone: 'secondary', badge: 'Paused', text: tr('Paused{0}. Settings and files are safe.', sinceText(share.paused)) };
+  if (share.missing)
+    return { tone: 'warning', badge: 'Folder not found', text: tr('The folder {0} is not on the disk.', folder) };
   return { tone: 'success', badge: 'On', text };
 }
 
 /** 1 is a pause with no known time. */
 function sinceText(paused: number): string {
   if (paused === 1) return '';
-  return ` since ${new Date(paused * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}`;
+  return tr(' since {0}', new Date(paused * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' }));
 }
 
 export function listed(names: readonly string[]): string {

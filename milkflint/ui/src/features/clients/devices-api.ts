@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // milkflint.devices: first-seen / last-seen persisted on the router.
 import { z } from 'zod';
 import { call } from '@/lib/ubus';
@@ -53,5 +54,5 @@ export async function forgetDevices(macs: readonly string[]): Promise<void> {
     { macs: [...macs] },
     z.object({ ok: z.boolean(), error: z.string().optional() }),
   );
-  if (!r.ok) throw new Error('The router could not clear the offline devices.');
+  if (!r.ok) throw new Error(tr('The router could not clear the offline devices.'));
 }

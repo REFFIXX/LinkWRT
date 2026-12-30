@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { type Change, bool, getConfig, str } from '@/lib/api/uci';
 import { ADDON } from '@/lib/product';
@@ -113,7 +114,7 @@ export async function syncLog(): Promise<void> {
     {},
     z.object({ enabled: z.boolean(), error: z.string().default('') }),
   );
-  if (error !== '') throw new Error(REFUSED[error] ?? 'The firewall did not reload with the log rules.');
+  if (error !== '') throw new Error(REFUSED[error] ?? tr('The firewall did not reload with the log rules.'));
 }
 
 export function updateGeo(): Promise<void> {
@@ -136,7 +137,7 @@ export async function setMaxMindKey(account: string, key: string): Promise<strin
     { key, account },
     z.object({ ok: z.boolean(), error: z.string().optional() }),
   );
-  return result.ok ? '' : (NOT_SAVED[result.error ?? ''] ?? 'The router could not save it.');
+  return result.ok ? '' : (NOT_SAVED[result.error ?? ''] ?? tr('The router could not save it.'));
 }
 
 export function toChanges(f: FirewallLogSettings): Change[] {

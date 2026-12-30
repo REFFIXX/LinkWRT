@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { ipToInt, isValidUnicastMac, normalizeMac, type NetworkDevice, type NetworkInterface } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import type { RadioStatus } from '@/lib/api/wireless';
@@ -7,8 +8,18 @@ import { linkSpeed, speedText } from '../dashboard/ports';
 export type NetDevTab = 'devices' | 'interfaces';
 
 export const NETDEV_TABS: readonly { id: NetDevTab; label: string }[] = [
-  { id: 'devices', label: 'Devices' },
-  { id: 'interfaces', label: 'Interfaces' },
+  {
+    id: 'devices',
+    get label(): string {
+      return tr('Devices');
+    },
+  },
+  {
+    id: 'interfaces',
+    get label(): string {
+      return tr('Interfaces');
+    },
+  },
 ];
 
 export type DeviceKind = 'device' | 'bridge' | '8021q' | '8021ad' | 'macvlan';
@@ -135,7 +146,7 @@ function parseDeviceKind(raw: string | undefined): DeviceKind {
 export function deviceKindLabel(kind: DeviceKind, devType?: string): string {
   switch (kind) {
     case 'bridge':
-      return 'Bridge';
+      return tr('Bridge');
     case '8021q':
       return 'VLAN (802.1q)';
     case '8021ad':
@@ -144,10 +155,10 @@ export function deviceKindLabel(kind: DeviceKind, devType?: string): string {
       return 'MACVLAN';
     case 'device':
     default:
-      if (devType === 'wifi') return 'Wi-Fi';
+      if (devType === 'wifi') return tr('Wi-Fi');
       if (devType === 'wireguard') return 'WireGuard';
       if (devType === 'amneziawg') return 'AmneziaWG';
-      return devType === 'dsa' ? 'Switch port' : 'Ethernet';
+      return devType === 'dsa' ? tr('Switch port') : 'Ethernet';
   }
 }
 

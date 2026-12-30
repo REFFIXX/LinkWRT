@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A live view that can grow out of the page and fill the window. It is the same element all the time,
 // so what moves in it goes on, and a zoom or a turn stays.
 import { Maximize2Icon, Minimize2Icon } from 'lucide-react';
@@ -153,8 +154,8 @@ export function PopOut({
                 size="icon"
                 variant="outline"
                 className="absolute right-3 bottom-3 size-8 bg-popover/80 backdrop-blur-sm"
-                aria-label={out ? `Close the full page ${label}` : `Show the ${label} on the full page`}
-                title={out ? 'Close (Esc)' : 'Fill the page'}
+                aria-label={out ? tr('Close the full page {0}', label) : tr('Show the {0} on the full page', label)}
+                title={out ? tr('Close (Esc)') : tr('Fill the page')}
                 onClick={toggle}
               >
                 {out ? <Minimize2Icon /> : <Maximize2Icon />}

@@ -1,11 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { PackageIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'packages',
-  title: 'Software & Packages',
-  description: 'Search, install, and remove extra packages. Core packages stay locked.',
+  get title(): string {
+    return tr('Software & Packages');
+  },
+  get description(): string {
+    return tr('Search, install, and remove extra packages. Core packages stay locked.');
+  },
   icon: PackageIcon,
   group: 'advanced',
   order: 25,

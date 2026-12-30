@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Pieces both VPN pages use: a line of what a setting does (a tick or a
 // cross), the data a tunnel has carried each way, an answer cell, and what
 // shows when the image has no WireGuard.
@@ -19,7 +20,7 @@ export function CheckItem({ yes, children }: { yes: boolean; children: ReactNode
           yes ? 'bg-success-subtle text-success' : 'bg-destructive-subtle text-destructive',
         )}
       >
-        {yes ? <CheckIcon className="size-3" aria-label="Yes" /> : <XIcon className="size-3" aria-label="No" />}
+        {yes ? <CheckIcon className="size-3" aria-label={tr('Yes')} /> : <XIcon className="size-3" aria-label={tr('No')} />}
       </span>
       <span>{children}</span>
     </li>
@@ -32,12 +33,12 @@ export function Traffic({ down, up }: { down: number; up: number }): ReactElemen
     <span className="inline-flex items-center gap-2 tabular">
       <span className="inline-flex items-center gap-0.5">
         <ArrowDownIcon className="size-3.5" aria-hidden />
-        <span className="sr-only">Down </span>
+        <span className="sr-only">{tr('Down')} </span>
         {formatBytes(down)}
       </span>
       <span className="inline-flex items-center gap-0.5">
         <ArrowUpIcon className="size-3.5" aria-hidden />
-        <span className="sr-only">Up </span>
+        <span className="sr-only">{tr('Up')} </span>
         {formatBytes(up)}
       </span>
     </span>
@@ -65,15 +66,16 @@ export function NoWireGuard({ onDone }: { onDone: () => void }): ReactElement {
     >
       <Alert>
         <PackageXIcon />
-        <AlertTitle>WireGuard isn’t installed</AlertTitle>
+        <AlertTitle>{tr('WireGuard isn’t installed')}</AlertTitle>
         <AlertDescription>
           <p>
-            This router’s image lacks WireGuard (kmod-wireguard and wireguard-tools) or the web interface’s part for the VPN
-            pages. LinkWRT’s releases include both. Upgrade to get them.
+            {tr(
+              'This router’s image lacks WireGuard (kmod-wireguard and wireguard-tools) or the web interface’s part for the VPN pages. LinkWRT’s releases include both. Upgrade to get them.',
+            )}
           </p>
           <Button size="sm" className="mt-2" asChild>
             <a href={href('upgrade')}>
-              Upgrade <ChevronRightIcon />
+              {tr('Upgrade')} <ChevronRightIcon />
             </a>
           </Button>
         </AlertDescription>

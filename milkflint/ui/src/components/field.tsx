@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { ChevronDownIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useId, useState } from 'react';
 import { AskButton, AskPanel } from '@/components/on-request';
@@ -98,7 +99,7 @@ export function Field({
                     }}
                     className="inline-flex cursor-pointer items-center gap-0.5 rounded-sm font-medium link"
                   >
-                    Why?
+                    {tr('Why?')}
                     <ChevronDownIcon className={cn('size-3 transition-transform duration-fast', open && 'rotate-180')} />
                   </button>
                 </>
@@ -116,7 +117,7 @@ export function Field({
                 }}
                 className="inline-flex cursor-pointer items-center gap-0.5 rounded-sm font-medium link"
               >
-                Why?
+                {tr('Why?')}
                 <ChevronDownIcon className={cn('size-3 transition-transform duration-fast', open && 'rotate-180')} />
               </button>
             </p>

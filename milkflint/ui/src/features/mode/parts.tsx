@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Operating mode page's pieces: the two modes with their diagram (the
 // internet, the routers and your devices, LinkWRT marked where it sits),
 // the lists of what a switch changes, and the bridge fast path's switch.
@@ -46,23 +47,42 @@ const modes: readonly { mode: RouterMode; icon: LucideIcon; title: string; text:
     mode: 'router',
     icon: RouterIcon,
     title: 'Router',
-    text: 'LinkWRT connects to the internet and runs your network: addresses, firewall, Smart Queue, DNS and guest Wi-Fi.',
+    get text(): string {
+      return tr('LinkWRT connects to the internet and runs your network: addresses, firewall, Smart Queue, DNS and guest Wi-Fi.');
+    },
     path: [
       { icon: GlobeIcon, label: 'Internet' },
       { label: 'LinkWRT', self: true },
-      { icon: LaptopIcon, label: 'Your devices' },
+      {
+        icon: LaptopIcon,
+        get label(): string {
+          return tr('Your devices');
+        },
+      },
     ],
   },
   {
     mode: 'ap',
     icon: RadioTowerIcon,
     title: 'Access point',
-    text: 'Another router runs your network. LinkWRT joins it: its Wi-Fi and every port become part of that network.',
+    get text(): string {
+      return tr('Another router runs your network. LinkWRT joins it: its Wi-Fi and every port become part of that network.');
+    },
     path: [
       { icon: GlobeIcon, label: 'Internet' },
-      { icon: RouterIcon, label: 'Main router' },
+      {
+        icon: RouterIcon,
+        get label(): string {
+          return tr('Main router');
+        },
+      },
       { label: 'LinkWRT', self: true },
-      { icon: LaptopIcon, label: 'Your devices' },
+      {
+        icon: LaptopIcon,
+        get label(): string {
+          return tr('Your devices');
+        },
+      },
     ],
   },
 ];
@@ -87,14 +107,14 @@ export function ModeChoice({
     badge:
       m.mode === current ? (
         <Badge variant="secondary" className="h-5 px-2 font-normal">
-          Now
+          {tr('Now')}
         </Badge>
       ) : undefined,
     extra: <Path steps={m.path} />,
   }));
   return (
     <ChoiceCards
-      label="Operating Mode"
+      label={tr('Operating Mode')}
       columns={2}
       size="lg"
       value={value}
@@ -130,7 +150,7 @@ export function BridgeField({
   return (
     <Field
       id="bridge-offload"
-      label="Faster bridging"
+      label={tr('Faster bridging')}
       {...(available
         ? explain(
             'Gives traffic between devices on this network a shorter way, which saves processor time. This covers Wi-Fi to wired, and traffic to your main router. It doesn’t change what’s allowed through. Router mode turns it off.',
@@ -141,7 +161,7 @@ export function BridgeField({
       <span className="flex items-center gap-3">
         <Switch id="bridge-offload" checked={checked && available} disabled={disabled || !available} onCheckedChange={onChange} />
         <Badge variant="outline" className="font-normal">
-          Preview
+          {tr('Preview')}
         </Badge>
       </span>
     </Field>

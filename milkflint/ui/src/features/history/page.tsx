@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Every change of the settings as a step, newest first: which page made it,
 // what it changed, and the way back to before it. The router keeps the steps
 // (features/history on the router), and undoes a way back that locks a person out.
@@ -39,11 +40,12 @@ function Changes({ id }: { id: number }): ReactElement {
   const { data, error, reload } = useLoad(() => loadChanges(id));
   if (data === undefined)
     return error === undefined ? (
-      <p className="text-sm text-muted-foreground">Reading…</p>
+      <p className="text-sm text-muted-foreground">{tr('Reading…')}</p>
     ) : (
       <LoadError error={error} retry={reload} />
     );
-  if (data.length === 0) return <p className="text-sm text-muted-foreground">Only the layout of a file changed, no setting.</p>;
+  if (data.length === 0)
+    return <p className="text-sm text-muted-foreground">{tr('Only the layout of a file changed, no setting.')}</p>;
   return (
     <ul className="flex flex-col gap-3">
       {data.map((c, i) => (
@@ -94,9 +96,9 @@ function StepRow({ step, disabled, onBack }: { step: Step; disabled: boolean; on
           variant="outline"
           disabled={disabled}
           onClick={onBack}
-          aria-label={`Go back to before ${title}, ${clock(step.at)}`}
+          aria-label={tr('Go back to before {0}, {1}', title, clock(step.at))}
         >
-          <Undo2Icon /> <span className="max-sm:sr-only">Go back</span>
+          <Undo2Icon /> <span className="max-sm:sr-only">{tr('Go back')}</span>
         </Button>
       </div>
       {open && (
@@ -132,7 +134,7 @@ export function HistoryPage(): ReactElement {
   const newer = typeof ask === 'object' && steps !== undefined ? steps.findIndex((s) => s.id === ask.id) : 0;
   return (
     <>
-      <PageHeader title="History" description="Every change of your settings, and the way back." />
+      <PageHeader title={tr('History')} description={tr('Every change of your settings, and the way back.')} />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {steps === undefined ? (
@@ -145,10 +147,11 @@ export function HistoryPage(): ReactElement {
           <Card>
             <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
               <HistoryIcon className="size-8 text-muted-foreground" />
-              <p className="font-medium">Nothing changed yet</p>
+              <p className="font-medium">{tr('Nothing changed yet')}</p>
               <p className="max-w-prose text-sm text-muted-foreground">
-                Each change from now on appears here, whether you make it on these pages, in LuCI or in a terminal. The router
-                keeps the last 60.
+                {tr(
+                  'Each change from now on appears here, whether you make it on these pages, in LuCI or in a terminal. The router keeps the last 60.',
+                )}
               </p>
             </CardContent>
           </Card>
@@ -175,8 +178,9 @@ export function HistoryPage(): ReactElement {
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-prose text-sm text-muted-foreground">
-                The router keeps the last 60 changes. Data that programs keep for themselves, such as AdGuard Home’s lists, is not
-                included.
+                {tr(
+                  'The router keeps the last 60 changes. Data that programs keep for themselves, such as AdGuard Home’s lists, is not included.',
+                )}
               </p>
               <Button
                 variant="ghost"
@@ -186,7 +190,7 @@ export function HistoryPage(): ReactElement {
                   setAsk('clear');
                 }}
               >
-                {busy && <LoaderCircleIcon className="animate-spin" />} Clear history
+                {busy && <LoaderCircleIcon className="animate-spin" />} {tr('Clear history')}
               </Button>
             </div>
           </>
@@ -200,19 +204,23 @@ export function HistoryPage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{ask === 'clear' ? 'Clear the history?' : 'Go back to before this change?'}</DialogTitle>
+            <DialogTitle>{ask === 'clear' ? tr('Clear the history?') : tr('Go back to before this change?')}</DialogTitle>
             <DialogDescription>
               {ask === 'clear'
-                ? 'You can’t go back to these steps afterward. Your settings stay as they are.'
+                ? tr('You can’t go back to these steps afterward. Your settings stay as they are.')
                 : newer > 0
-                  ? `This undoes the change and the ${newer === 1 ? 'newer change' : `${String(newer)} newer changes`} above it. Your internet or Wi-Fi can drop for a moment.`
-                  : 'Your internet or Wi-Fi can drop for a moment.'}
-              {ask !== 'clear' && ' If this page can’t reach the router after that, the router returns to the current settings.'}
+                  ? tr(
+                      'This undoes the change and the {0} above it. Your internet or Wi-Fi can drop for a moment.',
+                      newer === 1 ? tr('newer change') : tr('{0} newer changes', String(newer)),
+                    )
+                  : tr('Your internet or Wi-Fi can drop for a moment.')}
+              {ask !== 'clear' &&
+                tr(' If this page can’t reach the router after that, the router returns to the current settings.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">{tr('Cancel')}</Button>
             </DialogClose>
             <Button
               variant={ask === 'clear' ? 'destructive' : 'default'}
@@ -220,17 +228,19 @@ export function HistoryPage(): ReactElement {
                 if (ask === 'clear')
                   void run(async () => {
                     await clearHistory();
-                    return 'The history is empty.';
+                    return tr('The history is empty.');
                   });
                 else if (ask !== undefined) {
                   const { id } = ask;
                   void run(async () =>
-                    (await goBack(id)) ? 'Your settings are back as they were.' : 'Your settings are already as they were then.',
+                    (await goBack(id))
+                      ? tr('Your settings are back as they were.')
+                      : tr('Your settings are already as they were then.'),
                   );
                 }
               }}
             >
-              {ask === 'clear' ? 'Clear history' : 'Go back'}
+              {ask === 'clear' ? tr('Clear history') : tr('Go back')}
             </Button>
           </DialogFooter>
         </DialogContent>

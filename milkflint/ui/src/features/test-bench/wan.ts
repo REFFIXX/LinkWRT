@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A member's internet loads: downloads and uploads that fill the line
 // through Smart Queue, from and to Cloudflare's speed test (it allows
 // other pages to use it, CORS and timing both, and is near everyone), or
@@ -262,7 +263,7 @@ function uploadOnce(url: string, meter: Meter, signal: AbortSignal, stallMs: num
     };
     xhr.onerror = () => {
       done();
-      reject(new Error('the upload failed'));
+      reject(new Error(tr('the upload failed')));
     };
     xhr.onabort = () => {
       done();

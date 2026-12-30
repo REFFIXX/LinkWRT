@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // "Is this blocked?": one box for an address, a network, a MAC address or a
 // domain name. The router looks in every loaded list (and resolves a name),
 // and says where it is and why, with the fix one click away: unblock it,
@@ -23,10 +24,10 @@ import { infoOf } from './feeds';
 import { lineOwner } from './model';
 
 function direction(h: SetHit): string {
-  if (h.verdict === 'allow-only') return 'outside the allowlist';
-  if (h.inbound && h.outbound) return 'both ways';
-  if (h.outbound) return 'for your devices';
-  return 'coming in';
+  if (h.verdict === 'allow-only') return tr('outside the allowlist');
+  if (h.inbound && h.outbound) return tr('both ways');
+  if (h.outbound) return tr('for your devices');
+  return tr('coming in');
 }
 
 function HitLine({ h }: { h: SetHit }): ReactElement {
@@ -36,16 +37,16 @@ function HitLine({ h }: { h: SetHit }): ReactElement {
     <li className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span className="font-medium">{feed}</span>
       <span className="text-muted-foreground">
-        {h.feed === 'allowlist' ? 'lets it through' : `blocks it ${direction(h)}`}
+        {h.feed === 'allowlist' ? tr('lets it through') : tr('blocks it {0}', direction(h))}
         {h.ports !== null && h.ports !== undefined ? `, ports ${h.ports}` : ''}
-        {h.element.includes('/') || h.element.includes('-') ? ', as part of ' : ''}
+        {h.element.includes('/') || h.element.includes('-') ? tr(', as part of ') : ''}
       </span>
       {(h.element.includes('/') || h.element.includes('-')) && <span className="font-mono text-xs">{h.element}</span>}
       {h.packets !== null && h.packets !== undefined && h.packets > 0 && (
-        <span className="text-xs text-muted-foreground tabular">({h.packets} packets so far)</span>
+        <span className="text-xs text-muted-foreground tabular">{trNodes('({0} packets so far)', h.packets)}</span>
       )}
       {h.expires !== null && h.expires !== undefined && (
-        <span className="text-xs text-muted-foreground">expires in {h.expires}</span>
+        <span className="text-xs text-muted-foreground">{trNodes('expires in {0}', h.expires)}</span>
       )}
       {info !== undefined && <span className="w-full text-xs text-muted-foreground">{info.text}</span>}
     </li>
@@ -123,10 +124,10 @@ function AddressResult({
           ))}
           {r.allowlist.map((l) => (
             <li key={`a${String(l.line)}`} className="text-sm">
-              <span className="font-medium">your allowlist</span>
+              <span className="font-medium">{tr('your allowlist')}</span>
               <span className="text-muted-foreground">
                 {' '}
-                has <span className="font-mono text-xs">{l.value}</span>
+                {tr('has')} <span className="font-mono text-xs">{l.value}</span>
                 {l.comment !== null && l.comment !== undefined && l.comment !== '' ? ` (${l.comment})` : ''}
               </span>
             </li>
@@ -139,7 +140,12 @@ function AddressResult({
             .filter((x) => x !== null && x !== undefined && x !== '')
             .join(', ')
             .replace(/^$/, 'The registry has no details.')}
-          {who.registry !== null && who.registry !== undefined && <span className="text-xs"> (from {who.registry})</span>}
+          {who.registry !== null && who.registry !== undefined && (
+            <span className="text-xs">
+              {' '}
+              {tr('(from')} {who.registry})
+            </span>
+          )}
         </p>
       )}
       {note !== undefined && <p className="text-sm text-muted-foreground">{note}</p>}
@@ -158,7 +164,7 @@ function AddressResult({
               });
             }}
           >
-            {spin('unblock') ?? <UndoIcon />} Unblock
+            {trNodes('{0} Unblock', spin('unblock') ?? <UndoIcon />)}
           </Button>
         )}
         {blocks.length > 0 && !allowed && (
@@ -173,7 +179,7 @@ function AddressResult({
               });
             }}
           >
-            {spin('allow') ?? <ShieldCheckIcon />} Always allow
+            {trNodes('{0} Always allow', spin('allow') ?? <ShieldCheckIcon />)}
           </Button>
         )}
         {mineAllowed.length > 0 && (
@@ -188,7 +194,7 @@ function AddressResult({
               });
             }}
           >
-            {spin('unallow') ?? <UndoIcon />} Stop allowing
+            {trNodes('{0} Stop allowing', spin('unallow') ?? <UndoIcon />)}
           </Button>
         )}
         {blocks.length === 0 && !allowed && (
@@ -203,7 +209,7 @@ function AddressResult({
               });
             }}
           >
-            {spin('block') ?? <BanIcon />} Block
+            {trNodes('{0} Block', spin('block') ?? <BanIcon />)}
           </Button>
         )}
         {blocks.length > 0 && !allowed && conntrack && (
@@ -220,7 +226,7 @@ function AddressResult({
               });
             }}
           >
-            {spin('flush') ?? <UnplugIcon />} End open connections
+            {trNodes('{0} End open connections', spin('flush') ?? <UnplugIcon />)}
           </Button>
         )}
         {!r.address.includes('/') && (
@@ -242,7 +248,7 @@ function AddressResult({
               );
             }}
           >
-            {spin('who') ?? <GlobeIcon />} Who is it?
+            {spin('who') ?? <GlobeIcon />} {tr('Who is it?')}
           </Button>
         )}
       </div>
@@ -267,20 +273,20 @@ export function LookupResult({
     <div className="flex flex-col gap-2">
       {result.kind === 'domain' && (
         <p className="text-sm text-muted-foreground">
-          {result.query} is{' '}
+          {result.query} {tr('is')}{' '}
           {results.length === 0
-            ? 'not found in DNS.'
-            : `at ${results.map((r) => r.address).join(', ')}. banIP blocks addresses, so each one is looked up:`}
+            ? tr('not found in DNS.')
+            : tr('at {0}. banIP blocks addresses, so each one is looked up:', results.map((r) => r.address).join(', '))}
         </p>
       )}
       {result.loaded === false && (
         <p className="text-sm text-muted-foreground">
-          No lists are loaded now (banIP is off or starting). Only your own lists were searched.
+          {tr('No lists are loaded now (banIP is off or starting). Only your own lists were searched.')}
         </p>
       )}
       {result.stale === true && (
         <p className="text-sm text-muted-foreground">
-          banIP is reading its updated lists again. Look again in a moment to be sure.
+          {tr('banIP is reading its updated lists again. Look again in a moment to be sure.')}
         </p>
       )}
       {results.map((r) => (
@@ -289,10 +295,10 @@ export function LookupResult({
       {result.kind === 'mac' && (
         <p className="text-sm text-muted-foreground">
           {(result.allowlist?.length ?? 0) + (result.blocklist?.length ?? 0) === 0
-            ? 'That device isn’t in your allowlist or blocklist.'
+            ? tr('That device isn’t in your allowlist or blocklist.')
             : [
-                ...(result.allowlist ?? []).map((l) => `In your allowlist: ${l.value}`),
-                ...(result.blocklist ?? []).map((l) => `In your blocklist (its internet is blocked): ${l.value}`),
+                ...(result.allowlist ?? []).map((l) => tr('In your allowlist: {0}', l.value)),
+                ...(result.blocklist ?? []).map((l) => tr('In your blocklist (its internet is blocked): {0}', l.value)),
               ].join('. ')}
         </p>
       )}
@@ -342,21 +348,21 @@ export function LookupBox({
         }}
       >
         <label htmlFor="banip-lookup" className="sr-only">
-          An address, network, MAC address or domain name
+          {tr('An address, network, MAC address or domain name')}
         </label>
         <Input
           id="banip-lookup"
           value={query}
           spellCheck={false}
           autoComplete="off"
-          placeholder="Is it blocked? An address, a network or a domain name"
+          placeholder={tr('Is it blocked? An address, a network or a domain name')}
           className="min-w-0 flex-1 font-mono placeholder:font-sans"
           onChange={(e) => {
             setQuery(e.target.value);
           }}
         />
         <Button type="submit" variant="outline" disabled={busy || query.trim() === ''}>
-          {busy ? <LoaderCircleIcon className="animate-spin" /> : <SearchIcon />} Look up
+          {trNodes('{0} Look up', busy ? <LoaderCircleIcon className="animate-spin" /> : <SearchIcon />)}
         </Button>
       </form>
       {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
@@ -378,7 +384,7 @@ export function LookupBox({
               setResult(undefined);
             }}
           >
-            <CheckIcon /> Done
+            {trNodes('{0} Done', <CheckIcon />)}
           </Button>
         </div>
       )}

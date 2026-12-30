@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // LuCI's language. Its texts are packages of OpenWrt, so choosing one the
 // router does not have yet downloads it, in the background.
 import { LoaderCircleIcon } from 'lucide-react';
@@ -38,7 +39,7 @@ export function LanguageField(): ReactElement {
   return (
     <Field
       id="luci-language"
-      label="LuCI language"
+      label={tr('LuCI language')}
       {...explain(
         'The language of LuCI and its apps. The router downloads it from OpenWrt, so it has to be online. After a firmware upgrade, the language comes back if Put my packages back is on under Software & Packages. LinkWRT itself stays in English.',
         ['luci.main.lang'],
@@ -46,13 +47,15 @@ export function LanguageField(): ReactElement {
       error={failed !== '' ? failed : undefined}
     >
       <div className="flex items-center gap-2">
-        {busy && <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" aria-label="Downloading the language" />}
+        {busy && (
+          <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" aria-label={tr('Downloading the language')} />
+        )}
         <Select value={code} disabled={busy || data === undefined} onValueChange={(v) => void choose(v)}>
           <SelectTrigger id="luci-language" className="w-52">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="auto">Same as the browser</SelectItem>
+            <SelectItem value="auto">{tr('Same as the browser')}</SelectItem>
             <SelectItem value="en">English</SelectItem>
             {LUCI_LANGUAGES.map(([id, name]) => (
               <SelectItem key={id} value={id}>

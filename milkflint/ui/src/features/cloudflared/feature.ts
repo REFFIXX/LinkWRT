@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { CloudIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
@@ -5,7 +6,9 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'cloudflared',
   title: 'Cloudflare Tunnel',
-  description: 'Reach services at home through Cloudflare, with no open port. Off until you turn it on.',
+  get description(): string {
+    return tr('Reach services at home through Cloudflare, with no open port. Off until you turn it on.');
+  },
   icon: CloudIcon,
   group: 'vpn',
   order: 50,

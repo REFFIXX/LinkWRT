@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { sharedCall } from '@/lib/shared-call';
 import { call } from '@/lib/ubus';
@@ -232,7 +233,12 @@ const LOCKOUT_WHAT: Record<string, string> = {
 };
 
 export function lockoutText(l: Lockout): string {
-  return `${l.entry} would block ${LOCKOUT_WHAT[l.what] ?? l.what}${l.name !== null && l.name !== undefined && l.name !== l.entry ? ` (${l.name})` : ''}.`;
+  return tr(
+    '{0} would block {1}{2}.',
+    l.entry,
+    LOCKOUT_WHAT[l.what] ?? l.what,
+    l.name !== null && l.name !== undefined && l.name !== l.entry ? ` (${l.name})` : '',
+  );
 }
 
 const REASONS: Record<string, string> = {
@@ -275,23 +281,27 @@ export class BanipError extends Error {
 }
 
 export function errorText(r: Result): string {
-  if (r.error === 'lockout' && r.lockouts !== undefined) return `Refused: ${r.lockouts.map(lockoutText).join(' ')}`;
+  if (r.error === 'lockout' && r.lockouts !== undefined) return tr('Refused: {0}', r.lockouts.map(lockoutText).join(' '));
   if (r.error === 'memory' && r.memory !== undefined && r.memory !== null) {
     const need = Math.round(((r.memory.kept_kb ?? 0) + (r.memory.load_kb ?? 0)) / 1024);
     const free = Math.round((r.memory.available_kb + r.memory.freed_kb - r.memory.reserve_kb) / 1024);
-    return `Refused. These lists need about ${String(need)} MB while they load, and the router can spare about ${String(Math.max(0, free))} MB. Choose fewer, or a smaller split size (Advanced, Firewall).`;
+    return tr(
+      'Refused. These lists need about {0} MB while they load, and the router can spare about {1} MB. Choose fewer, or a smaller split size (Advanced, Firewall).',
+      String(need),
+      String(Math.max(0, free)),
+    );
   }
   if (r.error === 'invalid' && r.problems !== undefined) {
     const p = r.problems
       .slice(0, 3)
       .map((x) =>
         x.line !== undefined && x.line !== null
-          ? `line ${String(x.line)} (${x.text ?? ''})`
+          ? tr('line {0} ({1})', String(x.line), x.text ?? '')
           : `${x.field ?? ''}: ${FIELD_REASONS[x.reason ?? ''] ?? x.reason ?? ''}`,
       );
-    return `Not saved: ${p.join('; ')}${r.problems.length > 3 ? '…' : ''}.`;
+    return tr('Not saved: {0}{1}.', p.join('; '), r.problems.length > 3 ? '…' : '');
   }
-  return REASONS[r.error ?? ''] ?? `The router couldn’t: ${r.error ?? 'unknown error'}.`;
+  return REASONS[r.error ?? ''] ?? tr('The router couldn’t: {0}.', r.error ?? tr('unknown error'));
 }
 
 async function act(method: string, params: Record<string, unknown>): Promise<Result> {
@@ -389,7 +399,7 @@ export async function search(query: string): Promise<Search> {
   const r = await call('milkflint.banip', 'search', { query }, searchSchema);
   if (r.error !== undefined)
     throw new Error(
-      r.error === 'query' ? 'Type an address (IPv4 or IPv6), a network, a MAC address or a domain name.' : errorText(r),
+      r.error === 'query' ? tr('Type an address (IPv4 or IPv6), a network, a MAC address or a domain name.') : errorText(r),
     );
   return r;
 }
@@ -427,7 +437,7 @@ export type Survey = z.output<typeof surveySchema>;
 
 export async function survey(set: string, offset: number, limit: number, filter: string, hits: boolean): Promise<Survey> {
   const r = await call('milkflint.banip', 'survey', { set, offset, limit, filter, hits, fresh: false }, surveySchema);
-  if (r.error !== undefined) throw new Error(r.error === 'no_set' ? 'That list isn’t loaded now.' : errorText(r));
+  if (r.error !== undefined) throw new Error(r.error === 'no_set' ? tr('That list isn’t loaded now.') : errorText(r));
   return r;
 }
 

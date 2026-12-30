@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What Performance tuning writes. Flow offload is firewall defaults.
 // Packet steering is OpenWrt's own network.globals option, not a
 // board script. CPU policy, TCP congestion control, and conntrack max
@@ -6,10 +7,30 @@
 export type Steering = '0' | '1' | '2';
 
 export const CONNTRACK_PRESETS = [
-  { value: 'auto', label: 'Auto (kernel default)' },
-  { value: '65536', label: '65,536 connections' },
-  { value: '131072', label: '131,072 connections' },
-  { value: '262144', label: '262,144 connections' },
+  {
+    value: 'auto',
+    get label(): string {
+      return tr('Auto (kernel default)');
+    },
+  },
+  {
+    value: '65536',
+    get label(): string {
+      return tr('65,536 connections');
+    },
+  },
+  {
+    value: '131072',
+    get label(): string {
+      return tr('131,072 connections');
+    },
+  },
+  {
+    value: '262144',
+    get label(): string {
+      return tr('262,144 connections');
+    },
+  },
 ] as const;
 
 export interface TuningForm {

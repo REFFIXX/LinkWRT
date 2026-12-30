@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the globe and the flat map both draw: one line for each country and kind of traffic.
 import type { TrafficFlow, TrafficProbe } from './api';
 import { type TrafficPalette, withAlpha } from './palette';
@@ -121,8 +122,8 @@ export function buildArcs(flows: readonly TrafficFlow[], probes: readonly Traffi
       weight: 2,
       speed: 0.34 + seed * 0.18,
       phase: seed,
-      label: `Blocked probe · ${p.country !== '' ? p.country : center[2]}`,
-      detail: `${p.proto.toUpperCase()} ${String(p.port)}${p.service !== '' ? ` (${p.service})` : ''} from ${p.ip}`,
+      label: tr('Blocked probe · {0}', p.country !== '' ? p.country : center[2]),
+      detail: tr('{0} {1}{2} from {3}', p.proto.toUpperCase(), String(p.port), p.service !== '' ? ` (${p.service})` : '', p.ip),
       port: p.port,
     };
     arcMap.set(key, arc);

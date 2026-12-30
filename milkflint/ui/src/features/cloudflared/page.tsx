@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Cloudflare Tunnel. The program is an optional install, the token goes to the
 // router and never comes back, and the tunnel stays off until the switch is on.
 import { DownloadIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
@@ -68,17 +69,21 @@ function loadStatus(): Promise<TunnelStatus> {
 function stateLine(data: TunnelStatus): string {
   switch (data.state) {
     case 'off':
-      return 'The tunnel is off. Nothing at home is reachable through Cloudflare.';
+      return tr('The tunnel is off. Nothing at home is reachable through Cloudflare.');
     case 'starting':
-      return 'cloudflared is running but has no connection to Cloudflare yet.';
+      return tr('cloudflared is running but has no connection to Cloudflare yet.');
     case 'connected':
-      return `${String(data.connections)} ${data.connections === 1 ? 'connection' : 'connections'} to Cloudflare. Choose what the tunnel reaches in the Cloudflare dashboard.`;
+      return tr(
+        '{0} {1} to Cloudflare. Choose what the tunnel reaches in the Cloudflare dashboard.',
+        String(data.connections),
+        data.connections === 1 ? tr('connection') : tr('connections'),
+      );
     case 'failing':
-      return 'cloudflared is running, but Cloudflare did not accept a connection. It keeps trying.';
+      return tr('cloudflared is running, but Cloudflare did not accept a connection. It keeps trying.');
     case 'stopped':
       return data.installed
-        ? 'The tunnel is on, but cloudflared is not running. The router tries again every 30 seconds.'
-        : 'The tunnel is on, but its program is not installed.';
+        ? tr('The tunnel is on, but cloudflared is not running. The router tries again every 30 seconds.')
+        : tr('The tunnel is on, but its program is not installed.');
   }
 }
 
@@ -127,7 +132,7 @@ export function CloudflaredPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Cloudflare Tunnel" description="Reach services at home through Cloudflare, with no open port." />
+      <PageHeader title="Cloudflare Tunnel" description={tr('Reach services at home through Cloudflare, with no open port.')} />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && data === undefined ? (
@@ -138,16 +143,20 @@ export function CloudflaredPage(): ReactElement {
           <>
             {!data.installed && (
               <Alert variant={data.enabled ? 'destructive' : 'default'}>
-                <AlertTitle>{data.enabled ? 'Install cloudflared again' : 'cloudflared is not installed'}</AlertTitle>
+                <AlertTitle>{data.enabled ? tr('Install cloudflared again') : tr('cloudflared is not installed')}</AlertTitle>
                 <AlertDescription>
                   <p>
                     {data.enabled
-                      ? 'Firmware upgrades remove cloudflared. The router installs it again and starts the tunnel when the internet is up. You can also install it here.'
-                      : 'The download is about 9 MB and uses about 26 MB of storage. A firmware upgrade removes cloudflared, and the router then downloads it again by itself. Do not rely on the tunnel as your only way in.'}
+                      ? tr(
+                          'Firmware upgrades remove cloudflared. The router installs it again and starts the tunnel when the internet is up. You can also install it here.',
+                        )
+                      : tr(
+                          'The download is about 9 MB and uses about 26 MB of storage. A firmware upgrade removes cloudflared, and the router then downloads it again by itself. Do not rely on the tunnel as your only way in.',
+                        )}
                   </p>
                   {data.install_error !== '' && (
                     <>
-                      <p className="mt-2 font-medium text-destructive">The install did not work.</p>
+                      <p className="mt-2 font-medium text-destructive">{tr('The install did not work.')}</p>
                       <pre className="mt-1 max-h-40 overflow-auto font-mono text-xs whitespace-pre-wrap">
                         {data.install_error}
                       </pre>
@@ -161,7 +170,7 @@ export function CloudflaredPage(): ReactElement {
                     }}
                   >
                     {data.installing ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
-                    {data.installing ? 'Installing…' : 'Install cloudflared'}
+                    {data.installing ? tr('Installing…') : tr('Install cloudflared')}
                   </Button>
                 </AlertDescription>
               </Alert>
@@ -201,12 +210,18 @@ export function CloudflaredPage(): ReactElement {
                 <form onSubmit={(event) => void saveToken(event)}>
                   <Field
                     id="cloudflared-token"
-                    label="Tunnel token"
+                    label={tr('Tunnel token')}
                     {...explain(
                       'Paste the token or the whole install command. To get one, make a tunnel in the Cloudflare dashboard under Zero Trust, Networks, and choose cloudflared. The token is a password for your tunnel. Only the router’s root account can read it, and this page never shows it again. Upgrades keep it, and the backups you download contain it.',
                       [],
                     )}
-                    status={data.has_token && data.tunnel !== '' ? <>Saved for tunnel {data.tunnel}</> : undefined}
+                    status={
+                      data.has_token && data.tunnel !== '' ? (
+                        <>
+                          {tr('Saved for tunnel')} {data.tunnel}
+                        </>
+                      ) : undefined
+                    }
                     error={tokenError}
                   >
                     <Input
@@ -215,7 +230,7 @@ export function CloudflaredPage(): ReactElement {
                       autoComplete="off"
                       spellCheck={false}
                       value={pasted}
-                      placeholder={data.has_token ? 'Saved. Paste a new token to replace it.' : 'eyJ…'}
+                      placeholder={data.has_token ? tr('Saved. Paste a new token to replace it.') : 'eyJ…'}
                       onChange={(event) => {
                         setPasted(event.target.value);
                         setTokenError(undefined);
@@ -223,7 +238,7 @@ export function CloudflaredPage(): ReactElement {
                     />
                     <div className="flex flex-wrap gap-2">
                       <Button type="submit" size="sm" disabled={busy || pasted.trim() === ''}>
-                        Save token
+                        {tr('Save token')}
                       </Button>
                       {data.has_token && (
                         <Button
@@ -235,7 +250,7 @@ export function CloudflaredPage(): ReactElement {
                             setConfirmRemove(true);
                           }}
                         >
-                          Remove token
+                          {tr('Remove token')}
                         </Button>
                       )}
                     </div>
@@ -247,14 +262,25 @@ export function CloudflaredPage(): ReactElement {
               <CardHeading
                 title={phaseText(data.state)}
                 status={stateLine(data)}
-                action={<Badge variant={badges[data.state]}>Live: {data.state}</Badge>}
+                action={
+                  <Badge variant={badges[data.state]}>
+                    {tr('Live:')} {data.state}
+                  </Badge>
+                }
               />
               {data.error_text !== '' && (
                 <CardContent>
                   <Note
                     tone={data.state === 'connected' ? 'info' : 'destructive'}
                     icon={<TriangleAlertIcon />}
-                    title={`Last error, ${new Date(data.error_time * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}`}
+                    title={tr(
+                      'Last error, {0}',
+                      new Date(data.error_time * 1000).toLocaleString(LOCALE, {
+                        dateStyle: 'medium',
+                        timeStyle: 'medium',
+                        hourCycle: 'h23',
+                      }),
+                    )}
                   >
                     <p className="break-words">{errorText(data.error_text)}</p>
                     {data.state !== 'connected' && errorAdvice(data.error_text) !== undefined && (
@@ -286,10 +312,11 @@ export function CloudflaredPage(): ReactElement {
       <Dialog open={confirmRemove} onOpenChange={setConfirmRemove}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove the tunnel token?</DialogTitle>
+            <DialogTitle>{tr('Remove the tunnel token?')}</DialogTitle>
             <DialogDescription>
-              The router turns the tunnel off and deletes the token. If you are connected through this tunnel, you lose the
-              connection. The tunnel itself stays in your Cloudflare account.
+              {tr(
+                'The router turns the tunnel off and deletes the token. If you are connected through this tunnel, you lose the connection. The tunnel itself stays in your Cloudflare account.',
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -299,7 +326,7 @@ export function CloudflaredPage(): ReactElement {
                 setConfirmRemove(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -311,7 +338,7 @@ export function CloudflaredPage(): ReactElement {
                 );
               }}
             >
-              Remove token
+              {tr('Remove token')}
             </Button>
           </DialogFooter>
         </DialogContent>

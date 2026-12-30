@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The firewall's configuration (fw4, /etc/config/firewall) as the Firewall
 // page shows it: zones and what may go between them, port forwards, traffic
 // rules and NAT, each read from its UCI section. Edits set or unset only the
@@ -384,13 +385,13 @@ export function zoneTitle(name: string, cfg: FirewallConfig): string {
 
 /** The zone as part of a sentence: "the internet", "your home network". */
 export function zonePhrase(name: string | undefined, end: 'src' | 'dest', cfg: FirewallConfig): string {
-  if (name === undefined) return 'the router';
-  if (name === '*') return end === 'src' ? 'anywhere' : 'any network';
-  if (name === 'wan') return 'the internet';
-  if (name === 'lan') return 'your home network';
+  if (name === undefined) return tr('the router');
+  if (name === '*') return end === 'src' ? 'anywhere' : tr('any network');
+  if (name === 'wan') return tr('the internet');
+  if (name === 'lan') return tr('your home network');
   if (isGuestNetwork(name)) return zoneTitle(name, cfg);
-  if (name === SERVER) return 'devices on WireGuard';
-  if (name === CLIENT) return 'the VPN';
+  if (name === SERVER) return tr('devices on WireGuard');
+  if (name === CLIENT) return tr('the VPN');
   return `zone “${name}”`;
 }
 
@@ -424,7 +425,7 @@ export function isBuiltIn(r: Rule): boolean {
 export const managedBy: Record<string, { page: FeatureId; title: string }> = {
   // every guest network's zone, forwarding and rules
   ...Object.fromEntries(
-    GUEST_IDS.flatMap(guestFirewallSections).map((section) => [section, { page: 'wifi-guest', title: 'Guest / IoT Wi-Fi' }]),
+    GUEST_IDS.flatMap(guestFirewallSections).map((section) => [section, { page: 'wifi-guest', title: tr('Guest / IoT Wi-Fi') }]),
   ),
   // the DNS page's intercept, one per zone
   ...Object.fromEntries(INTERCEPT_SECTIONS.map((section) => [section, { page: 'dns', title: 'DNS' }])),
@@ -447,7 +448,7 @@ export function managerOf(section: string): { page: FeatureId; title: string } |
   if (/^wg_out_(?:mark_|leak_)?[A-Za-z0-9_]+$/.test(section)) {
     return { page: 'vpn-client', title: 'Send Through a VPN' };
   }
-  return devctlPart(section) === undefined ? undefined : { page: 'device-control', title: 'Device Control' };
+  return devctlPart(section) === undefined ? undefined : { page: 'device-control', title: tr('Device Control') };
 }
 
 /** Names for devices: by MAC (lower case) and by IP. */
@@ -489,7 +490,7 @@ const protoNames: Record<string, string> = {
 };
 
 export function protoText(proto: readonly string[]): string {
-  if (proto.includes('all')) return 'all traffic';
+  if (proto.includes('all')) return tr('all traffic');
   return proto.map((p) => protoNames[p] ?? p.toUpperCase()).join(' and ');
 }
 
@@ -645,9 +646,9 @@ export function synRateLabel(value: string | undefined): string {
 /** Why the field's text isn't a rate the page can set; '' (fw4's own) is one. */
 export function synRateError(text: string): string | undefined {
   if (text === '') return undefined;
-  if (!/^\d+$/.test(text)) return 'A whole number of new connections a second.';
+  if (!/^\d+$/.test(text)) return tr('A whole number of new connections a second.');
   const n = Number(text);
-  return n < 1 || n > SYN_RATE_MAX ? `From 1 to ${String(SYN_RATE_MAX)} a second.` : undefined;
+  return n < 1 || n > SYN_RATE_MAX ? tr('From 1 to {0} a second.', String(SYN_RATE_MAX)) : undefined;
 }
 
 /** The options for the field's text: N a second and 2N at once, or both unset (fw4's own). */
@@ -699,7 +700,7 @@ export function isMac(v: string): boolean {
 /** A port or range (8000-8010, as fw4 also takes 8000:8010); undefined when fine. */
 export function portError(value: string): string | undefined {
   const m = /^(\d{1,5})(?:[-:](\d{1,5}))?$/.exec(value);
-  const message = 'A port (1–65535) or a range like 8000-8010.';
+  const message = tr('A port (1–65535) or a range like 8000-8010.');
   if (m === null) return message;
   const a = Number(m[1]);
   const b = m[2] === undefined ? a : Number(m[2]);
@@ -757,8 +758,9 @@ export function logPrefixError(log: string, name: string): string | undefined {
       : v;
   if (prefix.includes('$'))
     return prefix === v
-      ? 'Leave out “$”. nftables can’t log with it.'
-      : 'The name has a “$”, which nftables can’t log with. Type a prefix instead.';
-  if (/\p{Cc}/u.test(prefix) || bytes(prefix) > 127) return 'Up to 127 characters (accents and symbols count as two or more).';
+      ? tr('Leave out “$”. nftables can’t log with it.')
+      : tr('The name has a “$”, which nftables can’t log with. Type a prefix instead.');
+  if (/\p{Cc}/u.test(prefix) || bytes(prefix) > 127)
+    return tr('Up to 127 characters (accents and symbols count as two or more).');
   return undefined;
 }

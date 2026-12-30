@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Opening a port: a port forward (fw4 redirect, DNAT from the internet zone)
 // edited in a side sheet. It starts from the device, offers common
 // services, reserves the device's address so the forward keeps working, and
@@ -44,7 +45,14 @@ const presets: readonly { label: string; name: string; proto: Proto; port: strin
   { label: 'Minecraft', name: 'Minecraft', proto: 'tcp', port: '25565' },
   { label: 'Minecraft Bedrock', name: 'Minecraft Bedrock', proto: 'udp', port: '19132' },
   { label: 'Plex', name: 'Plex', proto: 'tcp', port: '32400' },
-  { label: 'Web server', name: 'Web server', proto: 'tcp', port: '443' },
+  {
+    get label(): string {
+      return tr('Web server');
+    },
+    name: 'Web server',
+    proto: 'tcp',
+    port: '443',
+  },
   { label: 'WireGuard', name: 'WireGuard', proto: 'udp', port: '51820' },
   { label: 'Home Assistant', name: 'Home Assistant', proto: 'tcp', port: '8123' },
 ];
@@ -53,8 +61,18 @@ const presets: readonly { label: string; name: string; proto: Proto; port: strin
 const routerServices: readonly { port: string; label: string }[] = [
   { port: '22', label: 'SSH' },
   { port: '53', label: 'DNS' },
-  { port: '80', label: 'web interface' },
-  { port: '443', label: 'web interface' },
+  {
+    port: '80',
+    get label(): string {
+      return tr('web interface');
+    },
+  },
+  {
+    port: '443',
+    get label(): string {
+      return tr('web interface');
+    },
+  },
 ];
 
 /** Which of the router's services a forward reaches: none for a device, or while its port isn't valid yet. */
@@ -119,7 +137,7 @@ function Understood({ checked, onChange }: { checked: boolean; onChange: (v: boo
           onChange(e.target.checked);
         }}
       />
-      I understand
+      {tr('I understand')}
     </label>
   );
 }
@@ -181,25 +199,25 @@ export function ForwardSheet({
 
   return (
     <EditorSheet
-      title={forward === undefined ? 'Open a port' : (forward.name ?? 'Edit port forward')}
+      title={forward === undefined ? tr('Open a port') : (forward.name ?? tr('Edit port forward'))}
       description={
         fromInternet
-          ? 'Connections from the internet to this port go on to the device you choose.'
-          : `Connections from ${zonePhrase(f.src, 'src', data.cfg)} to this port go on to the device you choose.`
+          ? tr('Connections from the internet to this port go on to the device you choose.')
+          : tr('Connections from {0} to this port go on to the device you choose.', zonePhrase(f.src, 'src', data.cfg))
       }
       onClose={onClose}
       status={
         <>
           {forward !== undefined && onDelete !== undefined && (
             <Button variant="ghost" className="-ml-2 text-destructive hover:text-destructive" onClick={onDelete}>
-              <Trash2Icon /> Delete
+              <Trash2Icon /> {tr('Delete')}
             </Button>
           )}
           {!valid && (
             <p className="text-xs text-muted-foreground">
               {missing.length > 0
-                ? `Still needed: ${new Intl.ListFormat(LOCALE).format(missing)}.`
-                : 'Fix what’s marked to save.'}
+                ? tr('Still needed: {0}.', new Intl.ListFormat(LOCALE).format(missing))
+                : tr('Fix what’s marked to save.')}
             </p>
           )}
         </>
@@ -207,7 +225,7 @@ export function ForwardSheet({
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </Button>
           <Button
             variant={f.dmz ? 'destructive' : 'default'}
@@ -216,7 +234,7 @@ export function ForwardSheet({
               onSave(changes);
             }}
           >
-            {forward === undefined ? 'Open the port' : 'Save'}
+            {forward === undefined ? tr('Open the port') : tr('Save')}
           </Button>
         </>
       }
@@ -225,7 +243,7 @@ export function ForwardSheet({
         {forward === undefined && (
           <div className="grid gap-2">
             <span id={`${id}-presets`} className="text-sm font-medium">
-              Common services
+              {tr('Common services')}
             </span>
             <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`${id}-presets`}>
               {presets.map((p) => {
@@ -251,7 +269,7 @@ export function ForwardSheet({
             </div>
           </div>
         )}
-        <DialogField id={`${id}-device`} label="Device" error={shown('ip')}>
+        <DialogField id={`${id}-device`} label={tr('Device')} error={shown('ip')}>
           {f.manual ? (
             <Input
               id={`${id}-device`}
@@ -269,7 +287,7 @@ export function ForwardSheet({
               devices={data.devices.filter((d) => d.ip !== undefined && isIpv4(d.ip) && d.ip !== data.routerIp)}
               value={f.ip}
               by="ip"
-              extra={[{ value: ROUTER, label: 'This router' }]}
+              extra={[{ value: ROUTER, label: tr('This router') }]}
               onChange={(v) => {
                 set('ip', v);
               }}
@@ -282,7 +300,7 @@ export function ForwardSheet({
               setF((x) => ({ ...x, manual: !x.manual, ip: x.manual ? '' : x.ip === ROUTER ? '' : x.ip }));
             }}
           >
-            {f.manual ? 'Choose from your devices' : 'Type an address instead'}
+            {f.manual ? tr('Choose from your devices') : tr('Type an address instead')}
           </button>
         </DialogField>
         {device !== undefined && errors.ip === undefined && (
@@ -293,8 +311,8 @@ export function ForwardSheet({
             onChange={(v) => {
               set('reserve', v);
             }}
-            title={`Keep ${f.ip} for ${device.name ?? 'this device'}`}
-            hint="The device gets the same address every time, so the forward keeps working."
+            title={tr('Keep {0} for {1}', f.ip, device.name ?? tr('this device'))}
+            hint={tr('The device gets the same address every time, so the forward keeps working.')}
             why="Reserves the address as the All Devices page does, with a host entry in /etc/config/dhcp. Without it, the device can get another address and the forward then goes nowhere."
           />
         )}
@@ -302,7 +320,7 @@ export function ForwardSheet({
           <Input
             id={`${id}-name`}
             value={f.name}
-            placeholder="Minecraft server"
+            placeholder={tr('Minecraft server')}
             {...invalid('name')}
             onChange={(e) => {
               set('name', e.target.value);
@@ -312,7 +330,7 @@ export function ForwardSheet({
         {!f.dmz && (
           <div className="grid gap-1.5">
             <div className="grid gap-3 sm:grid-cols-3">
-              <DialogField id={`${id}-proto`} label="Protocol">
+              <DialogField id={`${id}-proto`} label={tr('Protocol')}>
                 <Select
                   value={f.proto}
                   onValueChange={(v) => {
@@ -331,7 +349,7 @@ export function ForwardSheet({
                   </SelectContent>
                 </Select>
               </DialogField>
-              <DialogField id={`${id}-ext`} label="Internet port" error={shown('extPort')}>
+              <DialogField id={`${id}-ext`} label={tr('Internet port')} error={shown('extPort')}>
                 <Input
                   id={`${id}-ext`}
                   inputMode="numeric"
@@ -345,13 +363,13 @@ export function ForwardSheet({
                   }}
                 />
               </DialogField>
-              <DialogField id={`${id}-int`} label="Device port" error={shown('intPort')}>
+              <DialogField id={`${id}-int`} label={tr('Device port')} error={shown('intPort')}>
                 <Input
                   id={`${id}-int`}
                   inputMode="numeric"
                   className="tabular"
                   value={f.intPort}
-                  placeholder={f.extPort === '' ? 'same' : f.extPort}
+                  placeholder={f.extPort === '' ? tr('same') : f.extPort}
                   {...invalid('intPort')}
                   onChange={(e) => {
                     set('intPort', e.target.value.trim());
@@ -360,10 +378,10 @@ export function ForwardSheet({
               </DialogField>
             </div>
             <p className="text-xs text-muted-foreground">
-              The app’s or game’s help lists them. Ranges like 27015-27030 work too.
+              {tr('The app’s or game’s help lists them. Ranges like 27015-27030 work too.')}
             </p>
             <p className="text-xs text-muted-foreground">
-              Open only what you need. Anyone on the internet can reach each open port.
+              {tr('Open only what you need. Anyone on the internet can reach each open port.')}
             </p>
           </div>
         )}
@@ -371,10 +389,12 @@ export function ForwardSheet({
           <Alert variant="destructive">
             <TriangleAlertIcon />
             <AlertTitle>
-              This opens the router’s {new Intl.ListFormat(LOCALE).format(services)} to {from}
+              {trNodes('This opens the router’s {0} to {1}', new Intl.ListFormat(LOCALE).format(services), from)}
             </AlertTitle>
             <AlertDescription>
-              Anyone there can reach it and try to sign in. To reach the router from outside, a VPN such as WireGuard is safer.
+              {tr(
+                'Anyone there can reach it and try to sign in. To reach the router from outside, a VPN such as WireGuard is safer.',
+              )}
               <Understood
                 checked={f.routerConfirmed}
                 onChange={(v) => {
@@ -399,13 +419,13 @@ export function ForwardSheet({
                 more ? 'size-4 rotate-90 transition-transform duration-fast' : 'size-4 transition-transform duration-fast'
               }
             />{' '}
-            More settings
+            {tr('More settings')}
           </button>
           <div id={`${id}-more`} hidden={!more} className="grid gap-5 border-l-2 pl-4">
             <DialogField
               id={`${id}-src-ip`}
-              label="Only from"
-              hint="The one address or network allowed to connect, e.g. a friend’s. Empty means anyone."
+              label={tr('Only from')}
+              hint={tr('The one address or network allowed to connect, e.g. a friend’s. Empty means anyone.')}
               why="Writes src_ip. For several addresses, add a traffic rule on the Firewall page instead."
               error={shown('srcIp')}
             >
@@ -413,7 +433,7 @@ export function ForwardSheet({
                 id={`${id}-src-ip`}
                 className="font-mono"
                 value={f.srcIp}
-                placeholder="Anyone"
+                placeholder={tr('Anyone')}
                 {...invalid('srcIp')}
                 onChange={(e) => {
                   set('srcIp', e.target.value);
@@ -426,14 +446,14 @@ export function ForwardSheet({
               onChange={(v) => {
                 set('reflection', v);
               }}
-              title="Works from home too (NAT loopback)"
-              hint="Devices at home can use your internet address and this port, as devices outside do."
+              title={tr('Works from home too (NAT loopback)')}
+              hint={tr('Devices at home can use your internet address and this port, as devices outside do.')}
               why="When off, it works from outside only and writes reflection '0'. On is fw4’s default, so the option stays unset."
             />
             <DialogField
               id={`${id}-src`}
-              label="Comes from"
-              hint="The zone the connections arrive from, usually the internet."
+              label={tr('Comes from')}
+              hint={tr('The zone the connections arrive from, usually the internet.')}
               why="Writes src, the firewall zone. The internet zone is OpenWrt’s wan."
             >
               <Select
@@ -460,17 +480,17 @@ export function ForwardSheet({
               onChange={(v) => {
                 setF((x) => ({ ...x, dmz: v, dmzConfirmed: false }));
               }}
-              title="Every port (DMZ)"
-              hint="Forwards all traffic the router doesn’t handle itself to this device."
+              title={tr('Every port (DMZ)')}
+              hint={tr('Forwards all traffic the router doesn’t handle itself to this device.')}
               why="Writes proto 'all' with no ports. Every connection from the internet that isn’t a reply or another forward goes to the device."
             />
             {f.dmz && f.ip === ROUTER && (
               <Alert variant="destructive">
                 <TriangleAlertIcon />
-                <AlertTitle>The router can’t be the DMZ</AlertTitle>
+                <AlertTitle>{tr('The router can’t be the DMZ')}</AlertTitle>
                 <AlertDescription>
-                  That would open its sign-in page and every service on it to {from}. Choose a device, or forward only the ports a
-                  service on the router needs.
+                  That would open its sign-in page and every service on it to {from}
+                  {tr('. Choose a device, or forward only the ports a service on the router needs.')}
                 </AlertDescription>
               </Alert>
             )}
@@ -479,7 +499,7 @@ export function ForwardSheet({
                 <TriangleAlertIcon />
                 <AlertTitle>The whole device is open to {from}</AlertTitle>
                 <AlertDescription>
-                  Anyone there can reach and attack every service on it. If you can, forward only the ports it needs.
+                  {tr('Anyone there can reach and attack every service on it. If you can, forward only the ports it needs.')}
                   <Understood
                     checked={f.dmzConfirmed}
                     onChange={(v) => {
@@ -493,7 +513,7 @@ export function ForwardSheet({
         </div>
         {fromInternet && (
           <p className="text-xs text-muted-foreground">
-            To test it, connect from outside, e.g. a phone on mobile data. From home it only works with NAT loopback.
+            {tr('To test it, connect from outside, e.g. a phone on mobile data. From home it only works with NAT loopback.')}
           </p>
         )}
       </div>

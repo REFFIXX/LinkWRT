@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { ChevronDownIcon, LoaderCircleIcon, LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { type ComponentProps, type ReactElement, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -219,7 +220,7 @@ export function Sidebar({
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <nav ref={navRef} aria-label="Main" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3">
+        <nav ref={navRef} aria-label={tr('Main')} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3">
           {bands.map(({ band, entries }, i) => (
             <div key={band} className={cn('flex flex-col gap-0.5', i > 0 && 'mt-3 border-t border-sidebar-border pt-3')}>
               {entries.map((entry) =>
@@ -266,8 +267,8 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => void logout()}
-            aria-label="Sign out"
-            title="Sign out"
+            aria-label={tr('Sign out')}
+            title={tr('Sign out')}
             className={cn(itemClass, 'px-2.5')}
           >
             <LogOutIcon className="size-4 text-sidebar-muted-foreground" />
@@ -304,8 +305,8 @@ function RebootButton({ className }: { className: string }): ReactElement {
           setErr(undefined);
           setOpen(true);
         }}
-        aria-label="Restart router"
-        title="Restart router"
+        aria-label={tr('Restart router')}
+        title={tr('Restart router')}
         className={className}
       >
         <RefreshCwIcon className="size-4 text-sidebar-muted-foreground" />
@@ -318,8 +319,8 @@ function RebootButton({ className }: { className: string }): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Restart the router?</DialogTitle>
-            <DialogDescription>Internet and Wi-Fi drop for about a minute while LinkWRT restarts.</DialogDescription>
+            <DialogTitle>{tr('Restart the router?')}</DialogTitle>
+            <DialogDescription>{tr('Internet and Wi-Fi drop for about a minute while LinkWRT restarts.')}</DialogDescription>
           </DialogHeader>
           {err !== undefined && (
             <p role="alert" className="text-sm text-destructive">
@@ -334,7 +335,7 @@ function RebootButton({ className }: { className: string }): ReactElement {
                 setOpen(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               disabled={busy}
@@ -343,7 +344,7 @@ function RebootButton({ className }: { className: string }): ReactElement {
               }}
             >
               {busy && <LoaderCircleIcon className="animate-spin" />}
-              {busy ? 'Restarting…' : 'Restart'}
+              {busy ? tr('Restarting…') : tr('Restart')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Who can open a share, and what each person can do.
 import { PlusIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useId, useRef } from 'react';
@@ -19,7 +20,7 @@ export function AccessQuestion({ draft, onChange }: { draft: ShareDraft; onChang
   ] as const;
   return (
     <>
-      <div className="grid gap-2.5" role="radiogroup" aria-label="Who can open it?">
+      <div className="grid gap-2.5" role="radiogroup" aria-label={tr('Who can open it?')}>
         {choices.map(([access, title]) => (
           <RadioCard
             key={access}
@@ -32,7 +33,7 @@ export function AccessQuestion({ draft, onChange }: { draft: ShareDraft; onChang
           />
         ))}
       </div>
-      <p className="text-sm/4.5 text-muted-foreground">A guest is anyone on your home network, without a password.</p>
+      <p className="text-sm/4.5 text-muted-foreground">{tr('A guest is anyone on your home network, without a password.')}</p>
     </>
   );
 }
@@ -41,12 +42,12 @@ export function GuestQuestion({ draft, onChange }: { draft: ShareDraft; onChange
   const id = useId();
   return (
     <fieldset className="grid gap-2.5">
-      <legend className="mb-2.5 font-medium">What can guests do?</legend>
+      <legend className="mb-2.5 font-medium">{tr('What can guests do?')}</legend>
       {[false, true].map((guestWrite) => (
         <RadioCard
           key={String(guestWrite)}
           name={id}
-          title={guestWrite ? 'Can change files' : 'Can only read'}
+          title={guestWrite ? tr('Can change files') : tr('Can only read')}
           checked={draft.guestWrite === guestWrite}
           onChoose={() => {
             onChange({ guestWrite });
@@ -55,7 +56,7 @@ export function GuestQuestion({ draft, onChange }: { draft: ShareDraft; onChange
       ))}
       {draft.guestWrite && (
         <Note tone="warning">
-          <p>Everyone on your home network can then change and delete files.</p>
+          <p>{tr('Everyone on your home network can then change and delete files.')}</p>
         </Note>
       )}
     </fieldset>
@@ -68,7 +69,7 @@ export function ShowQuestion({ draft, onChange }: { draft: ShareDraft; onChange:
     <div className="border-t pt-3.5">
       <div className="flex items-center justify-between gap-3.5">
         <label htmlFor={id} className="font-bold">
-          Show this share in the network list
+          {tr('Show this share in the network list')}
         </label>
         <Switch
           id={id}
@@ -78,7 +79,9 @@ export function ShowQuestion({ draft, onChange }: { draft: ShareDraft; onChange:
           }}
         />
       </div>
-      {!draft.show && <p className="text-sm/4.5 text-muted-foreground">People can still open it if they type its address.</p>}
+      {!draft.show && (
+        <p className="text-sm/4.5 text-muted-foreground">{tr('People can still open it if they type its address.')}</p>
+      )}
     </div>
   );
 }
@@ -135,48 +138,48 @@ export function PeopleFields({
                   <b className="[overflow-wrap:anywhere]">{person.name}</b>
                   <div className="max-w-[448px] max-[701px]:col-span-full max-[701px]:row-start-2">
                     {sameForAll ? (
-                      <span className="text-muted-foreground">Can change files</span>
+                      <span className="text-muted-foreground">{tr('Can change files')}</span>
                     ) : (
                       <SelectField
                         id={`${id}-level${person.key}`}
-                        label={`Access for ${person.name}`}
+                        label={tr('Access for {0}', person.name)}
                         labelHidden
                         value={person.write ? '1' : '0'}
                         onValue={(level) => {
                           change(person, { write: level === '1' });
                         }}
                       >
-                        <option value="1">Can change files</option>
-                        <option value="0">Can only read</option>
+                        <option value="1">{tr('Can change files')}</option>
+                        <option value="0">{tr('Can only read')}</option>
                       </SelectField>
                     )}
                   </div>
                   <span className="flex flex-wrap items-center gap-x-3.5">
                     {person.renew !== true && (
                       <LinkButton
-                        aria-label={`Change the password of ${person.name}`}
+                        aria-label={tr('Change the password of {0}', person.name)}
                         onClick={() => {
                           focus.current = `password${person.key}`;
                           change(person, { renew: true, password: '' });
                         }}
                       >
-                        Password
+                        {tr('Password')}
                       </LinkButton>
                     )}
                     <LinkButton
-                      aria-label={`Remove ${person.name} from this share`}
+                      aria-label={tr('Remove {0} from this share', person.name)}
                       onClick={() => {
                         remove(person);
                       }}
                     >
-                      Remove
+                      {tr('Remove')}
                     </LinkButton>
                   </span>
                   {person.renew === true && (
                     <div className="col-span-full grid justify-items-start gap-2 border-l-3 border-rule pl-3.5">
                       <PasswordField
                         id={`${id}-password${person.key}`}
-                        label={`New password for ${person.name}`}
+                        label={tr('New password for {0}', person.name)}
                         whose={` for ${person.name}`}
                         error={errors[`chg${i}`]}
                         value={person.password}
@@ -185,19 +188,19 @@ export function PeopleFields({
                         }}
                       />
                       <p className="text-sm/4.5 text-muted-foreground">
-                        {person.name} uses this account for:{' '}
+                        {person.name} {tr('uses this account for:')}{' '}
                         {usersOf(shares, person.name)
                           .map((share) => share.name)
                           .join(', ')}
-                        . Devices must sign in again with the new password.
+                        {tr('. Devices must sign in again with the new password.')}
                       </p>
                       <LinkButton
-                        aria-label={`Keep the old password of ${person.name}`}
+                        aria-label={tr('Keep the old password of {0}', person.name)}
                         onClick={() => {
                           change(person, { renew: false, password: '' });
                         }}
                       >
-                        Keep the old password
+                        {tr('Keep the old password')}
                       </LinkButton>
                     </div>
                   )}
@@ -213,7 +216,9 @@ export function PeopleFields({
           .map((old) => (
             <Note key={old.name} tone="info">
               <p>
-                {old.name} cannot open “{present.name}” after you save.
+                {old.name} {tr('cannot open “')}
+                {present.name}
+                {tr('” after you save.')}
               </p>
             </Note>
           ))}
@@ -226,14 +231,14 @@ export function PeopleFields({
             {free.length > 0 && (
               <SelectField
                 id={`${id}-account${person.key}`}
-                label="Account"
+                label={tr('Account')}
                 error={errors[`use${i}`]}
                 value={person.isNew ? '' : person.name}
                 onValue={(name) => {
                   change(person, { name, isNew: name === '' });
                 }}
               >
-                <option value="">New account</option>
+                <option value="">{tr('New account')}</option>
                 {free.map((name) => (
                   <option key={name} value={name}>
                     {name}
@@ -245,8 +250,8 @@ export function PeopleFields({
               <>
                 <TextField
                   id={`${id}-name${person.key}`}
-                  label="Name of the new account"
-                  hint="For example: anna"
+                  label={tr('Name of the new account')}
+                  hint={tr('For example: anna')}
                   error={errors[`user${i}`]}
                   value={person.name}
                   onValue={(name) => {
@@ -255,7 +260,7 @@ export function PeopleFields({
                 />
                 <PasswordField
                   id={`${id}-password${person.key}`}
-                  label="Password"
+                  label={tr('Password')}
                   error={errors[`pw${i}`]}
                   value={person.password}
                   onValue={(password) => {
@@ -267,14 +272,14 @@ export function PeopleFields({
             {!sameForAll && (
               <SelectField
                 id={`${id}-level${person.key}`}
-                label="What can this person do?"
+                label={tr('What can this person do?')}
                 value={person.write ? '1' : '0'}
                 onValue={(level) => {
                   change(person, { write: level === '1' });
                 }}
               >
-                <option value="1">Can change files</option>
-                <option value="0">Can only read</option>
+                <option value="1">{tr('Can change files')}</option>
+                <option value="0">{tr('Can only read')}</option>
               </SelectField>
             )}
             {people.length > 1 && (
@@ -284,14 +289,14 @@ export function PeopleFields({
                   remove(person);
                 }}
               >
-                Remove this person
+                {tr('Remove this person')}
               </LinkButton>
             )}
           </fieldset>
         );
       })}
       {draft.type === 'tm' && (
-        <p className="text-sm/4.5 text-muted-foreground">Each person can back up here. Backups always need an account.</p>
+        <p className="text-sm/4.5 text-muted-foreground">{tr('Each person can back up here. Backups always need an account.')}</p>
       )}
       <Button
         type="button"
@@ -304,7 +309,7 @@ export function PeopleFields({
         }}
       >
         <PlusIcon />
-        {present !== undefined || people.length === 0 ? 'Add a person' : 'Add another person'}
+        {present !== undefined || people.length === 0 ? tr('Add a person') : tr('Add another person')}
       </Button>
       {errors.nobody !== undefined && <Mistake>{errors.nobody}</Mistake>}
     </div>

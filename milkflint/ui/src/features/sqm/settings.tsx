@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Smart Queue's settings on the page: the line's speeds and its connection
 // type first, then the less often changed ones under More settings. The
 // expert ones (multi-queue, the upload's ACK filter and memory) are in the
@@ -34,13 +35,15 @@ import { linkUnasked, moreSummary } from './surface';
 function gapText(gap: LinkGap, device: string): string {
   switch (gap) {
     case 'mpu':
-      return 'no smallest packet size';
+      return tr('no smallest packet size');
     case 'ptm':
-      return 'no PTM';
+      return tr('no PTM');
     case 'overhead':
-      return isPppoeDevice(device) ? 'the internet port’s overhead, short on a PPPoE session' : 'a PPPoE session’s overhead';
+      return isPppoeDevice(device)
+        ? tr('the internet port’s overhead, short on a PPPoE session')
+        : tr('a PPPoE session’s overhead');
     case 'mechanism':
-      return 'tc’s size table instead of CAKE’s own';
+      return tr('tc’s size table instead of CAKE’s own');
   }
 }
 
@@ -70,7 +73,7 @@ function Speed({
       status={
         multiGig ? (
           <span className="mt-1 block text-warning">
-            Above about 1.5 Gbit/s, software CAKE can reach the limit of the CPU. Test latency and throughput under load.
+            {tr('Above about 1.5 Gbit/s, software CAKE can reach the limit of the CPU. Test latency and throughput under load.')}
           </span>
         ) : undefined
       }
@@ -103,7 +106,7 @@ function Speed({
               <button
                 key={raw}
                 type="button"
-                aria-label={`Set ${way} speed to ${String(shaped)} Mbit/s (90% of ${String(raw)})`}
+                aria-label={tr('Set {0} speed to {1} Mbit/s (90% of {2})', way, String(shaped), String(raw))}
                 onClick={() => {
                   set(id, String(shaped));
                 }}
@@ -116,7 +119,7 @@ function Speed({
           {Number.isFinite(numVal) && numVal >= 10 && (
             <button
               type="button"
-              aria-label={`Reduce ${way} speed by 10% to ${String(Math.max(1, Math.round(numVal * 0.9)))} Mbit/s`}
+              aria-label={tr('Reduce {0} speed by 10% to {1} Mbit/s', way, String(Math.max(1, Math.round(numVal * 0.9))))}
               onClick={() => {
                 set(id, String(Math.max(1, Math.round(numVal * 0.9))));
               }}
@@ -138,18 +141,20 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
   return (
     <Field
       id="link"
-      label="Connection type"
-      hint="So shaping counts each packet’s overhead on your line. Not sure? Fiber / Ethernet."
+      label={tr('Connection type')}
+      hint={tr('So shaping counts each packet’s overhead on your line. Not sure? Fiber / Ethernet.')}
       status={
         ((!ask && form.link === 'none') || near !== undefined) && (
           <>
             {!ask && form.link === 'none' && (
-              <span className="mt-1 block text-warning">With no compensation, the queue can build up in your modem instead.</span>
+              <span className="mt-1 block text-warning">
+                {tr('With no compensation, the queue can build up in your modem instead.')}
+              </span>
             )}
             {near !== undefined && (
               <span className="mt-1 block text-warning">
-                {linkPresets[near.preset].label} with {near.gaps.map((g) => gapText(g, data.form.device)).join(', ')}: choose{' '}
-                {linkPresets[near.preset].label} again to set it as this page does.
+                {linkPresets[near.preset].label} with {near.gaps.map((g) => gapText(g, data.form.device)).join(', ')}
+                {tr(': choose')} {linkPresets[near.preset].label} {tr('again to set it as this page does.')}
               </span>
             )}
           </>
@@ -157,9 +162,9 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
       }
       why={
         <>
-          Each kind of line adds bytes to every packet (framing, ATM cells, a PPPoE header). Without them, CAKE counts packets as
-          smaller than they are on the line, and the queue builds up in your modem. Each choice sets sqm’s linklayer, overhead and
-          tcMPU (and CAKE’s ptm for VDSL2). The Line tab in Advanced has them one by one.
+          {tr(
+            'Each kind of line adds bytes to every packet (framing, ATM cells, a PPPoE header). Without them, CAKE counts packets as smaller than they are on the line, and the queue builds up in your modem. Each choice sets sqm’s linklayer, overhead and tcMPU (and CAKE’s ptm for VDSL2). The Line tab in Advanced has them one by one.',
+          )}
         </>
       }
     >
@@ -170,17 +175,21 @@ function ConnectionType({ form, data, set }: { form: SqmForm; data: SqmData; set
         }}
       >
         <SelectTrigger id="link">
-          <SelectValue placeholder="Choose your connection type" />
+          <SelectValue placeholder={tr('Choose your connection type')} />
         </SelectTrigger>
         <SelectContent>
           {Object.entries(linkPresets).map(([key, p]) => (
             <SelectItem key={key} value={key}>
-              {p.linklayer === 'none' ? `${p.label} (not recommended)` : `${p.label} · ${presetOverhead(p, form.device)} bytes`}
+              {p.linklayer === 'none'
+                ? tr('{0} (not recommended)', p.label)
+                : `${p.label} · ${presetOverhead(p, form.device)} bytes`}
             </SelectItem>
           ))}
           {form.link === 'custom' && (
             <SelectItem value="custom">
-              {data.linkNear === undefined ? 'Custom: see Advanced' : `Custom: near ${linkPresets[data.linkNear.preset].label}`}
+              {data.linkNear === undefined
+                ? tr('Custom: see Advanced')
+                : tr('Custom: near {0}', linkPresets[data.linkNear.preset].label)}
             </SelectItem>
           )}
         </SelectContent>
@@ -193,14 +202,14 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
   const unusual = moreSummary(form, data);
   const downloadsTinned = form.restoreDscp || data.squash.squash_ingress === '0';
   return (
-    <MoreSettings summary={unusual.length > 0 ? unusual.join(' · ') : 'Mode, latency target, fairness, interface'}>
+    <MoreSettings summary={unusual.length > 0 ? unusual.join(' · ') : tr('Mode, latency target, fairness, interface')}>
       <Field
         id="mode"
-        label="Mode"
+        label={tr('Mode')}
         hint={
           form.prioritise
-            ? 'Calls and games go ahead of downloads and backups.'
-            : 'One fair queue for everything. Best for most homes.'
+            ? tr('Calls and games go ahead of downloads and backups.')
+            : tr('One fair queue for everything. Best for most homes.')
         }
         why={
           form.prioritise
@@ -220,15 +229,15 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="simple">Simple (piece_of_cake)</SelectItem>
-            <SelectItem value="layer">Prioritize by traffic type (layer_cake)</SelectItem>
+            <SelectItem value="simple">{tr('Simple (piece_of_cake)')}</SelectItem>
+            <SelectItem value="layer">{tr('Prioritize by traffic type (layer_cake)')}</SelectItem>
           </SelectContent>
         </Select>
       </Field>
       <Field
         id="latency"
-        label="Latency target"
-        hint="Calls, games and other small flows go first at any setting."
+        label={tr('Latency target')}
+        hint={tr('Calls, games and other small flows go first at any setting.')}
         why="Low asks big downloads and uploads to slow down sooner. Their queues stay shorter, for a little less speed. CAKE’s rtt, in both directions’ options (iqdisc_opts, eqdisc_opts)."
       >
         <Select
@@ -246,14 +255,14 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
                 {t.label}
               </SelectItem>
             ))}
-            {form.latency === 'custom' && <SelectItem value="custom">Custom: see Advanced</SelectItem>}
+            {form.latency === 'custom' && <SelectItem value="custom">{tr('Custom: see Advanced')}</SelectItem>}
           </SelectContent>
         </Select>
       </Field>
       <Field
         id="perDevice"
-        label="Fair share per device"
-        hint="One device’s downloads can’t crowd out the others."
+        label={tr('Fair share per device')}
+        hint={tr('One device’s downloads can’t crowd out the others.')}
         why="CAKE’s per-host isolation behind NAT: nat, dual-dsthost and ingress in the download’s options (iqdisc_opts), nat and dual-srchost in the upload’s (eqdisc_opts)."
       >
         <Switch
@@ -266,20 +275,21 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
       </Field>
       <Field
         id="restoreDscp"
-        label="Keep devices’ priorities on downloads"
-        hint={form.enabled ? 'Downloads get back the priority mark their connection was sent with.' : undefined}
+        label={tr('Keep devices’ priorities on downloads')}
+        hint={form.enabled ? tr('Downloads get back the priority mark their connection was sent with.') : undefined}
         status={form.enabled ? undefined : 'Needs Smart Queue on.'}
         why={
           <>
-            Devices mark calls, video and background transfers (DSCP), but the marks don’t survive the way back from the internet.
-            This puts each connection’s mark back on its downloads, so Wi-Fi sends calls ahead of other traffic and backups behind
-            it
-            {form.prioritise ? ', and Prioritize by traffic type applies to downloads as well' : ''}. Sets
-            milkflint.cake.dscp_restore, with sqm’s squash_dscp and squash_ingress.
+            {tr(
+              'Devices mark calls, video and background transfers (DSCP), but the marks don’t survive the way back from the internet. This puts each connection’s mark back on its downloads, so Wi-Fi sends calls ahead of other traffic and backups behind it',
+            )}
+            {form.prioritise ? tr(', and Prioritize by traffic type applies to downloads as well') : ''}
+            {tr('. Sets milkflint.cake.dscp_restore, with sqm’s squash_dscp and squash_ingress.')}
             {!form.restoreDscp && data.squash.squash_dscp === '0' && (
               <span className="mt-1 block">
-                Downloads keep your provider’s marks now. This needs CAKE to clear them, and they stay cleared if you turn it off
-                again.
+                {tr(
+                  'Downloads keep your provider’s marks now. This needs CAKE to clear them, and they stay cleared if you turn it off again.',
+                )}
               </span>
             )}
           </>
@@ -296,11 +306,11 @@ function More({ form, data, set }: { form: SqmForm; data: SqmData; set: Set }): 
       </Field>
       <Field
         id="device"
-        label="Interface"
+        label={tr('Interface')}
         hint={
           data.pppoe === undefined
-            ? 'Where to shape: your internet (WAN) port.'
-            : `Where to shape: with PPPoE, the session’s own device (${data.pppoe}).`
+            ? tr('Where to shape: your internet (WAN) port.')
+            : tr('Where to shape: with PPPoE, the session’s own device ({0}).', data.pppoe)
         }
         why={
           data.pppoe === undefined
@@ -347,13 +357,18 @@ export function SettingsCard({
   const suggestAck = form.enabled && form.ackFilter === 'off' && suggestsAckFilter(form.downloadMbit, form.uploadMbit);
   return (
     <Card>
-      <CardHeading title="Your line" />
+      <CardHeading title={tr('Your line')} />
       <CardContent>
         <div className="divide-y">
-          <Speed id="downloadMbit" label="Download speed" value={form.downloadMbit} error={errors.downloadMbit} set={set} />
-          <Speed id="uploadMbit" label="Upload speed" value={form.uploadMbit} error={errors.uploadMbit} set={set} />
+          <Speed id="downloadMbit" label={tr('Download speed')} value={form.downloadMbit} error={errors.downloadMbit} set={set} />
+          <Speed id="uploadMbit" label={tr('Upload speed')} value={form.uploadMbit} error={errors.uploadMbit} set={set} />
           {errors.multiQueue !== undefined && (
-            <Note tone="destructive" icon={<TriangleAlertIcon />} title="Multi-queue can’t run with this" className="py-3.5">
+            <Note
+              tone="destructive"
+              icon={<TriangleAlertIcon />}
+              title={tr('Multi-queue can’t run with this')}
+              className="py-3.5"
+            >
               <div className="flex flex-col items-start gap-2">
                 <span>{errors.multiQueue}</span>
                 <Button
@@ -363,7 +378,7 @@ export function SettingsCard({
                     set('multiQueue', 'off');
                   }}
                 >
-                  Use one CAKE
+                  {tr('Use one CAKE')}
                 </Button>
               </div>
             </Note>
@@ -372,16 +387,18 @@ export function SettingsCard({
             <Note
               tone="info"
               icon={<InfoIcon />}
-              title={ackChanged ? 'The upload ACK filter turns on when you save' : 'Try the upload ACK filter'}
+              title={ackChanged ? tr('The upload ACK filter turns on when you save') : tr('Try the upload ACK filter')}
               className="py-3.5"
             >
               {ackChanged ? (
-                'It’s in Advanced (Upload) afterward, with the rest of CAKE’s options.'
+                tr('It’s in Advanced (Upload) afterward, with the rest of CAKE’s options.')
               ) : (
                 <div className="flex flex-col items-start gap-2">
                   <span>
-                    Your download is over {ACK_FILTER_RATIO} times your upload, so the acknowledgements downloads send back can
-                    fill the upload and hold them back. The filter drops the ones a newer one has replaced (CAKE’s ack-filter).
+                    Your download is over {ACK_FILTER_RATIO}{' '}
+                    {tr(
+                      'times your upload, so the acknowledgements downloads send back can fill the upload and hold them back. The filter drops the ones a newer one has replaced (CAKE’s ack-filter).',
+                    )}
                   </span>
                   <Button
                     size="sm"
@@ -390,7 +407,7 @@ export function SettingsCard({
                       set('ackFilter', 'on');
                     }}
                   >
-                    Turn the ACK filter on
+                    {tr('Turn the ACK filter on')}
                   </Button>
                 </div>
               )}

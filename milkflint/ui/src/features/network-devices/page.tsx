@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Interfaces & Devices: native management of OpenWrt logical interfaces and
 // kernel/UCI devices (MAC address overrides, MTU, VLANs, bridges, up/down/renew).
 import { PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
@@ -126,8 +127,8 @@ export function NetworkDevicesPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Interfaces & Devices"
-        description="Ports, bridges, VLANs, and the interfaces that use them."
+        title={tr('Interfaces & Devices')}
+        description={tr('Ports, bridges, VLANs, and the interfaces that use them.')}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -140,7 +141,7 @@ export function NetworkDevicesPage(): ReactElement {
               }}
             >
               <PlusIcon />
-              {tab === 'devices' ? 'Add device' : 'Add interface'}
+              {tab === 'devices' ? tr('Add device') : tr('Add interface')}
             </Button>
           </div>
         }
@@ -151,10 +152,10 @@ export function NetworkDevicesPage(): ReactElement {
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
             <AlertTitle className="flex items-center justify-between gap-2">
-              <span>Interface action failed</span>
+              <span>{tr('Interface action failed')}</span>
               <button
                 type="button"
-                aria-label="Dismiss"
+                aria-label={tr('Dismiss')}
                 className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   setActionErr(undefined);
@@ -172,26 +173,26 @@ export function NetworkDevicesPage(): ReactElement {
           <FormSkeleton />
         ) : (
           <>
-            <Answer columns={3} label="Network overview">
+            <Answer columns={3} label={tr('Network overview')}>
               <AnswerCell
-                title="Interfaces up"
+                title={tr('Interfaces up')}
                 value={
                   <Figure>
                     {upIfaces} / {interfaces.length}
                   </Figure>
                 }
-                action={<GoLink href={href('internet')}>WAN settings</GoLink>}
+                action={<GoLink href={href('internet')}>{tr('WAN settings')}</GoLink>}
               />
               <AnswerCell
-                title="Devices"
+                title={tr('Devices')}
                 value={<Figure>{devices.length}</Figure>}
-                action={<GoLink href={href('lan')}>LAN &amp; DHCP</GoLink>}
+                action={<GoLink href={href('lan')}>{tr('LAN & DHCP')}</GoLink>}
               />
-              <AnswerCell title="MAC overrides" value={<Figure>{macOverrides}</Figure>} />
+              <AnswerCell title={tr('MAC overrides')} value={<Figure>{macOverrides}</Figure>} />
             </Answer>
 
             <Tabs
-              label="Interfaces and devices"
+              label={tr('Interfaces and devices')}
               prefix="netdev"
               items={NETDEV_TABS}
               value={tab}
@@ -202,17 +203,20 @@ export function NetworkDevicesPage(): ReactElement {
 
             <TabPanel prefix="netdev" id="devices" value={tab}>
               <Card className="pb-0">
-                <CardHeading title="Network devices" description="MAC addresses, MTU, IPv6, bridges, and 802.1q VLANs." />
+                <CardHeading
+                  title={tr('Network devices')}
+                  description={tr('MAC addresses, MTU, IPv6, bridges, and 802.1q VLANs.')}
+                />
                 <CardContent className="border-t p-0">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Device</TableHead>
-                        <TableHead>Link</TableHead>
-                        <TableHead>MAC address</TableHead>
+                        <TableHead>{tr('Device')}</TableHead>
+                        <TableHead>{tr('Link')}</TableHead>
+                        <TableHead>{tr('MAC address')}</TableHead>
                         <TableHead>MTU</TableHead>
-                        <TableHead>Traffic (RX / TX)</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{tr('Traffic (RX / TX)')}</TableHead>
+                        <TableHead className="text-right">{tr('Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -230,22 +234,22 @@ export function NetworkDevicesPage(): ReactElement {
                           </TableCell>
                           <TableCell>
                             {row.up && row.carrier ? (
-                              <Badge variant="success">{row.speed ?? 'Up'}</Badge>
+                              <Badge variant="success">{row.speed ?? tr('Up')}</Badge>
                             ) : row.up ? (
-                              <Badge variant="outline">No link</Badge>
+                              <Badge variant="outline">{tr('No link')}</Badge>
                             ) : row.livePresent ? (
-                              <Badge variant="outline">Down</Badge>
+                              <Badge variant="outline">{tr('Down')}</Badge>
                             ) : (
-                              <Badge variant="secondary">Configured</Badge>
+                              <Badge variant="secondary">{tr('Configured')}</Badge>
                             )}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
                               <span>{row.configuredMac !== '' ? row.configuredMac : (row.liveMac ?? '—')}</span>
-                              {row.configuredMac !== '' && <Badge variant="secondary">Custom</Badge>}
+                              {row.configuredMac !== '' && <Badge variant="secondary">{tr('Custom')}</Badge>}
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs tabular">{row.mtu !== '' ? row.mtu : 'Default'}</TableCell>
+                          <TableCell className="text-xs tabular">{row.mtu !== '' ? row.mtu : tr('Default')}</TableCell>
                           <TableCell className="text-xs text-muted-foreground tabular">
                             {row.livePresent ? `${formatBytes(row.rxBytes)} / ${formatBytes(row.txBytes)}` : '—'}
                           </TableCell>
@@ -260,14 +264,14 @@ export function NetworkDevicesPage(): ReactElement {
                                 }}
                               >
                                 <PencilIcon className="size-3.5" />
-                                Configure
+                                {tr('Configure')}
                               </Button>
                               {row.uciSection !== undefined && row.uciType !== 'bridge' && row.name !== 'br-lan' && (
                                 <Button
                                   type="button"
                                   size="icon"
                                   variant="ghost"
-                                  aria-label={`Delete ${row.name}`}
+                                  aria-label={tr('Delete {0}', row.name)}
                                   onClick={() => {
                                     setConfirm({ kind: 'delete-device', row });
                                   }}
@@ -288,18 +292,18 @@ export function NetworkDevicesPage(): ReactElement {
             <TabPanel prefix="netdev" id="interfaces" value={tab}>
               <Card className="pb-0">
                 <CardHeading
-                  title="Logical interfaces"
-                  description="Set protocols and devices, and start, stop or restart interfaces."
+                  title={tr('Logical interfaces')}
+                  description={tr('Set protocols and devices, and start, stop or restart interfaces.')}
                 />
                 <CardContent className="border-t p-0">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Interface</TableHead>
+                        <TableHead>{tr('Interface')}</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead>Protocol &amp; device</TableHead>
-                        <TableHead>Addresses</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{tr('Protocol & device')}</TableHead>
+                        <TableHead>{tr('Addresses')}</TableHead>
+                        <TableHead className="text-right">{tr('Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -310,17 +314,19 @@ export function NetworkDevicesPage(): ReactElement {
                               <span className="font-mono text-sm font-medium">{row.name}</span>
                               {names[row.name] !== undefined && <span className="text-xs">{names[row.name]}</span>}
                               {row.uptime !== undefined && row.up && (
-                                <span className="text-xs text-muted-foreground tabular">Up {formatDuration(row.uptime)}</span>
+                                <span className="text-xs text-muted-foreground tabular">
+                                  {trNodes('Up {0}', formatDuration(row.uptime))}
+                                </span>
                               )}
                             </div>
                           </TableCell>
                           <TableCell>
                             {row.up ? (
-                              <Badge variant="success">Up</Badge>
+                              <Badge variant="success">{tr('Up')}</Badge>
                             ) : row.pending ? (
-                              <Badge variant="warning">Connecting</Badge>
+                              <Badge variant="warning">{tr('Connecting')}</Badge>
                             ) : (
-                              <Badge variant="outline">Down</Badge>
+                              <Badge variant="outline">{tr('Down')}</Badge>
                             )}
                           </TableCell>
                           <TableCell>
@@ -355,7 +361,7 @@ export function NetworkDevicesPage(): ReactElement {
                                   <RefreshCwIcon
                                     className={actionBusy === `${row.name}:restart` ? 'size-3.5 animate-spin' : 'size-3.5'}
                                   />
-                                  {actionBusy === `${row.name}:restart` ? 'Restarting…' : 'Restart'}
+                                  {actionBusy === `${row.name}:restart` ? tr('Restarting…') : tr('Restart')}
                                 </Button>
                               )}
                               {row.name !== 'loopback' && (
@@ -374,11 +380,11 @@ export function NetworkDevicesPage(): ReactElement {
                                 >
                                   {actionBusy === `${row.name}:${row.up ? 'down' : 'up'}`
                                     ? row.up
-                                      ? 'Stopping…'
-                                      : 'Starting…'
+                                      ? tr('Stopping…')
+                                      : tr('Starting…')
                                     : row.up
-                                      ? 'Stop'
-                                      : 'Start'}
+                                      ? tr('Stop')
+                                      : tr('Start')}
                                 </Button>
                               )}
                               <Button
@@ -391,14 +397,14 @@ export function NetworkDevicesPage(): ReactElement {
                                 }}
                               >
                                 <PencilIcon className="size-3.5" />
-                                Edit
+                                {tr('Edit')}
                               </Button>
                               {!row.protected && (
                                 <Button
                                   type="button"
                                   size="icon"
                                   variant="ghost"
-                                  aria-label={`Delete ${row.name}`}
+                                  aria-label={tr('Delete {0}', row.name)}
                                   onClick={() => {
                                     setConfirm({ kind: 'delete-interface', row });
                                   }}
@@ -455,15 +461,15 @@ export function NetworkDevicesPage(): ReactElement {
             <DialogHeader>
               <DialogTitle>
                 {confirm.kind === 'delete-device'
-                  ? `Delete device ${confirm.row.name}?`
+                  ? tr('Delete device {0}?', confirm.row.name)
                   : confirm.kind === 'delete-interface'
-                    ? `Delete interface ${confirm.row.name}?`
-                    : `Stop ${confirm.name} interface?`}
+                    ? tr('Delete interface {0}?', confirm.row.name)
+                    : tr('Stop {0} interface?', confirm.name)}
               </DialogTitle>
               <DialogDescription>
                 {confirm.kind === 'iface-down'
-                  ? `Stopping "${confirm.name}" can cut internet access or disconnect this browser from the router.`
-                  : 'This deletes its settings from the router at once.'}
+                  ? tr('Stopping "{0}" can cut internet access or disconnect this browser from the router.', confirm.name)
+                  : tr('This deletes its settings from the router at once.')}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -474,10 +480,10 @@ export function NetworkDevicesPage(): ReactElement {
                   setConfirm(undefined);
                 }}
               >
-                Cancel
+                {tr('Cancel')}
               </Button>
               <Button type="button" variant="destructive" disabled={applying} onClick={confirmAction}>
-                {confirm.kind === 'iface-down' ? 'Stop interface' : 'Delete'}
+                {confirm.kind === 'iface-down' ? tr('Stop interface') : tr('Delete')}
               </Button>
             </DialogFooter>
           </DialogContent>

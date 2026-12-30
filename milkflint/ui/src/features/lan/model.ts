@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The LAN page's settings: the router's own address and network size, and
 // the DHCP server's pool (first address, how many, lease time), with the UCI
 // changes that make them. Plain functions, so ui/tests can run them.
@@ -7,10 +8,30 @@ import type { Change } from '@/lib/api/uci';
 export const prefixes = ['24', '23', '22', '16'] as const;
 
 export const leaseTimes = [
-  { value: '1h', label: '1 hour' },
-  { value: '12h', label: '12 hours' },
-  { value: '24h', label: '1 day' },
-  { value: '7d', label: '1 week' },
+  {
+    value: '1h',
+    get label(): string {
+      return tr('1 hour');
+    },
+  },
+  {
+    value: '12h',
+    get label(): string {
+      return tr('12 hours');
+    },
+  },
+  {
+    value: '24h',
+    get label(): string {
+      return tr('1 day');
+    },
+  },
+  {
+    value: '7d',
+    get label(): string {
+      return tr('1 week');
+    },
+  },
 ] as const;
 
 export interface LanForm {
@@ -105,15 +126,36 @@ export function moreSummary(f: LanForm): string {
   const size = `/${f.prefix} network`;
   if (!f.dhcp) return size;
   const r = range(f);
-  return `${size} · ${f.limit} addresses${r === undefined ? '' : ` from ${r.first}`} · lease ${leaseLabel(f.leasetime)}`;
+  return tr(
+    '{0} · {1} addresses{2} · lease {3}',
+    size,
+    f.limit,
+    r === undefined ? '' : tr(' from {0}', r.first),
+    leaseLabel(f.leasetime),
+  );
 }
 
 export type LanTab = 'settings' | 'addresses' | 'connections';
 
 export const lanTabs: readonly { id: LanTab; label: string }[] = [
-  { id: 'settings', label: 'Settings' },
-  { id: 'addresses', label: 'Addresses' },
-  { id: 'connections', label: 'Connections' },
+  {
+    id: 'settings',
+    get label(): string {
+      return tr('Settings');
+    },
+  },
+  {
+    id: 'addresses',
+    get label(): string {
+      return tr('Addresses');
+    },
+  },
+  {
+    id: 'connections',
+    get label(): string {
+      return tr('Connections');
+    },
+  },
 ];
 
 /** Whether a lease row matches the search box. */

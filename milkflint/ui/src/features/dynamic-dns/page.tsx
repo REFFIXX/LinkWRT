@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 import { LoaderCircleIcon, PlusIcon, RefreshCwIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -79,8 +80,8 @@ export function DynamicDnsPage(): ReactElement {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Dynamic DNS"
-        description="Keep your public hostname pointed at your changing internet address."
+        title={tr('Dynamic DNS')}
+        description={tr('Keep your public hostname pointed at your changing internet address.')}
         actions={
           <Button
             disabled={state.phase === 'applying' || loaded?.installed !== true}
@@ -91,13 +92,13 @@ export function DynamicDnsPage(): ReactElement {
               setEdit(fresh);
             }}
           >
-            <PlusIcon /> Add service
+            <PlusIcon /> {tr('Add service')}
           </Button>
         }
       />
       <ApplyStatus state={state} />
-      <Note tone="warning" icon={<ShieldCheckIcon />} title="Dynamic DNS doesn’t open firewall ports">
-        It makes the hostname lead to your router. Do not expose a private service without securing it.
+      <Note tone="warning" icon={<ShieldCheckIcon />} title={tr('Dynamic DNS doesn’t open firewall ports')}>
+        {tr('It makes the hostname lead to your router. Do not expose a private service without securing it.')}
       </Note>
       {error !== undefined && data === undefined ? (
         <LoadError error={error} retry={reload} />
@@ -111,16 +112,16 @@ export function DynamicDnsPage(): ReactElement {
           onDone={reload}
         >
           <Note tone="info" icon={<RefreshCwIcon />}>
-            This router’s image has no Dynamic DNS client (ddns-scripts). Upgrade to a LinkWRT release to get it.
+            {tr('This router’s image has no Dynamic DNS client (ddns-scripts). Upgrade to a LinkWRT release to get it.')}
           </Note>
         </NeedsPackage>
       ) : (
         <>
           <Card>
-            <CardHeading title="Configured services" description="Each hostname gets its own service." />
+            <CardHeading title={tr('Configured services')} description={tr('Each hostname gets its own service.')} />
             <CardContent className="flex flex-col gap-3">
               {data.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No Dynamic DNS service yet.</p>
+                <p className="text-sm text-muted-foreground">{tr('No Dynamic DNS service yet.')}</p>
               ) : (
                 data.map((s) => {
                   const name = value(s, '.name');
@@ -130,7 +131,7 @@ export function DynamicDnsPage(): ReactElement {
                         <span className="font-medium">{value(s, 'domain', name)}</span>
                         <span className="text-xs text-muted-foreground">
                           {value(s, 'service_name', 'Provider not set')} · {value(s, 'use_ipv6') === '1' ? 'IPv6' : 'IPv4'} ·{' '}
-                          {enabled(s) ? 'Enabled' : 'Paused'}
+                          {enabled(s) ? tr('Enabled') : tr('Paused')}
                         </span>
                       </div>
                       <div className="flex gap-2">
@@ -145,13 +146,13 @@ export function DynamicDnsPage(): ReactElement {
                             setEdit(initial);
                           }}
                         >
-                          Edit
+                          {tr('Edit')}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           disabled={state.phase === 'applying'}
-                          aria-label={`Remove ${value(s, 'domain', name)}`}
+                          aria-label={tr('Remove {0}', value(s, 'domain', name))}
                           onClick={() => {
                             setRemove(name);
                           }}
@@ -168,11 +169,11 @@ export function DynamicDnsPage(): ReactElement {
           {edit !== undefined && (
             <Card>
               <CardHeading
-                title={existing ? `Edit ${form.name}` : 'Add Dynamic DNS service'}
-                description="Credentials stay on the router. A saved token is never sent back to this page."
+                title={existing ? tr('Edit {0}', form.name) : tr('Add Dynamic DNS service')}
+                description={tr('Credentials stay on the router. A saved token is never sent back to this page.')}
               />
               <CardContent className="flex flex-col">
-                <Field id="ddns-name" label="Service name" hint="A short, unique name for this service.">
+                <Field id="ddns-name" label={tr('Service name')} hint={tr('A short, unique name for this service.')}>
                   <Input
                     id="ddns-name"
                     value={form.name}
@@ -182,7 +183,7 @@ export function DynamicDnsPage(): ReactElement {
                     }}
                   />
                 </Field>
-                <Field id="ddns-provider" label="Provider" hint="The provider where you registered the hostname.">
+                <Field id="ddns-provider" label={tr('Provider')} hint={tr('The provider where you registered the hostname.')}>
                   <Select
                     value={form.provider}
                     onValueChange={(v) => {
@@ -199,15 +200,15 @@ export function DynamicDnsPage(): ReactElement {
                       <SelectItem value="ovh.com">OVH (DynHost)</SelectItem>
                       <SelectItem value="dynv6.com">Dynv6</SelectItem>
                       <SelectItem value="dyndns.org">DynDNS</SelectItem>
-                      <SelectItem value="custom">Other installed provider</SelectItem>
+                      <SelectItem value="custom">{tr('Other installed provider')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
                 {form.provider === 'custom' && (
                   <Field
                     id="ddns-custom-provider"
-                    label="Provider ID"
-                    hint="The service ID from the ddns-scripts provider list on this router."
+                    label={tr('Provider ID')}
+                    hint={tr('The service ID from the ddns-scripts provider list on this router.')}
                   >
                     <Input
                       id="ddns-custom-provider"
@@ -223,8 +224,8 @@ export function DynamicDnsPage(): ReactElement {
                   label="Hostname"
                   hint={
                     form.provider === 'cloudflare.com-v4'
-                      ? 'Enter host@zone, such as router@example.net. Use @example.net for the zone apex.'
-                      : 'The full DNS record to update, such as router.example.net.'
+                      ? tr('Enter host@zone, such as router@example.net. Use @example.net for the zone apex.')
+                      : tr('The full DNS record to update, such as router.example.net.')
                   }
                 >
                   <Input
@@ -238,15 +239,17 @@ export function DynamicDnsPage(): ReactElement {
                 </Field>
                 <Field
                   id="ddns-username"
-                  label={form.provider === 'cloudflare.com-v4' ? 'Cloudflare authorization' : 'Username'}
+                  label={form.provider === 'cloudflare.com-v4' ? tr('Cloudflare authorization') : tr('Username')}
                   hint={
                     form.provider === 'cloudflare.com-v4'
-                      ? 'For an API token, enter Bearer. For the legacy Global API Key, enter the Cloudflare account email.'
+                      ? tr('For an API token, enter Bearer. For the legacy Global API Key, enter the Cloudflare account email.')
                       : form.provider === 'duckdns.org'
-                        ? 'DuckDNS needs only the token. You can leave this blank.'
+                        ? tr('DuckDNS needs only the token. You can leave this blank.')
                         : form.provider === 'ovh.com'
-                          ? 'The name of the DynHost login, such as example.com-home. Make one in the OVH control panel, under Domain names, your domain, DynHost. It is not your OVH account.'
-                          : 'The account name required by this provider.'
+                          ? tr(
+                              'The name of the DynHost login, such as example.com-home. Make one in the OVH control panel, under Domain names, your domain, DynHost. It is not your OVH account.',
+                            )
+                          : tr('The account name required by this provider.')
                   }
                 >
                   <Input
@@ -260,11 +263,11 @@ export function DynamicDnsPage(): ReactElement {
                 </Field>
                 <Field
                   id="ddns-password"
-                  label={form.passwordSet ? 'Replace provider token' : 'Provider token or password'}
+                  label={form.passwordSet ? tr('Replace provider token') : tr('Provider token or password')}
                   hint={
                     form.passwordSet
-                      ? 'Leave blank to keep the saved credential.'
-                      : 'Use a token that can update only this DNS record.'
+                      ? tr('Leave blank to keep the saved credential.')
+                      : tr('Use a token that can update only this DNS record.')
                   }
                 >
                   <div className="flex flex-col gap-2">
@@ -281,18 +284,18 @@ export function DynamicDnsPage(): ReactElement {
                     {form.passwordSet && (
                       <div className="flex items-center gap-2 text-sm">
                         <Switch
-                          aria-label="Remove the saved credential"
+                          aria-label={tr('Remove the saved credential')}
                           checked={form.clearPassword}
                           onCheckedChange={(v) => {
                             set('clearPassword', v);
                           }}
                         />
-                        <span>Remove the saved credential</span>
+                        <span>{tr('Remove the saved credential')}</span>
                       </div>
                     )}
                   </div>
                 </Field>
-                <Field id="ddns-interface" label="Internet interface" hint="The connection whose address is watched.">
+                <Field id="ddns-interface" label={tr('Internet interface')} hint={tr('The connection whose address is watched.')}>
                   <Select
                     value={form.ipv6 ? 'wan6' : form.interface}
                     onValueChange={(v) => {
@@ -309,7 +312,7 @@ export function DynamicDnsPage(): ReactElement {
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field id="ddns-ipv6" label="Address family" hint="Use a separate service for IPv4 and for IPv6.">
+                <Field id="ddns-ipv6" label={tr('Address family')} hint={tr('Use a separate service for IPv4 and for IPv6.')}>
                   <Select
                     value={form.ipv6 ? '6' : '4'}
                     onValueChange={(v) => {
@@ -329,7 +332,7 @@ export function DynamicDnsPage(): ReactElement {
                 </Field>
                 <Field
                   id="ddns-detection"
-                  label="Address detection"
+                  label={tr('Address detection')}
                   {...explain(
                     'Use the router interface if the WAN port has a public IP. Behind carrier-grade NAT, use the public address check, which asks an HTTPS service.',
                     ['ddns.@service.ip_source'],
@@ -346,14 +349,14 @@ export function DynamicDnsPage(): ReactElement {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="network">Router interface</SelectItem>
-                      <SelectItem value="web">Public address check</SelectItem>
+                      <SelectItem value="network">{tr('Router interface')}</SelectItem>
+                      <SelectItem value="web">{tr('Public address check')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
                 <Field
                   id="ddns-check"
-                  label="Check interval"
+                  label={tr('Check interval')}
                   {...explain(
                     'How often to check for a new public address. Shorter intervals react faster, but providers may limit very frequent checks. The minimum is 5 minutes.',
                     ['ddns.@service.check_interval'],
@@ -371,7 +374,7 @@ export function DynamicDnsPage(): ReactElement {
                 </Field>
                 <Field
                   id="ddns-force"
-                  label="Refresh interval"
+                  label={tr('Refresh interval')}
                   {...explain(
                     'Sends an update even when the address has not changed, so free providers don’t expire your hostname.',
                     ['ddns.@service.force_interval'],
@@ -389,8 +392,8 @@ export function DynamicDnsPage(): ReactElement {
                 </Field>
                 <Field
                   id="ddns-enabled"
-                  label="Run automatically"
-                  hint="Update when the internet address changes, and keep checking in the background."
+                  label={tr('Run automatically')}
+                  hint={tr('Update when the internet address changes, and keep checking in the background.')}
                 >
                   <Switch
                     id="ddns-enabled"
@@ -408,7 +411,7 @@ export function DynamicDnsPage(): ReactElement {
                 <div className="flex flex-wrap gap-2 pt-3">
                   <Button onClick={save} disabled={!dirty || issue !== undefined || state.phase === 'applying'}>
                     {state.phase === 'applying' ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
-                    {state.phase === 'applying' ? 'Saving…' : 'Save service'}
+                    {state.phase === 'applying' ? tr('Saving…') : tr('Save service')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -418,7 +421,7 @@ export function DynamicDnsPage(): ReactElement {
                       setOriginalEdit(undefined);
                     }}
                   >
-                    Cancel
+                    {tr('Cancel')}
                   </Button>
                 </div>
               </CardContent>
@@ -434,8 +437,8 @@ export function DynamicDnsPage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove {remove}?</DialogTitle>
-            <DialogDescription>This stops updates for the hostname and removes its saved credential.</DialogDescription>
+            <DialogTitle>{trNodes('Remove {0}?', remove)}</DialogTitle>
+            <DialogDescription>{tr('This stops updates for the hostname and removes its saved credential.')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -445,7 +448,7 @@ export function DynamicDnsPage(): ReactElement {
                 setRemove(undefined);
               }}
             >
-              Keep it
+              {tr('Keep it')}
             </Button>
             <Button
               variant="destructive"
@@ -455,7 +458,7 @@ export function DynamicDnsPage(): ReactElement {
                 setRemove(undefined);
               }}
             >
-              Remove service
+              {tr('Remove service')}
             </Button>
           </DialogFooter>
         </DialogContent>

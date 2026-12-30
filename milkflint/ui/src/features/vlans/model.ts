@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // VLAN networks & physical port / Wi-Fi binding model for LinkWRT.
 // Each custom VLAN uses a dedicated Linux bridge (br-vlan<vid>) with:
 //   - untagged access ports directly in `ports` (e.g. `lan4`)
@@ -355,11 +356,11 @@ function inferKind(id: string): VlanKind {
 function inferLabel(id: string, kind: VlanKind, meta: Section | undefined): string {
   const stored = str(meta, 'label');
   if (stored !== undefined && stored.trim() !== '') return stored.trim();
-  if (kind === 'main') return 'Main Network';
+  if (kind === 'main') return tr('Main Network');
   if (str(meta, 'kind') === 'devices') return 'Smart home';
-  if (id === 'guest') return 'Guest Network';
+  if (id === 'guest') return tr('Guest Network');
   const mGuest = /^guest(\d+)$/.exec(id);
-  if (mGuest?.[1] !== undefined) return `Guest Network ${mGuest[1]}`;
+  if (mGuest?.[1] !== undefined) return tr('Guest Network {0}', mGuest[1]);
   const mVlan = CUSTOM_VLAN_RE.exec(id);
   if (mVlan?.[1] !== undefined) return `VLAN ${mVlan[1]}`;
   return id;
@@ -1079,7 +1080,7 @@ function mainDnsChanges(d: VlanDraft, state: VlanState, dhcpName: string, dhcp: 
   }
   changes.push(
     ...dnsServerRuleChanges(
-      { section: LAN_SERVER_RULE, label: 'Home network', zone },
+      { section: LAN_SERVER_RULE, label: tr('Home network'), zone },
       servers.filter((ip) => !inSubnet(ip, d.ipaddr.trim(), prefixLength(d.netmask.trim()))),
       state.networks
         .filter((n) => n.id !== d.id && n.ipaddr !== '')

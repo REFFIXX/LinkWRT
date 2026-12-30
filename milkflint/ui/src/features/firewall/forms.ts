@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the Firewall page's dialogs share that isn't a component: schedules,
 // device labels, lists typed into a field, and the actions the tabs call.
 import type { MouseEvent } from 'react';
@@ -29,9 +30,9 @@ export const bedtime: ScheduleForm = { start: '22:00', stop: '07:00', days: [...
 
 export function scheduleError(s: ScheduleForm): string | undefined {
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
-  if (!time.test(s.start) || !time.test(s.stop)) return 'Times as hh:mm, e.g. 22:00.';
-  if (s.start === s.stop) return 'Start and end can’t be the same.';
-  if (s.days.length === 0) return 'At least one day.';
+  if (!time.test(s.start) || !time.test(s.stop)) return tr('Times as hh:mm, e.g. 22:00.');
+  if (s.start === s.stop) return tr('Start and end can’t be the same.');
+  if (s.days.length === 0) return tr('At least one day.');
   return undefined;
 }
 

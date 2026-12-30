@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Dedicated VLANs & physical port / Wi-Fi binding page.
 // Card layout inspired by GL.iNet LAN cards, built cleanly in Monokai milk
 // with live Flint 4 port awareness and atomic uci rollback via useApply().
@@ -150,8 +151,8 @@ export function VlansPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="VLANs & Ports"
-        description="Isolate networks with VLANs and assign Ethernet ports and Wi-Fi to each."
+        title={tr('VLANs & Ports')}
+        description={tr('Isolate networks with VLANs and assign Ethernet ports and Wi-Fi to each.')}
         actions={
           <Button
             disabled={data === undefined || busy}
@@ -162,7 +163,7 @@ export function VlansPage(): ReactElement {
               }
             }}
           >
-            <PlusIcon /> Add VLAN
+            <PlusIcon /> {tr('Add VLAN')}
           </Button>
         }
       />
@@ -181,9 +182,9 @@ export function VlansPage(): ReactElement {
             <Card>
               <CardHeading
                 icon={EthernetPortIcon}
-                title="Physical port map"
-                description="Each VLAN uses its own br-vlan<ID> bridge."
-                action={<GoLink href={href('internet')}>Change Internet port</GoLink>}
+                title={tr('Physical port map')}
+                description={tr('Each VLAN uses its own br-vlan<ID> bridge.')}
+                action={<GoLink href={href('internet')}>{tr('Change Internet port')}</GoLink>}
               />
               <CardContent className="pt-3">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 xl:grid-cols-10">
@@ -215,7 +216,7 @@ export function VlansPage(): ReactElement {
                           </span>
                           <span
                             className={cn('size-2 rounded-full', p.carrier ? 'bg-success' : 'bg-muted-foreground/35')}
-                            title={p.carrier ? 'Link up' : 'No cable'}
+                            title={p.carrier ? tr('Link up') : tr('No cable')}
                           />
                         </div>
                         <span className="truncate text-xs font-semibold">
@@ -228,13 +229,13 @@ export function VlansPage(): ReactElement {
                               ? ownerNet.vid !== null
                                 ? `VLAN ${String(ownerNet.vid)}`
                                 : ownerNet.label
-                              : 'Unassigned'}
+                              : tr('Unassigned')}
                         </span>
                         <span className="text-xs text-muted-foreground tabular">
                           {p.linkMbit !== undefined
                             ? speedText(p.linkMbit).replace(' Gbit/s', 'G').replace(' Mbit/s', 'M')
                             : p.maxMbit !== undefined
-                              ? `max ${speedText(p.maxMbit).replace(' Gbit/s', 'G').replace(' Mbit/s', 'M')}`
+                              ? tr('max {0}', speedText(p.maxMbit).replace(' Gbit/s', 'G').replace(' Mbit/s', 'M'))
                               : p.device}
                         </span>
                         {taggedNets.length > 0 && (
@@ -250,9 +251,10 @@ export function VlansPage(): ReactElement {
             </Card>
 
             {mainLockoutRisk && (
-              <Note tone="warning" icon={<TriangleAlertIcon />} title="Main Network has no ports or Wi-Fi left">
-                You could lose your connection to LinkWRT. Keep at least one connected port or Wi-Fi network on Main Network
-                before you save.
+              <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Main Network has no ports or Wi-Fi left')}>
+                {tr(
+                  'You could lose your connection to LinkWRT. Keep at least one connected port or Wi-Fi network on Main Network before you save.',
+                )}
               </Note>
             )}
 
@@ -278,17 +280,19 @@ export function VlansPage(): ReactElement {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h2 className="truncate text-base font-semibold">{net.label}</h2>
-                            {isMain && <Badge variant="secondary">Main</Badge>}
+                            {isMain && <Badge variant="secondary">{tr('Main')}</Badge>}
                             {net.kind === 'guest' && (
-                              <Badge variant="outline">{isIotNetwork(net.label) ? 'IoT / Smart home' : 'Guest Wi-Fi'}</Badge>
+                              <Badge variant="outline">{isIotNetwork(net.label) ? 'IoT / Smart home' : tr('Guest Wi-Fi')}</Badge>
                             )}
-                            {net.kind === 'external' && <Badge variant="outline">Custom bridge</Badge>}
+                            {net.kind === 'external' && <Badge variant="outline">{tr('Custom bridge')}</Badge>}
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-2">
                             {net.vid !== null ? (
                               <Badge variant={isMain ? 'default' : 'warning'} className="font-mono tabular">
                                 <LayersIcon className="size-3" />
-                                <span>VLAN ID: {net.vid}</span>
+                                <span>
+                                  {tr('VLAN ID:')} {net.vid}
+                                </span>
                               </Badge>
                             ) : (
                               <span className="text-xs text-muted-foreground">
@@ -302,7 +306,7 @@ export function VlansPage(): ReactElement {
                             variant="ghost"
                             size="icon"
                             className="size-8"
-                            aria-label={`Edit ${net.label}`}
+                            aria-label={tr('Edit {0}', net.label)}
                             disabled={busy}
                             onClick={() => {
                               setPending(EMPTY_PENDING);
@@ -318,12 +322,19 @@ export function VlansPage(): ReactElement {
                               className="size-8 text-muted-foreground hover:text-destructive"
                               aria-label={
                                 net.kind === 'guest'
-                                  ? `Delete ${net.label} (managed in ${isIotNetwork(net.label) ? 'IoT Wi-Fi' : 'Guest Wi-Fi'})`
-                                  : `Delete ${net.label}`
+                                  ? tr(
+                                      'Delete {0} (managed in {1})',
+                                      net.label,
+                                      isIotNetwork(net.label) ? tr('IoT Wi-Fi') : tr('Guest Wi-Fi'),
+                                    )
+                                  : tr('Delete {0}', net.label)
                               }
                               title={
                                 net.kind === 'guest'
-                                  ? `Manage or remove this network from the ${isIotNetwork(net.label) ? 'IoT Wi-Fi' : 'Guest Wi-Fi'} page.`
+                                  ? tr(
+                                      'Manage or remove this network from the {0} page.',
+                                      isIotNetwork(net.label) ? tr('IoT Wi-Fi') : tr('Guest Wi-Fi'),
+                                    )
                                   : undefined
                               }
                               disabled={busy || net.kind === 'guest'}
@@ -343,17 +354,17 @@ export function VlansPage(): ReactElement {
                           <span className="font-mono tabular">{net.ipaddr !== '' ? net.ipaddr : '—'}</span>
                         </div>
                         <div>
-                          <span className="block text-xs text-muted-foreground">Netmask</span>
+                          <span className="block text-xs text-muted-foreground">{tr('Netmask')}</span>
                           <span className="font-mono tabular">{net.netmask}</span>
                         </div>
                       </div>
 
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-muted-foreground">Interfaces</span>
+                          <span className="text-xs font-medium text-muted-foreground">{tr('Interfaces')}</span>
                           <span className="text-xs text-muted-foreground tabular">
                             {boundPorts.length + taggedSet.size} port{boundPorts.length + taggedSet.size === 1 ? '' : 's'} ·{' '}
-                            {boundSsids.length} Wi-Fi
+                            {boundSsids.length} {tr('Wi-Fi')}
                           </span>
                         </div>
 
@@ -366,7 +377,7 @@ export function VlansPage(): ReactElement {
                               return (
                                 <span
                                   key={p.device}
-                                  title="In use for an internet connection. Move that to another port first."
+                                  title={tr('In use for an internet connection. Move that to another port first.')}
                                   className="inline-flex items-center gap-1 rounded-md border border-dashed bg-muted/30 px-2 py-1 text-xs text-muted-foreground"
                                 >
                                   <LockIcon className="size-3" />
@@ -382,14 +393,18 @@ export function VlansPage(): ReactElement {
                                 aria-pressed={isUntaggedHere || isTaggedHere}
                                 title={
                                   isTaggedHere
-                                    ? `Tagged 802.1Q trunk (${p.device}.${String(net.vid ?? '')}). Edit the VLAN to change it.`
+                                    ? tr(
+                                        'Tagged 802.1Q trunk ({0}.{1}). Edit the VLAN to change it.',
+                                        p.device,
+                                        String(net.vid ?? ''),
+                                      )
                                     : taggedOther !== undefined
-                                      ? `${p.label} is tagged in ${taggedOther.label}. Edit that VLAN first.`
+                                      ? tr('{0} is tagged in {1}. Edit that VLAN first.', p.label, taggedOther.label)
                                       : isUntaggedHere
                                         ? isMain
-                                          ? `${p.label} is on Main Network`
-                                          : `Click to move ${p.label} back to Main Network`
-                                        : `Click to bind ${p.label} to ${net.label}`
+                                          ? tr('{0} is on Main Network', p.label)
+                                          : tr('Click to move {0} back to Main Network', p.label)
+                                        : tr('Click to bind {0} to {1}', p.label, net.label)
                                 }
                                 onClick={() => {
                                   togglePort(p.device, net);
@@ -428,12 +443,12 @@ export function VlansPage(): ReactElement {
                                   aria-pressed={here}
                                   title={
                                     guestLocked
-                                      ? 'Guest Wi-Fi SSIDs are managed on the Guest Wi-Fi page.'
+                                      ? tr('Guest Wi-Fi SSIDs are managed on the Guest Wi-Fi page.')
                                       : here
                                         ? isMain
-                                          ? `${g.ssid} is on Main Network`
-                                          : `Click to move ${g.ssid} back to Main Network`
-                                        : `Click to bind Wi-Fi "${g.ssid}" to ${net.label}`
+                                          ? tr('{0} is on Main Network', g.ssid)
+                                          : tr('Click to move {0} back to Main Network', g.ssid)
+                                        : tr('Click to bind Wi-Fi "{0}" to {1}', g.ssid, net.label)
                                   }
                                   onClick={() => {
                                     toggleSsid(g.key, net);
@@ -448,7 +463,7 @@ export function VlansPage(): ReactElement {
                                 >
                                   {guestLocked ? <LockIcon className="size-3" /> : <WifiIcon className="size-3" />}
                                   <span className="max-w-32 truncate">{g.ssid}</span>
-                                  {guestLocked && <span className="text-muted-foreground">Guest</span>}
+                                  {guestLocked && <span className="text-muted-foreground">{tr('Guest')}</span>}
                                   {dupName && g.bands.length > 0 && (
                                     <span className="font-mono text-muted-foreground">({g.bands.join('/')})</span>
                                   )}
@@ -460,19 +475,21 @@ export function VlansPage(): ReactElement {
                       </div>
 
                       <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t pt-3">
-                        <Badge variant={net.dhcpEnabled ? 'success' : 'outline'}>DHCP {net.dhcpEnabled ? 'on' : 'off'}</Badge>
+                        <Badge variant={net.dhcpEnabled ? 'success' : 'outline'}>
+                          DHCP {net.dhcpEnabled ? tr('on') : tr('off')}
+                        </Badge>
                         {!isMain && boundPorts.length === 0 && taggedSet.size === 0 && boundSsids.length === 0 && (
-                          <Badge variant="warning">No ports or Wi-Fi</Badge>
+                          <Badge variant="warning">{tr('No ports or Wi-Fi')}</Badge>
                         )}
                         {!isMain && net.blockWanSubnet && (
                           <Badge variant="warning" className="gap-1">
                             <ShieldAlertIcon className="size-3" />
-                            Block WAN Subnet
+                            {tr('Block WAN Subnet')}
                           </Badge>
                         )}
-                        {!isMain && net.isolateFromLans && <Badge variant="secondary">Isolated</Badge>}
-                        {!isMain && net.blockRouterAdmin && <Badge variant="outline">No admin UI</Badge>}
-                        {!isMain && !net.internetAccess && <Badge variant="outline">Offline only</Badge>}
+                        {!isMain && net.isolateFromLans && <Badge variant="secondary">{tr('Isolated')}</Badge>}
+                        {!isMain && net.blockRouterAdmin && <Badge variant="outline">{tr('No admin UI')}</Badge>}
+                        {!isMain && !net.internetAccess && <Badge variant="outline">{tr('Offline only')}</Badge>}
                       </div>
                     </CardContent>
                   </Card>
@@ -528,36 +545,44 @@ export function VlansPage(): ReactElement {
           >
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Delete {deleteTarget?.label}?</DialogTitle>
+                <DialogTitle>{trNodes('Delete {0}?', deleteTarget?.label)}</DialogTitle>
                 <DialogDescription>
                   {deleteSqm !== undefined ? (
                     <>
-                      Smart Queue has a queue bound to <code>{deleteTarget?.bridgeName}</code>. Remove or move that queue on the{' '}
+                      {tr('Smart Queue has a queue bound to')} <code>{deleteTarget?.bridgeName}</code>
+                      {tr('. Remove or move that queue on the')}{' '}
                       <a href={href('sqm')} className="underline">
                         Smart Queue
                       </a>{' '}
-                      page before deleting this VLAN.
+                      {tr('page before deleting this VLAN.')}
                     </>
                   ) : deleteTarget?.kind === 'guest' ? (
                     <>
-                      {isIotNetwork(deleteTarget.label) ? 'IoT / Smart home' : 'Guest Wi-Fi'} networks are managed on the{' '}
+                      {isIotNetwork(deleteTarget.label) ? 'IoT / Smart home' : tr('Guest Wi-Fi')}{' '}
+                      {tr('networks are managed on the')}{' '}
                       <a href={href(isIotNetwork(deleteTarget.label) ? 'wifi-iot' : 'wifi-guest')} className="underline">
-                        {isIotNetwork(deleteTarget.label) ? 'IoT Wi-Fi' : 'Guest Wi-Fi'}
+                        {isIotNetwork(deleteTarget.label) ? tr('IoT Wi-Fi') : tr('Guest Wi-Fi')}
                       </a>{' '}
-                      page. Its bridge (<code>{deleteTarget.bridgeName}</code>) stays, so existing devices and firewall rules
-                      survive upgrades.
+                      {tr('page. Its bridge (')}
+                      <code>{deleteTarget.bridgeName}</code>
+                      {tr(') stays, so existing devices and firewall rules survive upgrades.')}
                     </>
                   ) : (
                     <>
-                      Untagged ports ({deleteTarget?.untaggedPorts.length ?? 0}), tagged trunk ports (
-                      {deleteTarget?.taggedPorts.length ?? 0}), and Wi-Fi networks ({deleteTarget?.ssids.length ?? 0}) on{' '}
-                      {deleteTarget?.label} will change. Untagged ports and Wi-Fi return to Main Network (<code>{mainId}</code>).
-                      The DHCP pool, bridge, and firewall zone are removed.
+                      {tr('Untagged ports (')}
+                      {deleteTarget?.untaggedPorts.length ?? 0}
+                      {tr('), tagged trunk ports (')}
+                      {deleteTarget?.taggedPorts.length ?? 0}
+                      {tr('), and Wi-Fi networks (')}
+                      {deleteTarget?.ssids.length ?? 0}
+                      {tr(') on')} {deleteTarget?.label} {tr('will change. Untagged ports and Wi-Fi return to Main Network (')}
+                      <code>{mainId}</code>
+                      {tr('). The DHCP pool, bridge, and firewall zone are removed.')}
                       {deleteVpnRule && (
                         <>
                           {' '}
                           <span className="font-medium text-warning">
-                            This VLAN goes through Send Through a VPN. Deleting it also removes its VPN routing rules.
+                            {tr('This VLAN goes through Send Through a VPN. Deleting it also removes its VPN routing rules.')}
                           </span>
                         </>
                       )}
@@ -582,7 +607,7 @@ export function VlansPage(): ReactElement {
                     setDeleteTarget(undefined);
                   }}
                 >
-                  Cancel
+                  {tr('Cancel')}
                 </Button>
                 <Button
                   variant="destructive"
@@ -595,7 +620,7 @@ export function VlansPage(): ReactElement {
                     void apply(deleteVlanChanges(target, data));
                   }}
                 >
-                  Delete VLAN
+                  {tr('Delete VLAN')}
                 </Button>
               </DialogFooter>
             </DialogContent>

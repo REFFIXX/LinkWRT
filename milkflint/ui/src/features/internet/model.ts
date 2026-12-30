@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Internet page's settings and the UCI changes that make them: the WAN
 // interface, the provider's VLAN as an 802.1q device, wan6 under PPPoE, and
 // Smart Queue's queue, which goes where PPPoE's packets can be read.
@@ -351,12 +352,12 @@ export function portRoleChanges(
   nextPort: string,
   liveMac?: string,
 ): PortRoleResult {
-  if (!board.includes(nextPort)) return { ok: false, error: 'That port is not on this board.' };
+  if (!board.includes(nextPort)) return { ok: false, error: tr('That port is not on this board.') };
   const wan = sections.find((s) => s['.type'] === 'interface' && s['.name'] === 'wan');
-  if (wan === undefined) return { ok: false, error: 'The WAN interface is missing.' };
+  if (wan === undefined) return { ok: false, error: tr('The WAN interface is missing.') };
   const currentDevice = str(wan, 'device') ?? '';
   if (str(wan, 'proto') === 'none' || currentDevice === '') {
-    return { ok: false, error: 'Cannot move the internet port in Access Point mode or when WAN has no device.' };
+    return { ok: false, error: tr('Cannot move the internet port in Access Point mode or when WAN has no device.') };
   }
   const current = wanPort([...sections], currentDevice);
   if (current.port === nextPort) return { ok: true, changes: [] };
@@ -369,10 +370,10 @@ export function portRoleChanges(
   if (taken !== undefined)
     return {
       ok: false,
-      error: `The connection “${taken['.name']}” already uses that port. Move or delete it on Network Devices first.`,
+      error: tr('The connection “{0}” already uses that port. Move or delete it on Network Devices first.', taken['.name']),
     };
   const bridge = sections.find((s) => s['.type'] === 'device' && str(s, 'type') === 'bridge' && str(s, 'name') === 'br-lan');
-  if (bridge === undefined) return { ok: false, error: 'The LAN bridge is missing, so this port was left as it is.' };
+  if (bridge === undefined) return { ok: false, error: tr('The LAN bridge is missing, so this port was left as it is.') };
   const ports = list(bridge, 'ports').filter((port) => port !== nextPort && !port.startsWith(`${nextPort}.`));
   if (current.port !== '' && !ports.includes(current.port)) ports.push(current.port);
   const nextDevice = current.vlan === '' ? nextPort : `${nextPort}.${current.vlan}`;

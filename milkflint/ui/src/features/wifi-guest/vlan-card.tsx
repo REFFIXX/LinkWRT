@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The VLAN of a guest or IoT network: for an access point or a switch that
 // takes several networks over one cable. VLANs & Ports writes it.
 import type { ReactElement } from 'react';
@@ -22,13 +23,13 @@ export function VlanCard({ id }: { id: GuestId }): ReactElement | null {
   return (
     <Card>
       <CardHeading
-        title={net.vid === null ? 'No VLAN ID' : `VLAN ID ${String(net.vid)}`}
-        description="Send this network to another access point or switch, over the same cable as your main network."
+        title={net.vid === null ? tr('No VLAN ID') : tr('VLAN ID {0}', String(net.vid))}
+        description={tr('Send this network to another access point or switch, over the same cable as your main network.')}
         status={lines.length > 0 ? lines.join(' ') : 'On no cable: only the Wi-Fi of this router has it.'}
       />
       <CardContent className="pt-3">
         <Button variant="outline" size="sm" asChild>
-          <a href={href('vlans', id)}>{net.vid === null ? 'Set VLAN ID and ports' : 'Change VLAN ID and ports'}</a>
+          <a href={href('vlans', id)}>{net.vid === null ? tr('Set VLAN ID and ports') : tr('Change VLAN ID and ports')}</a>
         </Button>
       </CardContent>
     </Card>

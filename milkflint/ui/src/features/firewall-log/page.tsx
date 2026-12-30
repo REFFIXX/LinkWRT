@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Firewall log: the watch from luci-app-log-viewer, shown here instead of in
 // LuCI. On for a new install. Verdict mode logs only what the firewall is
 // about to drop. Countries come from the database in the image until the
@@ -38,15 +39,45 @@ import {
 import { abuseUrl, flagSrc } from './place';
 
 const verdicts = [
-  { value: 'blocked', label: 'Blocked' },
-  { value: 'probe', label: 'Probe' },
-  { value: 'allowed', label: 'Allowed' },
-  { value: 'other', label: 'Other' },
-  { value: 'all', label: 'All' },
+  {
+    value: 'blocked',
+    get label(): string {
+      return tr('Blocked');
+    },
+  },
+  {
+    value: 'probe',
+    get label(): string {
+      return tr('Probe');
+    },
+  },
+  {
+    value: 'allowed',
+    get label(): string {
+      return tr('Allowed');
+    },
+  },
+  {
+    value: 'other',
+    get label(): string {
+      return tr('Other');
+    },
+  },
+  {
+    value: 'all',
+    get label(): string {
+      return tr('All');
+    },
+  },
 ] as const;
 
 const protocols = [
-  { value: 'all', label: 'Any protocol' },
+  {
+    value: 'all',
+    get label(): string {
+      return tr('Any protocol');
+    },
+  },
   { value: 'tcp', label: 'TCP' },
   { value: 'udp', label: 'UDP' },
   { value: 'icmp', label: 'ICMP' },
@@ -95,9 +126,9 @@ function AbuseLink({ ip }: { ip: string }): ReactElement {
       target="_blank"
       rel="noreferrer"
       className="text-sm underline-offset-4 hover:underline"
-      title="Opening this shares the address with AbuseIPDB."
+      title={tr('Opening this shares the address with AbuseIPDB.')}
     >
-      Look up
+      {tr('Look up')}
     </a>
   );
 }
@@ -105,7 +136,7 @@ function AbuseLink({ ip }: { ip: string }): ReactElement {
 function RowCells({ row }: { row: FirewallLogRow }): ReactElement {
   return (
     <>
-      <TableCell className="pl-5 whitespace-nowrap tabular">{row.time === '' ? 'Recent' : row.time}</TableCell>
+      <TableCell className="pl-5 whitespace-nowrap tabular">{row.time === '' ? tr('Recent') : row.time}</TableCell>
       <TableCell>{verdictLabel[row.verdict]}</TableCell>
       <TableCell className="font-mono text-xs">{row.source === '' ? '–' : row.source}</TableCell>
       <TableCell className="text-muted-foreground">
@@ -146,8 +177,8 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
   return (
     <Card className="pb-0">
       <CardHeading
-        title="Recent connections"
-        description="Newest first."
+        title={tr('Recent connections')}
+        description={tr('Newest first.')}
         action={
           <Button
             variant="outline"
@@ -156,7 +187,7 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
               events.refresh();
             }}
           >
-            <RefreshCwIcon /> Refresh
+            <RefreshCwIcon /> {tr('Refresh')}
           </Button>
         }
       />
@@ -169,7 +200,7 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
                 setVerdict(value);
             }}
           >
-            <SelectTrigger aria-label="Verdict">
+            <SelectTrigger aria-label={tr('Verdict')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -188,7 +219,7 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
               if (value === 'all' || value === 'tcp' || value === 'udp' || value === 'icmp') setProtocol(value);
             }}
           >
-            <SelectTrigger aria-label="Protocol">
+            <SelectTrigger aria-label={tr('Protocol')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -201,8 +232,8 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
           </Select>
           <Input
             value={search}
-            placeholder="Address or port"
-            aria-label="Search the log"
+            placeholder={tr('Address or port')}
+            aria-label={tr('Search the log')}
             onChange={(event) => {
               setSearch(event.target.value);
             }}
@@ -211,18 +242,18 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
         {status !== undefined && (
           <Note tone="info" icon={<GlobeIcon />}>
             {status.geoip
-              ? 'Country names come from the database on this router.'
-              : 'Country stays blank until a country database is downloaded.'}{' '}
-            Opening a lookup shares that one address with AbuseIPDB. Nothing is sent until you press Look up.{' '}
+              ? tr('Country names come from the database on this router.')
+              : tr('Country stays blank until a country database is downloaded.')}{' '}
+            {tr('Opening a lookup shares that one address with AbuseIPDB. Nothing is sent until you press Look up.')}{' '}
             {status.own
-              ? 'Live Traffic, under Top countries, keeps the country database up to date.'
-              : 'The country database updates about once a month. To update it now, use banIP, under Countries.'}
+              ? tr('Live Traffic, under Top countries, keeps the country database up to date.')
+              : tr('The country database updates about once a month. To update it now, use banIP, under Countries.')}
           </Note>
         )}
         {status?.geo_stale === true && (
           <Note tone="info" icon={<InfoIcon />}>
             The country database is more than 45 days old. Download it again from{' '}
-            {status.own ? 'Live Traffic, under Top countries' : 'banIP, under Countries'}.
+            {status.own ? tr('Live Traffic, under Top countries') : tr('banIP, under Countries')}.
           </Note>
         )}
       </CardContent>
@@ -236,30 +267,30 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
             }
           >
             {events.error !== undefined && events.data === undefined
-              ? `Couldn’t load firewall log events: ${errorMessage(events.error)}`
+              ? tr('Couldn’t load firewall log events: {0}', errorMessage(events.error))
               : events.data === undefined
-                ? 'Asking the router…'
+                ? tr('Asking the router…')
                 : enabled
-                  ? 'Nothing matched. Dropped connections show up here.'
-                  : 'Logging is off, so this list stays empty.'}
+                  ? tr('Nothing matched. Dropped connections show up here.')
+                  : tr('Logging is off, so this list stays empty.')}
           </p>
         </CardContent>
       ) : (
         <>
           <p className="px-5 pb-2 text-xs text-muted-foreground">
-            Showing {String(rows.length)}
-            {total !== undefined && total > rows.length ? ` of ${String(total)}` : ''}.
+            {tr('Showing')} {String(rows.length)}
+            {total !== undefined && total > rows.length ? tr(' of {0}', String(total)) : ''}.
           </p>
           <div className="hidden lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-5">Time</TableHead>
-                  <TableHead>Verdict</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Country</TableHead>
+                  <TableHead className="pl-5">{tr('Time')}</TableHead>
+                  <TableHead>{tr('Verdict')}</TableHead>
+                  <TableHead>{tr('Source')}</TableHead>
+                  <TableHead>{tr('Country')}</TableHead>
                   <TableHead>Port</TableHead>
-                  <TableHead>Protocol</TableHead>
+                  <TableHead>{tr('Protocol')}</TableHead>
                   <TableHead className="pr-5">AbuseIPDB</TableHead>
                 </TableRow>
               </TableHeader>
@@ -276,7 +307,7 @@ function Events({ enabled, status }: { enabled: boolean; status: FirewallLogStat
             {rows.map((row, i) => (
               <li key={`${row.time}-${row.source}-${String(row.port)}-${String(i)}`} className="flex flex-col gap-1 px-5 py-3">
                 <span className="text-sm font-medium">{verdictLabel[row.verdict]}</span>
-                <span className="font-mono text-xs break-all">{row.source === '' ? 'Unknown source' : row.source}</span>
+                <span className="font-mono text-xs break-all">{row.source === '' ? tr('Unknown source') : row.source}</span>
                 <span className="text-xs text-muted-foreground">
                   <CountryMark row={row} />
                   {' · '}
@@ -316,29 +347,34 @@ export function FirewallLogPage(): ReactElement {
   return (
     <>
       <div className="flex flex-col gap-4">
-        <PageHeader title="Firewall Log" description="What the firewall dropped from the internet." />
+        <PageHeader title={tr('Firewall Log')} description={tr('What the firewall dropped from the internet.')} />
         <ApplyStatus state={state} />
         {loading ? (
           <FormSkeleton />
         ) : error !== undefined || data === undefined ? (
-          <LoadError error={error ?? new Error('The firewall log did not load.')} retry={reload} />
+          <LoadError error={error ?? new Error(tr('The firewall log did not load.'))} retry={reload} />
         ) : data === null ? (
           <Note tone="info" icon={<InfoIcon />}>
-            Firewall logging is not installed on this router.
+            {tr('Firewall logging is not installed on this router.')}
           </Note>
         ) : (
           form !== undefined && (
             <>
               <Card>
-                <CardHeading title="Logging" description="Logging does not change what the firewall allows or drops." />
+                <CardHeading
+                  title={tr('Logging')}
+                  description={tr('Logging does not change what the firewall allows or drops.')}
+                />
                 <CardContent className="flex flex-col gap-4">
                   <div className="flex items-center gap-2">
-                    {data.enabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
-                    {status.data?.rules === true && data.enabled && <Badge variant="secondary">Rules in the firewall</Badge>}
+                    {data.enabled ? <Badge variant="success">{tr('On')}</Badge> : <Badge variant="secondary">{tr('Off')}</Badge>}
+                    {status.data?.rules === true && data.enabled && (
+                      <Badge variant="secondary">{tr('Rules in the firewall')}</Badge>
+                    )}
                   </div>
                   <Field
                     id="fwlog-enabled"
-                    label="Log dropped connections"
+                    label={tr('Log dropped connections')}
                     {...explain(
                       'Shows what the firewall drops from the internet, here and as blocked probes on Live Traffic. The lines are kept in memory.',
                       [option('enabled')],
@@ -355,7 +391,7 @@ export function FirewallLogPage(): ReactElement {
                   {form.own !== true && (
                     <Field
                       id="fwlog-mode"
-                      label="What gets logged"
+                      label={tr('What gets logged')}
                       {...explain(
                         'Verdict logs a packet only after your rules have dropped it. Probe also logs packets that a rule will allow, and marks those rows Probe. Keep Verdict.',
                         ['infra-port-watch.main.mode'],
@@ -371,21 +407,23 @@ export function FirewallLogPage(): ReactElement {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="verdict">Verdict: only drops</SelectItem>
-                          <SelectItem value="probe">Probe: every match</SelectItem>
+                          <SelectItem value="verdict">{tr('Verdict: only drops')}</SelectItem>
+                          <SelectItem value="probe">{tr('Probe: every match')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </Field>
                   )}
                   {data.enabled && status.data !== undefined && !status.data.zone_found && !status.data.rules && (
                     <Note tone="warning" icon={<TriangleAlertIcon />}>
-                      The WAN zone was not found, so nothing is logged. Check the firewall’s WAN zone, then save this page again.
+                      {tr(
+                        'The WAN zone was not found, so nothing is logged. Check the firewall’s WAN zone, then save this page again.',
+                      )}
                     </Note>
                   )}
                   <MoreSettings summary={unusual}>
                     <Field
                       id="fwlog-ipv6"
-                      label="Include IPv6"
+                      label={tr('Include IPv6')}
                       {...explain('Logs IPv6 as well as IPv4. Leave this on.', [option('ipv6')])}
                     >
                       <Switch
@@ -398,7 +436,7 @@ export function FirewallLogPage(): ReactElement {
                     </Field>
                     <Field
                       id="fwlog-other"
-                      label="Other dropped ports"
+                      label={tr('Other dropped ports')}
                       {...explain(
                         'Also logs drops on ports outside the watch list. Leave this off, because it fills the page quickly.',
                         [option('log_other_ports')],
@@ -415,7 +453,7 @@ export function FirewallLogPage(): ReactElement {
                     {form.own !== true && (
                       <Field
                         id="fwlog-geo"
-                        label="Update the country database"
+                        label={tr('Update the country database')}
                         {...explain(
                           'Downloads a new database about once a month, from GitHub, or from MaxMind when a key is saved under banIP. When off, countries come from the database in the firmware.',
                           ['milkflint.geoip.auto'],
@@ -431,7 +469,9 @@ export function FirewallLogPage(): ReactElement {
                       </Field>
                     )}
                     {status.data !== undefined && status.data.port_count > 0 && (
-                      <p className="text-sm text-muted-foreground">Watching {String(status.data.port_count)} common ports.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {tr('Watching')} {String(status.data.port_count)} {tr('common ports.')}
+                      </p>
                     )}
                   </MoreSettings>
                 </CardContent>

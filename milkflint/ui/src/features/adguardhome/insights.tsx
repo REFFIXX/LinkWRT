@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What AdGuard Home is seeing, on its page while it's on: lookups and blocks
 // over its window, the names asked for and blocked most, and the devices
 // asking most, as its own dashboard shows them. Read once a minute while the
@@ -47,40 +48,47 @@ export function InsightsCard(): ReactElement {
   return (
     <Card>
       <CardHeading
-        title={span === undefined ? 'What it’s seeing' : `What it’s seeing, last ${span}`}
-        description="The query log and full lists are in AdGuard Home’s web interface."
+        title={span === undefined ? tr('What it’s seeing') : tr('What it’s seeing, last {0}', span)}
+        description={tr('The query log and full lists are in AdGuard Home’s web interface.')}
         status={ready && data.at !== undefined ? `Updated ${clock(data.at)} · refreshes every minute` : 'Refreshes every minute'}
       />
       <CardContent className="flex flex-col gap-6">
         {data === undefined ? (
           <p className="text-sm text-muted-foreground">
-            {error === undefined ? 'Reading the figures…' : 'The router couldn’t read the figures. It tries again in a minute.'}
+            {error === undefined
+              ? tr('Reading the figures…')
+              : tr('The router couldn’t read the figures. It tries again in a minute.')}
           </p>
         ) : !ready ? (
           <p className="text-sm text-muted-foreground">
-            No figures yet. AdGuard Home may still be starting. The page tries again in a minute.
+            {tr('No figures yet. AdGuard Home may still be starting. The page tries again in a minute.')}
           </p>
         ) : (
           <>
             <Lookups data={data} at={data.at ?? 0} span={span ?? ''} />
             <div className="@container">
               <div className="grid gap-6 @3xl:grid-cols-3 @3xl:gap-8">
-                <Ranked title="Asked for most" rows={data.top_queried ?? []} color="bg-chart-1" empty="Nothing asked for yet." />
                 <Ranked
-                  title="Blocked most"
+                  title={tr('Asked for most')}
+                  rows={data.top_queried ?? []}
+                  color="bg-chart-1"
+                  empty={tr('Nothing asked for yet.')}
+                />
+                <Ranked
+                  title={tr('Blocked most')}
                   rows={data.top_blocked ?? []}
                   color="bg-chart-2"
                   empty={
                     (data.total ?? 0) > 0
-                      ? 'Nothing blocked yet. Choose blocklists in AdGuard Home’s web interface.'
-                      : 'Nothing blocked yet.'
+                      ? tr('Nothing blocked yet. Choose blocklists in AdGuard Home’s web interface.')
+                      : tr('Nothing blocked yet.')
                   }
                 />
                 <Ranked
-                  title="Devices asking most"
+                  title={tr('Devices asking most')}
                   rows={data.top_clients ?? []}
                   color="bg-chart-1"
-                  empty="No devices counted yet."
+                  empty={tr('No devices counted yet.')}
                   nameOf={(address) => names.get(address.toLowerCase())}
                 />
               </div>
@@ -104,27 +112,27 @@ function Lookups({ data, at, span }: { data: AdGuardInsights; at: number; span: 
   return (
     <div className="flex flex-col gap-3">
       <dl className="flex flex-wrap gap-x-8 gap-y-2">
-        <Key color={LOOKUPS} label="Lookups" value={formatNumber(total)} />
+        <Key color={LOOKUPS} label={tr('Lookups')} value={formatNumber(total)} />
         <Key
           color={BLOCKED}
-          label="Blocked"
+          label={tr('Blocked')}
           value={`${formatNumber(data.total_blocked ?? 0)}${share === undefined ? '' : ` · ${share}`}`}
         />
       </dl>
       <TimeChart
         lines={[
-          { label: 'Lookups', color: LOOKUPS, points: queries.map((v, i) => [times[i] ?? at, v] as const), area: true },
-          { label: 'Blocked', color: BLOCKED, points: blocked.map((v, i) => [times[i] ?? at, v] as const), area: true },
+          { label: tr('Lookups'), color: LOOKUPS, points: queries.map((v, i) => [times[i] ?? at, v] as const), area: true },
+          { label: tr('Blocked'), color: BLOCKED, points: blocked.map((v, i) => [times[i] ?? at, v] as const), area: true },
         ]}
         from={from}
         to={at}
         max={niceCeil(Math.max(peak * 1.1, 10))}
         step={slotSeconds(data.unit)}
         format={(v) => formatNumber(v)}
-        label={`Lookups and blocked lookups per ${data.unit === 'days' ? 'day' : 'hour'} over the last ${span}`}
+        label={tr('Lookups and blocked lookups per {0} over the last {1}', data.unit === 'days' ? tr('day') : tr('hour'), span)}
         xLabels={agoLabels(from, at, span)}
         className="h-36"
-        empty={total === 0 ? 'No lookups counted yet' : undefined}
+        empty={total === 0 ? tr('No lookups counted yet') : undefined}
       />
     </div>
   );
@@ -185,7 +193,7 @@ function Ranked({
                   )}
                   <span className="shrink-0 text-muted-foreground tabular">
                     {formatNumber(r.count)}
-                    <span className="sr-only"> lookups</span>
+                    <span className="sr-only"> {tr('lookups')}</span>
                   </span>
                 </span>
                 <span className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
@@ -209,7 +217,7 @@ function Ranked({
             setAll((x) => !x);
           }}
         >
-          {all ? 'Show the first five' : `Show all ${String(rows.length)}`}
+          {all ? tr('Show the first five') : tr('Show all {0}', String(rows.length))}
         </Button>
       )}
     </section>

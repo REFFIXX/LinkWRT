@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import type { ReactElement } from 'react';
 import type { Change } from '@/lib/api/uci';
 import { ForwardSheet } from '../port-forwards/forward-sheet';
@@ -41,8 +42,8 @@ export function FirewallDialogs({
               ? undefined
               : () => {
                   confirm({
-                    title: `Delete ${r.name ?? r.label}?`,
-                    body: 'This closes the port and deletes the forward. Turn it off instead to keep it for later.',
+                    title: tr('Delete {0}?', r.name ?? r.label),
+                    body: tr('This closes the port and deletes the forward. Turn it off instead to keep it for later.'),
                     action: 'Delete',
                     changes: deleteChange(r.section),
                   });
@@ -66,11 +67,14 @@ export function FirewallDialogs({
               : () => {
                   const managed = managerOf(r.section);
                   confirm({
-                    title: `Delete ${r.name ?? r.label}?`,
+                    title: tr('Delete {0}?', r.name ?? r.label),
                     body:
                       managed === undefined
-                        ? 'This deletes the rule for good. Turn it off instead to keep it for later.'
-                        : `The ${managed.title} page made it, and adds it back when you next save there. Turn it off instead to keep it for later.`,
+                        ? tr('This deletes the rule for good. Turn it off instead to keep it for later.')
+                        : tr(
+                            'The {0} page made it, and adds it back when you next save there. Turn it off instead to keep it for later.',
+                            managed.title,
+                          ),
                     action: 'Delete',
                     changes: deleteChange(r.section),
                   });
@@ -94,8 +98,8 @@ export function FirewallDialogs({
               ? undefined
               : () => {
                   confirm({
-                    title: `Delete ${r.name ?? r.label}?`,
-                    body: 'This deletes the NAT rule for good. Turn it off instead to keep it for later.',
+                    title: tr('Delete {0}?', r.name ?? r.label),
+                    body: tr('This deletes the NAT rule for good. Turn it off instead to keep it for later.'),
                     action: 'Delete',
                     changes: deleteChange(r.section),
                   });

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // This tab as a member of the open test bench: it joins (the QR code's
 // token, the typed code, or its own key when it comes back), polls the
 // bench once a second, keeps its clock in step with the router's, and runs
@@ -328,7 +329,7 @@ export class BenchMember {
         visible: visible(),
         clockUs: (this.clock.estimate?.uncertainty ?? 0) * 1000,
         phase,
-        note: label ?? (this.abort !== undefined ? 'Waiting for the run to start' : ''),
+        note: label ?? (this.abort !== undefined ? tr('Waiting for the run to start') : ''),
         live: this.abort !== undefined ? this.liveFigures() : {},
       });
       this.lastOk = performance.now();
@@ -425,7 +426,7 @@ export class BenchMember {
           },
           send: async (to, pair, kind, sdp) => {
             const sid = this.session;
-            if (sid === undefined) throw new Error('not on the bench');
+            if (sid === undefined) throw new Error(tr('not on the bench'));
             await sendSignal(sid, to, pair, kind, sdp);
           },
         },

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { snrOf } from '@/lib/snr';
 
 export type LinkGrade = 'strong' | 'good' | 'weak' | 'poor' | 'unknown';
@@ -68,7 +69,7 @@ export function classifyClientLink(
     return {
       grade: 'unknown',
       snr,
-      summary: 'Signal not reported yet.',
+      summary: tr('Signal not reported yet.'),
       advice: 'Wait a moment for the radio to report the signal.',
     };
   }
@@ -76,7 +77,7 @@ export function classifyClientLink(
     return {
       grade: 'strong',
       snr,
-      summary: 'Strong, clean Wi-Fi signal.',
+      summary: tr('Strong, clean Wi-Fi signal.'),
       advice: 'No action needed.',
     };
   }
@@ -84,7 +85,7 @@ export function classifyClientLink(
     return {
       grade: 'good',
       snr,
-      summary: 'Good enough for everyday streaming and calls.',
+      summary: tr('Good enough for everyday streaming and calls.'),
       advice: 'No action needed.',
     };
   }
@@ -94,7 +95,7 @@ export function classifyClientLink(
     return {
       grade: 'unknown',
       snr,
-      summary: `Nothing heard from it for ${String(Math.round(inactiveMs / 60_000))} min.`,
+      summary: tr('Nothing heard from it for {0} min.', String(Math.round(inactiveMs / 60_000))),
       advice: 'It sleeps, went away, or moved to another access point. The router removes it by itself.',
     };
   }
@@ -102,14 +103,14 @@ export function classifyClientLink(
     return {
       grade: 'weak',
       snr,
-      summary: `Weak signal (${String(signal)} dBm). Speed may drop and latency can spike.`,
+      summary: tr('Weak signal ({0} dBm). Speed may drop and latency can spike.', String(signal)),
       advice: 'Move closer, switch to 2.4 GHz or another access point, or turn on 802.11k/v roaming and usteer.',
     };
   }
   return {
     grade: 'poor',
     snr,
-    summary: `Very poor signal (${String(signal)} dBm). The device may stall or disconnect suddenly.`,
+    summary: tr('Very poor signal ({0} dBm). The device may stall or disconnect suddenly.', String(signal)),
     advice: 'Check placement or add a wired or mesh access point nearby.',
   };
 }
@@ -131,8 +132,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       return {
         kind: 'radar',
         mac,
-        title: 'Radar detected during passive scan',
-        explanation: 'The 5 GHz radio heard radar while it was only listening. Those channels are off limits for 30 minutes.',
+        title: tr('Radar detected during passive scan'),
+        explanation: tr('The 5 GHz radio heard radar while it was only listening. Those channels are off limits for 30 minutes.'),
         raw,
         source,
       };
@@ -141,8 +142,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       return {
         kind: 'radar',
         mac,
-        title: 'Radar detected on DFS channel',
-        explanation: 'The 5 GHz radio heard radar and moved to a clear channel, as the rules require.',
+        title: tr('Radar detected on DFS channel'),
+        explanation: tr('The 5 GHz radio heard radar and moved to a clear channel, as the rules require.'),
         raw,
         source,
       };
@@ -151,8 +152,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       return {
         kind: 'radar',
         mac,
-        title: 'DFS channel usable again',
-        explanation: 'The 30 minutes after radar are over, so this 5 GHz channel can be used again.',
+        title: tr('DFS channel usable again'),
+        explanation: tr('The 30 minutes after radar are over, so this 5 GHz channel can be used again.'),
         raw,
         source,
       };
@@ -161,8 +162,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       return {
         kind: 'radar',
         mac,
-        title: 'Passive radar scan started',
-        explanation: 'The 5 GHz radio started to listen for radar on a DFS channel.',
+        title: tr('Passive radar scan started'),
+        explanation: tr('The 5 GHz radio started to listen for radar on a DFS channel.'),
         raw,
         source,
       };
@@ -171,8 +172,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
       return {
         kind: 'radar',
         mac,
-        title: 'Passive radar scan finished',
-        explanation: 'The passive 5 GHz radar scan finished.',
+        title: tr('Passive radar scan finished'),
+        explanation: tr('The passive 5 GHz radar scan finished.'),
         raw,
         source,
       };
@@ -180,8 +181,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     return {
       kind: 'radar',
       mac,
-      title: 'DFS radar check event',
-      explanation: 'The 5 GHz radio checked a DFS channel for radar before transmitting.',
+      title: tr('DFS radar check event'),
+      explanation: tr('The 5 GHz radio checked a DFS channel for radar before transmitting.'),
       raw,
       source,
     };
@@ -194,10 +195,10 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     return {
       kind: 'steering',
       mac,
-      title: rejected ? 'Steering suggestion declined' : 'Steering / 802.11v transition',
+      title: rejected ? tr('Steering suggestion declined') : tr('Steering / 802.11v transition'),
       explanation: rejected
-        ? `${who} declined a request to move to a stronger access point.`
-        : `${who} was asked to move to a better access point (802.11v, usteer).`,
+        ? tr('{0} declined a request to move to a stronger access point.', who)
+        : tr('{0} was asked to move to a better access point (802.11v, usteer).', who),
       raw,
       source,
     };
@@ -207,8 +208,11 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     return {
       kind: 'password',
       mac,
-      title: 'Wrong Wi-Fi password',
-      explanation: `${who} tried to join with a password that does not match. Often it still has an old one: forget the network on it, and join again.`,
+      title: tr('Wrong Wi-Fi password'),
+      explanation: tr(
+        '{0} tried to join with a password that does not match. Often it still has an old one: forget the network on it, and join again.',
+        who,
+      ),
       raw,
       source,
     };
@@ -219,10 +223,10 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     return {
       kind: 'roaming',
       mac,
-      title: failed ? 'Roaming attempt failed' : 'Fast Transition (802.11r) roam',
+      title: failed ? tr('Roaming attempt failed') : tr('Fast Transition (802.11r) roam'),
       explanation: failed
-        ? `${who} tried to roam or sign in again but did not finish.`
-        : `${who} roamed using 802.11r Fast Transition without a full reconnect.`,
+        ? tr('{0} tried to roam or sign in again but did not finish.', who)
+        : tr('{0} roamed using 802.11r Fast Transition without a full reconnect.', who),
       raw,
       source,
     };
@@ -243,8 +247,12 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     return {
       kind: 'disconnect',
       mac,
-      title: `Client disconnected${reasonHint}`,
-      explanation: `${who} left or was dropped from the Wi-Fi radio${reason !== undefined ? ` (IEEE 802.11 reason ${reason})` : ''}.`,
+      title: tr('Client disconnected{0}', reasonHint),
+      explanation: tr(
+        '{0} left or was dropped from the Wi-Fi radio{1}.',
+        who,
+        reason !== undefined ? tr(' (IEEE 802.11 reason {0})', reason) : '',
+      ),
       raw,
       source,
     };
@@ -254,8 +262,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     return {
       kind: 'connect',
       mac,
-      title: 'Client connected',
-      explanation: `${who} joined the Wi-Fi.`,
+      title: tr('Client connected'),
+      explanation: tr('{0} joined the Wi-Fi.', who),
       raw,
       source,
     };
@@ -264,8 +272,8 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
   return {
     kind: 'other',
     mac,
-    title: 'Wi-Fi daemon event',
-    explanation: 'Logged by the router’s Wi-Fi service.',
+    title: tr('Wi-Fi daemon event'),
+    explanation: tr('Logged by the router’s Wi-Fi service.'),
     raw,
     source,
   };
@@ -296,8 +304,11 @@ export function summarizeWifiHealth({
   if (failedRadios.length > 0) {
     findings.push({
       severity: 'destructive',
-      title: 'A radio failed to start',
-      detail: `${failedRadios.map((r) => r.band.toUpperCase()).join(', ')} could not start. Check country code and channel settings.`,
+      title: tr('A radio failed to start'),
+      detail: tr(
+        '{0} could not start. Check country code and channel settings.',
+        failedRadios.map((r) => r.band.toUpperCase()).join(', '),
+      ),
     });
   }
 
@@ -313,24 +324,24 @@ export function summarizeWifiHealth({
   if (usteerRunning && activeIfaces.some((i) => !i.ieee80211k || !i.bss_transition)) {
     findings.push({
       severity: 'warning',
-      title: 'Steering needs 802.11k and 802.11v',
-      detail: 'usteer is running, but at least one active network has 802.11k or 802.11v off.',
+      title: tr('Steering needs 802.11k and 802.11v'),
+      detail: tr('usteer is running, but at least one active network has 802.11k or 802.11v off.'),
     });
   }
 
   if (weakCount > 0) {
     findings.push({
       severity: 'warning',
-      title: `${String(weakCount)} weak ${weakCount === 1 ? 'device' : 'devices'} connected`,
-      detail: 'Devices with a weak signal use more airtime and can slow down others on the same band.',
+      title: tr(weakCount === 1 ? '{0} weak device connected' : '{0} weak devices connected', String(weakCount)),
+      detail: tr('Devices with a weak signal use more airtime and can slow down others on the same band.'),
     });
   }
 
   if (disconnectCount >= 6) {
     findings.push({
       severity: 'info',
-      title: `${String(disconnectCount)} recent disconnects logged`,
-      detail: 'This can happen when a device is at the edge of coverage or bounces between bands.',
+      title: tr('{0} recent disconnects logged', String(disconnectCount)),
+      detail: tr('This can happen when a device is at the edge of coverage or bounces between bands.'),
     });
   }
 

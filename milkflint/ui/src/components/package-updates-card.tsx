@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Shared Updates card for packages that ship inside LinkWRT firmware
 // images (AdGuard Home, banIP) until this tree has its own apk feed. Shows
 // the installed version from ubus and points at GitHub releases — never a
@@ -35,42 +36,42 @@ export function PackageUpdatesCard({
   return (
     <Card>
       <CardHeading
-        title={title ?? 'Package updates'}
-        description={`${packageLabel} updates ship inside LinkWRT firmware releases.`}
+        title={title ?? tr('Package updates')}
+        description={tr('{0} updates ship inside LinkWRT firmware releases.', packageLabel)}
       />
       <CardContent className="flex flex-col gap-3">
         <Field
           id={`pkg-updates-${apkName}`}
-          label="Installed"
+          label={tr('Installed')}
           {...explain(`The version of ${apkName} on this router, as apk recorded it.`, [])}
         >
-          <p className="text-sm font-medium tabular">{known ? label : 'unknown'}</p>
+          <p className="text-sm font-medium tabular">{known ? label : tr('unknown')}</p>
         </Field>
         <div className="divide-y border-t">
-          <InfoRow label="Package">
+          <InfoRow label={tr('Package')}>
             <span className="font-mono text-xs">{apkName}</span>
           </InfoRow>
-          <InfoRow label="How to update">{ADDON ? 'Software & Packages' : 'LinkWRT release image'}</InfoRow>
+          <InfoRow label={tr('How to update')}>{ADDON ? tr('Software & Packages') : tr('LinkWRT release image')}</InfoRow>
         </div>
         {!ADDON && (
           <p className="max-w-prose text-sm text-muted-foreground">
-            Use Keep settings when you flash a newer build so {packageLabel} stays configured. The{' '}
+            Use Keep settings when you flash a newer build so {packageLabel} {tr('stays configured. The')}{' '}
             <a href={href('upgrade')} className={link}>
-              Upgrade
+              {tr('Upgrade')}
             </a>{' '}
-            page installs LinkWRT images from this router.
+            {tr('page installs LinkWRT images from this router.')}
           </p>
         )}
         {!ADDON && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" asChild>
               <a href={FIRMWARE_RELEASES} target="_blank" rel="noreferrer">
-                GitHub releases <ExternalLinkIcon />
+                {tr('GitHub releases')} <ExternalLinkIcon />
               </a>
             </Button>
             <Button size="sm" variant="outline" asChild>
               <a href={href('upgrade')}>
-                <ArrowUpCircleIcon /> Upgrade firmware
+                <ArrowUpCircleIcon /> {tr('Upgrade firmware')}
               </a>
             </Button>
           </div>

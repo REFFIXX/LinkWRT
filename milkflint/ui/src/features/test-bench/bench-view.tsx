@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { CrownIcon, WifiOffIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { CardHeading } from '@/components/card-heading';
@@ -82,7 +83,7 @@ function BenchAnswer({
     )
   ) : phase !== undefined ? (
     <>
-      {name ?? 'The run'}: <Arrowed text={phase.label ?? phaseStyle[phase.kind].name} /> now. Any device can stop it.
+      {name ?? tr('The run')}: <Arrowed text={phase.label ?? phaseStyle[phase.kind].name} /> {tr('now. Any device can stop it.')}
     </>
   ) : (
     `${name ?? 'The run'}. Any device can stop it.`
@@ -90,38 +91,40 @@ function BenchAnswer({
   return (
     <Card className="gap-0 py-0">
       <div className="grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
-        <Cell title="Devices" status={<Badge variant={devices.tone}>{devices.text}</Badge>}>
+        <Cell title={tr('Devices')} status={<Badge variant={devices.tone}>{devices.text}</Badge>}>
           {members.length === 0
             ? isCoordinator
-              ? 'Add your other devices with the QR code or the code.'
-              : 'No devices yet.'
-            : `${namesText(members.map((m) => m.name))} ${members.length === 1 ? 'has' : 'have'} joined.`}
+              ? tr('Add your other devices with the QR code or the code.')
+              : tr('No devices yet.')
+            : tr(members.length === 1 ? '{0} has joined.' : '{0} have joined.', namesText(members.map((m) => m.name)))}
         </Cell>
-        <Cell title="Run" status={<Badge variant={status.tone}>{status.text}</Badge>}>
+        <Cell title={tr('Run')} status={<Badge variant={status.tone}>{status.text}</Badge>}>
           {runText}
         </Cell>
         <Cell
-          title="Coordinator"
+          title={tr('Coordinator')}
           status={
             coordinatorName === undefined ? (
-              <Badge variant="warning">Nobody</Badge>
+              <Badge variant="warning">{tr('Nobody')}</Badge>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-sm font-medium">
                 <CrownIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                {isCoordinator ? `You (${coordinatorName})` : coordinatorName}
+                {isCoordinator ? tr('You ({0})', coordinatorName) : coordinatorName}
               </span>
             )
           }
           action={
             !isCoordinator && admin !== undefined ? (
               <Button type="button" size="sm" variant="outline" className="w-fit" onClick={() => void admin.onTakeOver()}>
-                <CrownIcon /> Coordinate from here
+                <CrownIcon /> {tr('Coordinate from here')}
               </Button>
             ) : undefined
           }
         >
-          {coordinatorName === undefined ? 'Nobody picks the plan or starts runs right now.' : 'Picks the plan and starts runs.'}{' '}
-          Any device can stop a run.
+          {coordinatorName === undefined
+            ? tr('Nobody picks the plan or starts runs right now.')
+            : tr('Picks the plan and starts runs.')}{' '}
+          {tr('Any device can stop a run.')}
         </Cell>
       </div>
     </Card>
@@ -181,9 +184,10 @@ export function BenchView({
       {state.pollError !== undefined && (
         <Alert variant="warning">
           <WifiOffIcon />
-          <AlertTitle>Can&apos;t reach the router</AlertTitle>
+          <AlertTitle>{tr("Can't reach the router")}</AlertTitle>
           <AlertDescription>
-            {state.pollError}. Trying again every second. If this device is in a run, its part stops after a few seconds.
+            {state.pollError}
+            {tr('. Trying again every second. If this device is in a run, its part stops after a few seconds.')}
           </AlertDescription>
         </Alert>
       )}
@@ -194,14 +198,14 @@ export function BenchView({
       <div className={inviting ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'flex flex-col gap-4'}>
         <Card className="gap-0 overflow-hidden pb-0">
           <CardHeading
-            title={`Devices · ${String(members.length)}`}
-            description="Every device on the bench, and how the router sees it connected"
+            title={tr('Devices · {0}', String(members.length))}
+            description={tr('Every device on the bench, and how the router sees it connected')}
           />
           <div className="mt-4">
             {members.length === 0 ? (
               <p className="border-t px-5 py-4 text-sm text-muted-foreground">
-                No devices yet
-                {inviting ? '. Scan the QR code with another device, or type the code on the router’s sign-in page.' : '.'}
+                {tr('No devices yet')}
+                {inviting ? tr('. Scan the QR code with another device, or type the code on the router’s sign-in page.') : '.'}
               </p>
             ) : (
               <MemberList entries={entries} />

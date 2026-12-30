@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Multi-user scheduling (MU-MIMO & OFDMA), per band. The four flags go live
 // to the Wi-Fi driver (milkflint.wifi.muru_<band>_*, features/wifi/bin/wifi-muru)
 // without restarting Wi-Fi. Downlink defaults on; uplink defaults off because
@@ -87,5 +88,5 @@ export function muruNow(now: MuruStatus | undefined, band: MuruBand): string {
   if (now.ofdma_dl === true && band.wifi6) active.push('download OFDMA');
   if (now.mimo_ul === true && band.wifi6) active.push('upload MU-MIMO');
   if (now.ofdma_ul === true && band.wifi6) active.push('upload OFDMA');
-  return active.length === 0 ? 'In use now: all off.' : `In use now: ${active.join(', ')}.`;
+  return active.length === 0 ? tr('In use now: all off.') : tr('In use now: {0}.', active.join(', '));
 }

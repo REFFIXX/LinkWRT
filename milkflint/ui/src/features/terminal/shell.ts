@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The shell on the router (bin/terminal): what it writes comes back in long questions, and what
 // is typed goes out in order. The page can be left, and the shell goes on until you sign out.
 import { z } from 'zod';
@@ -213,5 +214,5 @@ const saved = z.object({ ok: z.boolean().optional(), error: z.string().optional(
 
 export async function saveLimit(minutes: number): Promise<void> {
   const { ok, error } = await call('milkflint.terminal', 'limit', { minutes }, saved);
-  if (ok !== true) throw new Error(error ?? 'The router could not save it.');
+  if (ok !== true) throw new Error(error ?? tr('The router could not save it.'));
 }

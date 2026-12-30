@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { niceCeil } from '@/components/charts/path';
@@ -54,7 +55,7 @@ function Row({ r, name, scale, t }: { r: LatencyRow; name: string; scale: number
         <div className="truncate text-xs text-muted-foreground">{targetName[r.target]}</div>
       </div>
       {r.silent ? (
-        <span className="col-span-2 text-sm text-muted-foreground">no ping reply (its firewall)</span>
+        <span className="col-span-2 text-sm text-muted-foreground">{tr('no ping reply (its firewall)')}</span>
       ) : (
         <>
           <div className="relative h-2.5 rounded-full bg-muted" aria-hidden="true">
@@ -92,8 +93,8 @@ function Row({ r, name, scale, t }: { r: LatencyRow; name: string; scale: number
             {r.added === undefined ? '—' : `${r.added >= 0 ? '+' : '−'}${ms(Math.abs(r.added))} ms`}
           </div>
           <div className="col-span-3 text-xs text-muted-foreground tabular sm:col-span-2 sm:col-start-2">
-            idle {ms(r.idle.median)} · under load {ms(r.loaded.median)} / {ms(r.loaded.p95)} / {ms(r.loaded.p99)} · at most{' '}
-            {ms(r.loaded.max)} ms
+            {tr('idle')} {ms(r.idle.median)} {tr('· under load')} {ms(r.loaded.median)} / {ms(r.loaded.p95)} / {ms(r.loaded.p99)}{' '}
+            {tr('· at most')} {ms(r.loaded.max)} ms
             {r.loaded.jitter !== undefined && ` · jitter ${ms(r.loaded.jitter)} ms`}
             {r.loaded.lost > 0 && <span className="text-warning"> · {formatNumber(r.loaded.lost)} unanswered</span>}
           </div>
@@ -122,7 +123,7 @@ export function LatencyReport({
   );
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-sm font-semibold">Latency, idle and under load</h3>
+      <h3 className="text-sm font-semibold">{tr('Latency, idle and under load')}</h3>
       <div className="flex flex-col divide-y">
         {shown.map((r) => (
           <Row
@@ -136,9 +137,10 @@ export function LatencyReport({
       </div>
       <p className="max-w-prose text-xs text-muted-foreground">
         The gray bar is the idle median. The colored bar runs from the typical figure under load to the 95th percentile, and the
-        tick is the 99th. The scale goes to {formatNumber(scale)} ms. On the right is what load added, the 95th percentile under
-        load minus the idle median. Under load means the phases that load the network (downloads, uploads, device to device, the
-        busy household), without their first seconds.
+        tick is the 99th. The scale goes to {formatNumber(scale)}{' '}
+        {tr(
+          'ms. On the right is what load added, the 95th percentile under load minus the idle median. Under load means the phases that load the network (downloads, uploads, device to device, the busy household), without their first seconds.',
+        )}
       </p>
     </section>
   );

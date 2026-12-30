@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The "?" of theme.presentation.explanations (hooks in lib/presentation.ts).
 // With explanations 'on-request', a description or a
 // hint moves behind a "?" beside the title or label it belongs to: pressed,
@@ -24,7 +25,7 @@ export function AskButton({
   return (
     <button
       type="button"
-      aria-label={`About ${about}`}
+      aria-label={tr('About {0}', about)}
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}

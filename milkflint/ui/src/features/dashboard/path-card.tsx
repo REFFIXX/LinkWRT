@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The way from the internet to the devices, one step at a time, each with
 // what the router measures there and a link to its page. Shared steps first,
 // then the last hop (each device uses one of them).
@@ -164,10 +165,10 @@ export function PathCard({ d, ap, live }: { d: Dashboard; ap: boolean; live: Pol
 
   return (
     <Widget
-      description="Packet path and measured delays"
+      description={tr('Packet path and measured delays')}
       aside={
         flagged.length === 0 ? (
-          <StateBadge tone="success">Healthy</StateBadge>
+          <StateBadge tone="success">{tr('Healthy')}</StateBadge>
         ) : (
           <StateBadge tone={flagged.some((s) => s.state === 'down') ? 'destructive' : 'warning'}>
             {flagged.map((s) => `${s.name} ${s.status.toLowerCase()}`).join(', ')}
@@ -184,11 +185,11 @@ export function PathCard({ d, ap, live }: { d: Dashboard; ap: boolean; live: Pol
             : 'flex flex-col gap-4 @xl:flex-row @xl:gap-6',
         )}
       >
-        <Group title="Shared path" steps={shared} chain full={full} />
-        <Group title="Client access" steps={last} chain={false} full={full} />
+        <Group title={tr('Shared path')} steps={shared} chain full={full} />
+        <Group title={tr('Client access')} steps={last} chain={false} full={full} />
       </div>
       <p data-fit className="px-5 text-xs text-muted-foreground">
-        Pings: 5-min median · Queue: CAKE average (excludes Wi-Fi/LAN hop).
+        {tr('Pings: 5-min median · Queue: CAKE average (excludes Wi-Fi/LAN hop).')}
       </p>
     </Widget>
   );

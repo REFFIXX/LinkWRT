@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 import {
   ActivityIcon,
   CheckCircle2Icon,
@@ -70,10 +71,30 @@ import { ProfileSheet } from './profile-sheet';
 type CfTab = 'network' | 'profiles' | 'activity' | 'enforcement';
 
 const TABS: readonly TabItem<CfTab>[] = [
-  { id: 'network', label: 'Network-Wide' },
-  { id: 'profiles', label: 'Profiles' },
-  { id: 'activity', label: 'Blocked Activity' },
-  { id: 'enforcement', label: 'Enforcement & Lists' },
+  {
+    id: 'network',
+    get label(): string {
+      return tr('Network-Wide');
+    },
+  },
+  {
+    id: 'profiles',
+    get label(): string {
+      return tr('Profiles');
+    },
+  },
+  {
+    id: 'activity',
+    get label(): string {
+      return tr('Blocked Activity');
+    },
+  },
+  {
+    id: 'enforcement',
+    get label(): string {
+      return tr('Enforcement & Lists');
+    },
+  },
 ];
 
 function globalEqual(a: GlobalFilterConfig, b: GlobalFilterConfig): boolean {
@@ -104,14 +125,14 @@ interface SaveMessage {
 
 /** What to say after a save: it is in use only once AdGuard Home took it. */
 function savedMessage(result: SaveResult, taken: string): SaveMessage {
-  const hint = 'Your choices are kept on this page.';
+  const hint = tr('Your choices are kept on this page.');
   switch (result) {
     case 'taken':
       return { kind: 'ok', text: taken };
     case 'refused':
-      return { kind: 'err', title: 'Not in use', text: 'AdGuard Home did not accept these settings.', hint };
+      return { kind: 'err', title: tr('Not in use'), text: tr('AdGuard Home did not accept these settings.'), hint };
     case 'waiting':
-      return { kind: 'err', title: 'Not in use yet', text: 'AdGuard Home has not answered.', hint, tone: 'warning' };
+      return { kind: 'err', title: tr('Not in use yet'), text: tr('AdGuard Home has not answered.'), hint, tone: 'warning' };
   }
 }
 
@@ -240,7 +261,7 @@ export function ContentFilteringPage(): ReactElement {
     setSaveMsg(undefined);
     try {
       await enableDnsIntercept(data.interceptMissingZones);
-      setSaveMsg({ kind: 'ok', text: 'DNS intercept is on for the LAN and guest networks.' });
+      setSaveMsg({ kind: 'ok', text: tr('DNS intercept is on for the LAN and guest networks.') });
       reload();
     } catch (e) {
       setSaveMsg({ kind: 'err', text: errorMessage(e) });
@@ -256,7 +277,7 @@ export function ContentFilteringPage(): ReactElement {
       await quickAllow(domain, personId);
       setSaveMsg({
         kind: 'ok',
-        text: personId === undefined ? `Allowed ${domain} everywhere.` : `Allowed ${domain} for that profile.`,
+        text: personId === undefined ? tr('Allowed {0} everywhere.', domain) : tr('Allowed {0} for that profile.', domain),
       });
       reload();
       await loadLog(logSearch, logPerson);
@@ -272,7 +293,7 @@ export function ContentFilteringPage(): ReactElement {
     setSaveMsg(undefined);
     try {
       const { updated } = await refreshLists();
-      setSaveMsg({ kind: 'ok', text: `Checked blocklists (${String(updated)} updated).` });
+      setSaveMsg({ kind: 'ok', text: tr('Checked blocklists ({0} updated).', String(updated)) });
       reload();
     } catch (e) {
       setSaveMsg({ kind: 'err', text: errorMessage(e) });
@@ -284,9 +305,9 @@ export function ContentFilteringPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title="Content Filtering"
-        description="Block adult sites, malware, gambling, apps and custom domains across your network or per person."
-        actions={<GoLink href={href('device-control')}>Device Control</GoLink>}
+        title={tr('Content Filtering')}
+        description={tr('Block adult sites, malware, gambling, apps and custom domains across your network or per person.')}
+        actions={<GoLink href={href('device-control')}>{tr('Device Control')}</GoLink>}
       />
 
       <div className="flex flex-col gap-4">
@@ -308,49 +329,55 @@ export function ContentFilteringPage(): ReactElement {
           data !== undefined &&
           form !== undefined && (
             <>
-              <Answer columns={4} label="Content Filtering summary">
+              <Answer columns={4} label={tr('Content Filtering summary')}>
                 <AnswerCell
-                  title="Filtering"
+                  title={tr('Filtering')}
                   value={
                     <div className="flex items-center gap-2">
-                      <Figure>{!form.enabled ? 'Off' : data.ready.enabled ? 'Active' : 'Not filtering'}</Figure>
+                      <Figure>{!form.enabled ? tr('Off') : data.ready.enabled ? tr('Active') : tr('Not filtering')}</Figure>
                       <Badge variant={!form.enabled ? 'secondary' : data.ready.enabled ? 'success' : 'warning'}>
-                        {form.enabled ? (form.preset === 'custom' ? 'Custom' : form.preset.toUpperCase()) : 'Off'}
+                        {form.enabled ? (form.preset === 'custom' ? tr('Custom') : form.preset.toUpperCase()) : tr('Off')}
                       </Badge>
                     </div>
                   }
                 >
                   {data.ready.enabled
                     ? form.enabled
-                      ? 'DNS filtering is on.'
-                      : 'Nothing is filtered.'
-                    : 'Nothing is filtered until AdGuard Home is on.'}
+                      ? tr('DNS filtering is on.')
+                      : tr('Nothing is filtered.')
+                    : tr('Nothing is filtered until AdGuard Home is on.')}
                 </AnswerCell>
-                <AnswerCell title="Per-person profiles" value={<Figure>{String(summary?.activeProfiles ?? 0)}</Figure>}>
-                  {`Out of ${String(data.people.length)} Device Control group${data.people.length === 1 ? '' : 's'}`}
-                </AnswerCell>
-                <AnswerCell title="Network app blocks" value={<Figure>{String(summary?.networkServicesCount ?? 0)}</Figure>}>
-                  {form.lists.length > 0 && form.enabled
-                    ? `${String(form.lists.length)} curated blocklist${form.lists.length === 1 ? '' : 's'} active`
-                    : 'Category & per-app DNS blocks'}
+                <AnswerCell title={tr('Per-person profiles')} value={<Figure>{String(summary?.activeProfiles ?? 0)}</Figure>}>
+                  {tr(
+                    data.people.length === 1 ? 'Out of {0} Device Control group' : 'Out of {0} Device Control groups',
+                    String(data.people.length),
+                  )}
                 </AnswerCell>
                 <AnswerCell
-                  title="Blocked today"
+                  title={tr('Network app blocks')}
+                  value={<Figure>{String(summary?.networkServicesCount ?? 0)}</Figure>}
+                >
+                  {form.lists.length > 0 && form.enabled
+                    ? `${String(form.lists.length)} curated blocklist${form.lists.length === 1 ? '' : 's'} active`
+                    : tr('Category & per-app DNS blocks')}
+                </AnswerCell>
+                <AnswerCell
+                  title={tr('Blocked today')}
                   value={<Figure>{data.statsToday === null ? '—' : String(data.statsToday.blocked)}</Figure>}
                 >
                   {data.statsToday === null
-                    ? 'Waiting for AdGuard Home stats'
-                    : `${String(data.statsToday.queries)} DNS lookups checked`}
+                    ? tr('Waiting for AdGuard Home stats')
+                    : tr('{0} DNS lookups checked', String(data.statsToday.queries))}
                 </AnswerCell>
               </Answer>
 
               {(!data.ready.installed || !data.ready.enabled) && (
                 <Alert variant="warning">
                   <ShieldAlertIcon />
-                  <AlertTitle>AdGuard Home is required for DNS content filtering</AlertTitle>
+                  <AlertTitle>{tr('AdGuard Home is required for DNS content filtering')}</AlertTitle>
                   <AlertDescription className="flex flex-wrap items-center gap-3">
-                    <span>AdGuard Home does the DNS filtering on this page, SafeSearch included.</span>
-                    <GoLink href={href('adguardhome')}>Open AdGuard Home</GoLink>
+                    <span>{tr('AdGuard Home does the DNS filtering on this page, SafeSearch included.')}</span>
+                    <GoLink href={href('adguardhome')}>{tr('Open AdGuard Home')}</GoLink>
                   </AlertDescription>
                 </Alert>
               )}
@@ -358,10 +385,12 @@ export function ContentFilteringPage(): ReactElement {
               {data.ready.enabled && data.interceptMissingZones.length > 0 && (
                 <Alert variant="warning">
                   <InfoIcon />
-                  <AlertTitle>Transparent DNS intercept is off on some zones</AlertTitle>
+                  <AlertTitle>{tr('Transparent DNS intercept is off on some zones')}</AlertTitle>
                   <AlertDescription className="flex flex-wrap items-center gap-3">
                     <span>
-                      Devices with their own DNS server can skip filtering unless the router intercepts their lookups (port 53).
+                      {tr(
+                        'Devices with their own DNS server can skip filtering unless the router intercepts their lookups (port 53).',
+                      )}
                     </span>
                     <Button
                       type="button"
@@ -370,21 +399,27 @@ export function ContentFilteringPage(): ReactElement {
                       onClick={() => void handleEnableIntercept()}
                       disabled={saveBusy}
                     >
-                      Turn on DNS intercept
+                      {tr('Turn on DNS intercept')}
                     </Button>
                   </AlertDescription>
                 </Alert>
               )}
 
-              <Tabs label="Content Filtering sections" prefix={tabPrefix} items={TABS} value={tab} onChange={handleTabChange} />
+              <Tabs
+                label={tr('Content Filtering sections')}
+                prefix={tabPrefix}
+                items={TABS}
+                value={tab}
+                onChange={handleTabChange}
+              />
 
               <TabPanel prefix={tabPrefix} id="network" value={tab} className="grid gap-4 pt-1">
                 <Card>
                   <CardContent className="grid gap-5 pt-6">
                     <CardHeading
                       icon={ShieldCheckIcon}
-                      title="Network-wide policy"
-                      description="Applies to every home and guest device, unless a person’s profile is stricter."
+                      title={tr('Network-wide policy')}
+                      description={tr('Applies to every home and guest device, unless a person’s profile is stricter.')}
                     />
 
                     <SwitchRow
@@ -397,7 +432,7 @@ export function ContentFilteringPage(): ReactElement {
                           preset: enabled ? (f.preset === 'off' ? 'safe' : f.preset) : 'off',
                         }));
                       }}
-                      title="Enable network-wide content filtering"
+                      title={tr('Enable network-wide content filtering')}
                       {...explain(
                         'Applies your preset, category blocks, lists and domain rules across the network. Turn it on once AdGuard Home is running. Start with Safe, or choose Family if children use the network. It filters DNS names and does not change Smart Queue.',
                         ['milkflint.contentfilter.enabled'],
@@ -405,7 +440,7 @@ export function ContentFilteringPage(): ReactElement {
                     />
 
                     <div className="grid gap-2">
-                      <p className="text-sm font-medium">Protection presets</p>
+                      <p className="text-sm font-medium">{tr('Protection presets')}</p>
                       <PresetPicker
                         value={form.enabled ? form.preset : 'off'}
                         onSelect={(p: Exclude<ProtectionPreset, 'custom'>) => {
@@ -421,8 +456,8 @@ export function ContentFilteringPage(): ReactElement {
                         onChange={(adult) => {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', adult }));
                         }}
-                        title="Block adult websites"
-                        hint="Filters explicit content in browsers and apps."
+                        title={tr('Block adult websites')}
+                        hint={tr('Filters explicit content in browsers and apps.')}
                       />
                       <SwitchRow
                         id={`${id}-malware`}
@@ -430,8 +465,8 @@ export function ContentFilteringPage(): ReactElement {
                         onChange={(malware) => {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', malware }));
                         }}
-                        title="Block malware & phishing"
-                        hint="Blocks known malicious hosts, scam links and sites that steal passwords."
+                        title={tr('Block malware & phishing')}
+                        hint={tr('Blocks known malicious hosts, scam links and sites that steal passwords.')}
                       />
                       <SwitchRow
                         id={`${id}-ads`}
@@ -439,7 +474,7 @@ export function ContentFilteringPage(): ReactElement {
                         onChange={(ads) => {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', ads }));
                         }}
-                        title="Block ads & trackers"
+                        title={tr('Block ads & trackers')}
                         hint="Applies the enabled blocklists."
                       />
                       <div className="grid gap-2">
@@ -449,8 +484,8 @@ export function ContentFilteringPage(): ReactElement {
                           onChange={(safeSearch) => {
                             updateForm((f) => ({ ...f, enabled: true, preset: 'custom', safeSearch }));
                           }}
-                          title="SafeSearch & YouTube Restricted Mode"
-                          hint="Forces strict filtering on Google, YouTube, Bing, DuckDuckGo, Pixabay and Yandex."
+                          title={tr('SafeSearch & YouTube Restricted Mode')}
+                          hint={tr('Forces strict filtering on Google, YouTube, Bing, DuckDuckGo, Pixabay and Yandex.')}
                         />
                         <SafeSearchEnginesPicker
                           enabled={form.safeSearch}
@@ -468,8 +503,10 @@ export function ContentFilteringPage(): ReactElement {
                   <CardContent className="grid gap-4 pt-6">
                     <CardHeading
                       icon={ListFilterIcon}
-                      title="Blocked categories & apps"
-                      description="Block whole categories such as Social media or Games, or open the list to block single apps."
+                      title={tr('Blocked categories & apps')}
+                      description={tr(
+                        'Block whole categories such as Social media or Games, or open the list to block single apps.',
+                      )}
                     />
                     <CategoryAppPicker
                       categories={form.categories}
@@ -494,22 +531,22 @@ export function ContentFilteringPage(): ReactElement {
                     <CardContent className="grid gap-4 pt-6">
                       <CardHeading
                         icon={GlobeLockIcon}
-                        title="Custom domains"
-                        description="Always block or allow single domains. These rules override category lists."
+                        title={tr('Custom domains')}
+                        description={tr('Always block or allow single domains. These rules override category lists.')}
                       />
                       <DomainListEditor
-                        label="Always block"
-                        hint="Also matches every subdomain, e.g. of reddit.com."
-                        placeholder="e.g. tiktok.com"
+                        label={tr('Always block')}
+                        hint={tr('Also matches every subdomain, e.g. of reddit.com.')}
+                        placeholder={tr('e.g. tiktok.com')}
                         domains={form.blockDomains}
                         onChange={(blockDomains) => {
                           updateForm((f) => ({ ...f, enabled: true, blockDomains }));
                         }}
                       />
                       <DomainListEditor
-                        label="Always allow"
-                        hint="Unblocks domains that a category, app or blocklist blocks."
-                        placeholder="e.g. khanacademy.org"
+                        label={tr('Always allow')}
+                        hint={tr('Unblocks domains that a category, app or blocklist blocks.')}
+                        placeholder={tr('e.g. khanacademy.org')}
                         domains={form.allowDomains}
                         onChange={(allowDomains) => {
                           updateForm((f) => ({ ...f, enabled: true, allowDomains }));
@@ -522,16 +559,16 @@ export function ContentFilteringPage(): ReactElement {
                     <CardContent className="grid gap-4 pt-6">
                       <CardHeading
                         icon={SearchIcon}
-                        title="Test a domain"
-                        description="Check whether a domain is allowed or blocked for the network or a person."
+                        title={tr('Test a domain')}
+                        description={tr('Check whether a domain is allowed or blocked for the network or a person.')}
                       />
                       <div className="grid gap-3">
-                        <Field label="Domain name" id={`${id}-test-domain`}>
+                        <Field label={tr('Domain name')} id={`${id}-test-domain`}>
                           <div className="flex gap-2">
                             <Input
                               id={`${id}-test-domain`}
                               value={testDomain}
-                              placeholder="e.g. tiktok.com"
+                              placeholder={tr('e.g. tiktok.com')}
                               onChange={(e) => {
                                 setTestDomain(e.target.value);
                               }}
@@ -543,18 +580,18 @@ export function ContentFilteringPage(): ReactElement {
                               }}
                             />
                             <Button type="button" onClick={() => void handleTestHost()} disabled={testBusy}>
-                              {testBusy ? 'Checking…' : 'Test'}
+                              {testBusy ? tr('Checking…') : tr('Test')}
                             </Button>
                           </div>
                         </Field>
                         {data.people.length > 0 && (
-                          <Field label="Check policy for" id={`${id}-test-who`}>
+                          <Field label={tr('Check policy for')} id={`${id}-test-who`}>
                             <Select value={testPerson} onValueChange={setTestPerson}>
                               <SelectTrigger id={`${id}-test-who`}>
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="global">Network-wide policy</SelectItem>
+                                <SelectItem value="global">{tr('Network-wide policy')}</SelectItem>
                                 {data.people.map((p) => (
                                   <SelectItem key={p.id} value={p.id}>
                                     {p.name ?? p.devices[0] ?? p.id}
@@ -577,8 +614,8 @@ export function ContentFilteringPage(): ReactElement {
                                     {testResult.service_name !== null && testResult.service_name !== undefined
                                       ? `App: ${testResult.service_name}`
                                       : testResult.rule !== null && testResult.rule !== undefined
-                                        ? `Rule: ${testResult.rule}`
-                                        : 'Checked against active rules & lists'}
+                                        ? tr('Rule: {0}', testResult.rule)
+                                        : tr('Checked against active rules & lists')}
                                   </p>
                                 </div>
                                 {(() => {
@@ -601,19 +638,20 @@ export function ContentFilteringPage(): ReactElement {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <CardHeading
                         icon={UsersIcon}
-                        title="Per-person profiles"
-                        description="The people and devices come from Device Control."
+                        title={tr('Per-person profiles')}
+                        description={tr('The people and devices come from Device Control.')}
                       />
-                      <GoLink href={href('device-control')}>Manage people &amp; bedtimes</GoLink>
+                      <GoLink href={href('device-control')}>{tr('Manage people & bedtimes')}</GoLink>
                     </div>
 
                     {data.people.length === 0 ? (
                       <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-6">
                         <p className="text-sm text-muted-foreground">
-                          No people or device groups yet. Create a group (for example “Kids iPads” or “Sam”) in Device Control to
-                          give it its own categories, SafeSearch or app schedules here.
+                          {tr(
+                            'No people or device groups yet. Create a group (for example “Kids iPads” or “Sam”) in Device Control to give it its own categories, SafeSearch or app schedules here.',
+                          )}
                         </p>
-                        <GoLink href={href('device-control')}>Add a person in Device Control</GoLink>
+                        <GoLink href={href('device-control')}>{tr('Add a person in Device Control')}</GoLink>
                       </div>
                     ) : (
                       <div className="grid gap-3 md:grid-cols-2">
@@ -632,23 +670,24 @@ export function ContentFilteringPage(): ReactElement {
                                   <Badge variant={customActive ? 'success' : person.safeSearch ? 'info' : 'secondary'}>
                                     {customActive
                                       ? prof.preset === 'custom'
-                                        ? 'Custom profile'
+                                        ? tr('Custom profile')
                                         : prof.preset.toUpperCase()
                                       : person.safeSearch
-                                        ? 'SafeSearch only'
-                                        : 'Inherits global'}
+                                        ? tr('SafeSearch only')
+                                        : tr('Inherits global')}
                                   </Badge>
                                 </div>
 
                                 <p className="text-xs text-muted-foreground">
-                                  {String(person.devices.length)} device{person.devices.length === 1 ? '' : 's'}
-                                  {ips.length > 0 ? ` · ${ips.join(', ')}` : ' · Waiting for LAN/DHCP IP'}
+                                  {String(person.devices.length)} {tr('device')}
+                                  {person.devices.length === 1 ? '' : 's'}
+                                  {ips.length > 0 ? ` · ${ips.join(', ')}` : tr(' · Waiting for LAN/DHCP IP')}
                                 </p>
 
                                 {customActive ? (
                                   <div className="flex flex-wrap gap-1.5 pt-1">
-                                    {prof.adult && <Badge variant="warning">Adult block</Badge>}
-                                    {prof.malware && <Badge variant="info">Malware block</Badge>}
+                                    {prof.adult && <Badge variant="warning">{tr('Adult block')}</Badge>}
+                                    {prof.malware && <Badge variant="info">{tr('Malware block')}</Badge>}
                                     {prof.safeSearch && <Badge variant="info">SafeSearch</Badge>}
                                     {prof.categories.map((c) => (
                                       <Badge key={c} variant="outline">
@@ -660,7 +699,7 @@ export function ContentFilteringPage(): ReactElement {
                                     )}
                                     {(prof.blockDomains.length > 0 || prof.allowDomains.length > 0) && (
                                       <Badge variant="secondary">
-                                        {String(prof.blockDomains.length + prof.allowDomains.length)} domain rules
+                                        {trNodes('{0} domain rules', String(prof.blockDomains.length + prof.allowDomains.length))}
                                       </Badge>
                                     )}
                                   </div>
@@ -680,7 +719,7 @@ export function ContentFilteringPage(): ReactElement {
                                     setEditingPerson(person);
                                   }}
                                 >
-                                  Configure filter
+                                  {tr('Configure filter')}
                                 </Button>
                               </div>
                             </div>
@@ -698,8 +737,8 @@ export function ContentFilteringPage(): ReactElement {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <CardHeading
                         icon={ActivityIcon}
-                        title="Blocked activity"
-                        description="Recently blocked sites and apps. You can allow one that you need."
+                        title={tr('Blocked activity')}
+                        description={tr('Recently blocked sites and apps. You can allow one that you need.')}
                       />
                       <Button
                         type="button"
@@ -709,7 +748,7 @@ export function ContentFilteringPage(): ReactElement {
                         disabled={logLoading || !data.ready.enabled}
                       >
                         <RefreshCwIcon className={logLoading ? 'animate-spin' : undefined} />
-                        Refresh log
+                        {tr('Refresh log')}
                       </Button>
                     </div>
 
@@ -721,7 +760,7 @@ export function ContentFilteringPage(): ReactElement {
                           setLogSearch(v);
                           if (data.ready.enabled) void loadLog(v, logPerson);
                         }}
-                        placeholder="Filter by domain, device or IP…"
+                        placeholder={tr('Filter by domain, device or IP…')}
                         className="max-w-xs"
                       />
                       {data.people.length > 0 && (
@@ -733,10 +772,10 @@ export function ContentFilteringPage(): ReactElement {
                           }}
                         >
                           <SelectTrigger className="w-52">
-                            <SelectValue placeholder="All devices" />
+                            <SelectValue placeholder={tr('All devices')} />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="all">All devices</SelectItem>
+                            <SelectItem value="all">{tr('All devices')}</SelectItem>
                             {data.people.map((p) => (
                               <SelectItem key={p.id} value={p.id}>
                                 {p.name ?? p.devices[0] ?? p.id}
@@ -750,19 +789,19 @@ export function ContentFilteringPage(): ReactElement {
                     {logItems.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
                         {logLoading
-                          ? 'Loading recent blocked lookups…'
+                          ? tr('Loading recent blocked lookups…')
                           : data.ready.enabled
-                            ? 'No blocked requests match that filter.'
-                            : 'Turn on AdGuard Home to see blocked DNS activity.'}
+                            ? tr('No blocked requests match that filter.')
+                            : tr('Turn on AdGuard Home to see blocked DNS activity.')}
                       </p>
                     ) : (
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead>Domain</TableHead>
-                            <TableHead>Device / person</TableHead>
-                            <TableHead>Reason</TableHead>
-                            <TableHead className="text-right">Action</TableHead>
+                            <TableHead>{tr('Domain')}</TableHead>
+                            <TableHead>{tr('Device / person')}</TableHead>
+                            <TableHead>{tr('Reason')}</TableHead>
+                            <TableHead className="text-right">{tr('Action')}</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -788,7 +827,7 @@ export function ContentFilteringPage(): ReactElement {
                                         disabled={saveBusy}
                                         onClick={() => void handleQuickAllow(item.domain, item.person_id ?? undefined)}
                                       >
-                                        Allow for person
+                                        {tr('Allow for person')}
                                       </Button>
                                     )}
                                     <Button
@@ -798,7 +837,7 @@ export function ContentFilteringPage(): ReactElement {
                                       disabled={saveBusy}
                                       onClick={() => void handleQuickAllow(item.domain)}
                                     >
-                                      Allow everywhere
+                                      {tr('Allow everywhere')}
                                     </Button>
                                   </div>
                                 </TableCell>
@@ -817,15 +856,19 @@ export function ContentFilteringPage(): ReactElement {
                   <CardContent className="grid gap-4 pt-6">
                     <CardHeading
                       icon={ShieldCheckIcon}
-                      title="Anti-bypass enforcement"
-                      description="Stops apps, browsers and phones from getting past the filtering with encrypted DNS or Private Relay."
+                      title={tr('Anti-bypass enforcement')}
+                      description={tr(
+                        'Stops apps, browsers and phones from getting past the filtering with encrypted DNS or Private Relay.',
+                      )}
                     />
 
                     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
                       <CheckCircle2Icon className="size-4 text-primary" />
                       <span>
-                        <strong>Hardware acceleration stays on:</strong> the router blocks port 853 and known DoH addresses before
-                        flow offload, so normal traffic stays offloaded.
+                        <strong>{tr('Hardware acceleration stays on:')}</strong>{' '}
+                        {tr(
+                          'the router blocks port 853 and known DoH addresses before flow offload, so normal traffic stays offloaded.',
+                        )}
                       </span>
                     </div>
 
@@ -836,7 +879,7 @@ export function ContentFilteringPage(): ReactElement {
                         onChange={(blockDot) => {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', blockDot }));
                         }}
-                        title="Block encrypted DNS bypass (DoT / DoQ on port 853)"
+                        title={tr('Block encrypted DNS bypass (DoT / DoQ on port 853)')}
                         {...explain(
                           'Rejects DNS over TLS and DNS over QUIC, so Android Private DNS and apps fall back to the router. Many phones and smart TVs use port 853 (TCP and UDP) and get past local filtering that way.',
                           ['milkflint.contentfilter.block_dot'],
@@ -846,9 +889,11 @@ export function ContentFilteringPage(): ReactElement {
                       {form.blockDot && (
                         <div className="border-l-2 pl-4">
                           <DomainListEditor
-                            label="Allowed DNS servers"
-                            hint="For your own server, or a phone’s Private DNS. Port 853 stays open to these only. Devices that use one are not filtered."
-                            placeholder="dns.example.org or 203.0.113.53"
+                            label={tr('Allowed DNS servers')}
+                            hint={tr(
+                              'For your own server, or a phone’s Private DNS. Port 853 stays open to these only. Devices that use one are not filtered.',
+                            )}
+                            placeholder={tr('dns.example.org or 203.0.113.53')}
                             domains={form.allowDns}
                             onChange={(allowDns) => {
                               updateForm((f) => ({ ...f, allowDns }));
@@ -856,7 +901,9 @@ export function ContentFilteringPage(): ReactElement {
                             clean={normalizeDnsServer}
                             validate={validateDnsServer}
                             max={MAX_ALLOWED_DNS}
-                            note={(server) => (data.ready.allowedDns[server]?.length === 0 ? 'no address found yet' : undefined)}
+                            note={(server) =>
+                              data.ready.allowedDns[server]?.length === 0 ? tr('no address found yet') : undefined
+                            }
                           />
                         </div>
                       )}
@@ -867,7 +914,7 @@ export function ContentFilteringPage(): ReactElement {
                         onChange={(blockPrivateRelay) => {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', blockPrivateRelay }));
                         }}
-                        title="Disable browser auto-DoH & Apple Private Relay"
+                        title={tr('Disable browser auto-DoH & Apple Private Relay')}
                         {...explain(
                           'Tells Firefox and iCloud Private Relay to use the router’s DNS. It blocks use-application-dns.net, mask.icloud.com and mask-h2.icloud.com, which these features check before they encrypt DNS.',
                           ['milkflint.contentfilter.block_private_relay'],
@@ -880,7 +927,7 @@ export function ContentFilteringPage(): ReactElement {
                         onChange={(blockDoh) => {
                           updateForm((f) => ({ ...f, enabled: true, preset: 'custom', blockDoh }));
                         }}
-                        title="Block major public DoH servers (port 443)"
+                        title={tr('Block major public DoH servers (port 443)')}
                         {...explain(
                           'Rejects HTTPS traffic to well-known public DNS servers (Cloudflare, Google, Quad9, AdGuard, NextDNS, Mullvad). Apps set to 1.1.1.1 or 8.8.8.8 then fall back to the router’s DNS. Useful for children’s profiles or strict networks.',
                           ['milkflint.contentfilter.block_doh'],
@@ -889,7 +936,7 @@ export function ContentFilteringPage(): ReactElement {
                     </div>
 
                     <ChoiceCards
-                      label="Anti-bypass firewall scope"
+                      label={tr('Anti-bypass firewall scope')}
                       value={form.enforceScope}
                       onChange={(enforceScope: EnforceScope) => {
                         updateForm((f) => ({ ...f, enforceScope }));
@@ -898,13 +945,13 @@ export function ContentFilteringPage(): ReactElement {
                       options={[
                         {
                           value: 'all',
-                          label: 'All home & guest devices',
-                          hint: 'Blocks DoT, DoQ and DoH on every inside network.',
+                          label: tr('All home & guest devices'),
+                          hint: tr('Blocks DoT, DoQ and DoH on every inside network.'),
                         },
                         {
                           value: 'profiles',
-                          label: 'Only filtered person profiles',
-                          hint: 'Blocks DoT, DoQ and DoH only for devices in an enabled Content Filtering profile.',
+                          label: tr('Only filtered person profiles'),
+                          hint: tr('Blocks DoT, DoQ and DoH only for devices in an enabled Content Filtering profile.'),
                         },
                       ]}
                     />
@@ -916,8 +963,8 @@ export function ContentFilteringPage(): ReactElement {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <CardHeading
                         icon={ListFilterIcon}
-                        title="Curated category blocklists"
-                        description="Open-source lists that LinkWRT manages alongside the lists you added in AdGuard Home."
+                        title={tr('Curated category blocklists')}
+                        description={tr('Open-source lists that LinkWRT manages alongside the lists you added in AdGuard Home.')}
                       />
                       <Button
                         type="button"
@@ -927,7 +974,7 @@ export function ContentFilteringPage(): ReactElement {
                         disabled={listRefreshing || !data.ready.enabled}
                       >
                         <RefreshCwIcon className={listRefreshing ? 'animate-spin' : undefined} />
-                        Refresh lists now
+                        {tr('Refresh lists now')}
                       </Button>
                     </div>
 

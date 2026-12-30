@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // One device's speed limit: a device_limit section of milkflint's config,
 // which features/device-limits on the router turns into tc filters.
 import { type Change, type Section, str } from '@/lib/api/uci';
@@ -23,9 +24,9 @@ export function limitOf(milkflint: readonly Section[], mac: string): Limit {
 /** Why a speed can't be a limit; empty is fine. */
 export function limitError(v: string): string | undefined {
   if (v === '') return undefined;
-  if (!/^\d+(\.\d+)?$/.test(v)) return 'A number in Mbit/s, or empty.';
+  if (!/^\d+(\.\d+)?$/.test(v)) return tr('A number in Mbit/s, or empty.');
   const n = Number(v);
-  return n < 0.1 || n > 10_000 ? 'From 0.1 to 10000 Mbit/s, or empty.' : undefined;
+  return n < 0.1 || n > 10_000 ? tr('From 0.1 to 10000 Mbit/s, or empty.') : undefined;
 }
 
 export function limitChanges(milkflint: readonly Section[], mac: string, limit: Limit): Change[] {

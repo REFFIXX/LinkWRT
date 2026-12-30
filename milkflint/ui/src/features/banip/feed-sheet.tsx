@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Adding a list of your own, or changing one: banIP's custom feed fields
 // (its web addresses for IPv4 and IPv6, how to read a line, its direction,
 // its port limit), checked as banIP checks them, and tried out before it's
@@ -14,11 +15,36 @@ import { type Feed, type FeedTest, removeFeed, saveFeed, testFeed } from './api'
 import { checkFeedForm, definitionOf, type FeedForm } from './feed-form';
 
 const RULES = [
-  { value: 'feed 1', label: 'One address or network a line' },
-  { value: 'feed 1 ,', label: 'Comma-separated, the address first' },
-  { value: 'feed 13', label: 'Address, then its prefix length, in columns 1 and 3' },
-  { value: 'feed 4 "', label: 'JSON lines, the address the 4th quoted field' },
-  { value: 'suricata 1', label: 'Suricata or Snort rules' },
+  {
+    value: 'feed 1',
+    get label(): string {
+      return tr('One address or network a line');
+    },
+  },
+  {
+    value: 'feed 1 ,',
+    get label(): string {
+      return tr('Comma-separated, the address first');
+    },
+  },
+  {
+    value: 'feed 13',
+    get label(): string {
+      return tr('Address, then its prefix length, in columns 1 and 3');
+    },
+  },
+  {
+    value: 'feed 4 "',
+    get label(): string {
+      return tr('JSON lines, the address the 4th quoted field');
+    },
+  },
+  {
+    value: 'suricata 1',
+    get label(): string {
+      return tr('Suricata or Snort rules');
+    },
+  },
 ];
 
 export function FeedSheet({
@@ -84,9 +110,9 @@ export function FeedSheet({
     >
       <SheetContent aria-describedby={`${id}-desc`}>
         <div className="border-b px-6 py-4">
-          <SheetTitle className="pr-8">{feed === undefined ? 'Add a list' : `Change ${feed.name}`}</SheetTitle>
+          <SheetTitle className="pr-8">{feed === undefined ? tr('Add a list') : tr('Change {0}', feed.name)}</SheetTitle>
           <SheetDescription id={`${id}-desc`} className="mt-0.5 text-xs">
-            A web page with addresses on it, downloaded at each update. banIP keeps it in its custom feed file.
+            {tr('A web page with addresses on it, downloaded at each update. banIP keeps it in its custom feed file.')}
           </SheetDescription>
         </div>
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
@@ -147,7 +173,7 @@ export function FeedSheet({
           )}
           <div className="grid gap-1.5">
             <label htmlFor={`${id}-rule`} className="text-sm font-medium">
-              How to read a line
+              {tr('How to read a line')}
             </label>
             <Select
               value={RULES.some((r) => r.value === f.rule) ? f.rule : '__own'}
@@ -164,11 +190,11 @@ export function FeedSheet({
                     {r.label}
                   </SelectItem>
                 ))}
-                <SelectItem value="__own">A rule of my own</SelectItem>
+                <SelectItem value="__own">{tr('A rule of my own')}</SelectItem>
               </SelectContent>
             </Select>
             <Input
-              aria-label="The rule"
+              aria-label={tr('The rule')}
               value={f.rule}
               className="font-mono text-xs"
               onChange={(e) => {
@@ -177,13 +203,14 @@ export function FeedSheet({
             />
             {show('rule') !== undefined && <p className="text-xs text-destructive">{show('rule')}</p>}
             <p className="text-xs text-muted-foreground">
-              banIP’s rule is feed or suricata, then optionally a text a line must start with, the column of the address, and a
-              separator.
+              {tr(
+                'banIP’s rule is feed or suricata, then optionally a text a line must start with, the column of the address, and a separator.',
+              )}
             </p>
           </div>
           <div className="grid gap-1.5">
             <label htmlFor={`${id}-chain`} className="text-sm font-medium">
-              Direction
+              {tr('Direction')}
             </label>
             <Select
               value={f.chain}
@@ -195,9 +222,9 @@ export function FeedSheet({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="in">In: what these addresses send you</SelectItem>
-                <SelectItem value="out">Out: your devices reaching them</SelectItem>
-                <SelectItem value="inout">Both</SelectItem>
+                <SelectItem value="in">{tr('In: what these addresses send you')}</SelectItem>
+                <SelectItem value="out">{tr('Out: your devices reaching them')}</SelectItem>
+                <SelectItem value="inout">{tr('Both')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -216,7 +243,7 @@ export function FeedSheet({
           )}
           <div className="flex flex-col gap-2 rounded-lg border bg-card px-4 py-3">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium">Try it</p>
+              <p className="text-sm font-medium">{tr('Try it')}</p>
               <Button
                 size="sm"
                 variant="outline"
@@ -234,29 +261,38 @@ export function FeedSheet({
                   });
                 }}
               >
-                {busy === 'test' ? <LoaderCircleIcon className="animate-spin" /> : <FlaskConicalIcon />} Fetch and count
+                {trNodes(
+                  '{0} Fetch and count',
+                  busy === 'test' ? <LoaderCircleIcon className="animate-spin" /> : <FlaskConicalIcon />,
+                )}
               </Button>
             </div>
             {test === undefined ? (
               <p className="text-xs text-muted-foreground">
-                The router downloads it (up to 2 MB) and counts the addresses the rule finds.
+                {tr('The router downloads it (up to 2 MB) and counts the addresses the rule finds.')}
               </p>
             ) : test.reachable === true ? (
               <p className="text-sm">
-                {formatBytes(test.bytes ?? 0)}
-                {test.truncated === true ? ' (the first 2 MB)' : ''}: {formatNumber(test.v4 ?? 0)} IPv4 and{' '}
-                {formatNumber(test.v6 ?? 0)} IPv6 entries
-                {(test.sample ?? []).length > 0 && (
-                  <span className="block font-mono text-xs text-muted-foreground">{(test.sample ?? []).join(', ')}</span>
-                )}
-                {(test.v4 ?? 0) + (test.v6 ?? 0) === 0 && (
-                  <span className="block text-xs text-warning">Nothing found. Check how to read a line.</span>
+                {trNodes(
+                  '{0}{1}: {2} IPv4 and {3} IPv6 entries{4}{5}',
+                  formatBytes(test.bytes ?? 0),
+                  test.truncated === true ? tr(' (the first 2 MB)') : '',
+                  formatNumber(test.v4 ?? 0),
+                  formatNumber(test.v6 ?? 0),
+                  (test.sample ?? []).length > 0 && (
+                    <span className="block font-mono text-xs text-muted-foreground">{(test.sample ?? []).join(', ')}</span>
+                  ),
+                  (test.v4 ?? 0) + (test.v6 ?? 0) === 0 && (
+                    <span className="block text-xs text-warning">{tr('Nothing found. Check how to read a line.')}</span>
+                  ),
                 )}
               </p>
             ) : (
               <p className="text-sm text-destructive">
-                Couldn’t fetch it{test.error !== undefined && test.error !== 'empty' ? `: ${test.error}` : ' (nothing came back)'}
-                .
+                {trNodes(
+                  'Couldn’t fetch it{0}.',
+                  test.error !== undefined && test.error !== 'empty' ? `: ${test.error}` : tr(' (nothing came back)'),
+                )}
               </p>
             )}
           </div>
@@ -272,14 +308,14 @@ export function FeedSheet({
                 run('remove', () => removeFeed(feed.name), onSaved);
               }}
             >
-              <Trash2Icon /> {feed.builtin ? 'Back to banIP’s' : 'Remove'}
+              <Trash2Icon /> {feed.builtin ? tr('Back to banIP’s') : tr('Remove')}
             </Button>
           ) : (
             <span />
           )}
           <div className="flex gap-2">
             <Button variant="ghost" onClick={onClose}>
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               disabled={busy !== undefined}
@@ -289,7 +325,7 @@ export function FeedSheet({
               }}
             >
               {busy === 'save' && <LoaderCircleIcon className="animate-spin" />}
-              Save
+              {tr('Save')}
             </Button>
           </div>
         </div>

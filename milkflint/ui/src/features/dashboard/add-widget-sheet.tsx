@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The widget catalogue, opened from "Add widget" while Home is being edited:
 // every widget by group, with what it shows and the sizes it comes in. One
 // already on Home says so, and can be added again (another Guest Wi-Fi, a
@@ -37,11 +38,11 @@ export function AddWidgetSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent onCloseAutoFocus={onCloseAutoFocus}>
         <div className="flex flex-col gap-1 border-b px-5 py-4 pr-12">
-          <SheetTitle>Add a widget</SheetTitle>
+          <SheetTitle>{tr('Add a widget')}</SheetTitle>
           <SheetDescription>
             {full
-              ? `Home holds ${String(MAX_WIDGETS)} widgets at most. Remove one to add another.`
-              : 'New widgets go to the end of Home. Drag them or use their arrows to move them.'}
+              ? tr('Home holds {0} widgets at most. Remove one to add another.', String(MAX_WIDGETS))
+              : tr('New widgets go to the end of Home. Drag them or use their arrows to move them.')}
           </SheetDescription>
         </div>
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 py-4">
@@ -66,31 +67,31 @@ export function AddWidgetSheet({
                             {title}
                             {on > 0 && (
                               <Badge variant="success">
-                                <CheckIcon /> {on === 1 ? 'On Home' : `${String(on)} on Home`}
+                                <CheckIcon /> {on === 1 ? tr('On Home') : tr('{0} on Home', String(on))}
                               </Badge>
                             )}
                           </span>
                           <span className="text-sm text-muted-foreground">{description}</span>
                           <span className="text-xs text-muted-foreground tabular">
-                            {sizes.length === 1 ? 'Size' : 'Sizes'} {sizes.map(sizeLabel).join(', ')}
+                            {sizes.length === 1 ? tr('Size') : tr('Sizes')} {sizes.map(sizeLabel).join(', ')}
                           </span>
                         </div>
                         <div className="flex min-h-8 shrink-0 items-center">
                           {nothing ? (
                             <span className="max-w-32 text-right text-xs text-muted-foreground">
-                              Nothing to show on this router
+                              {tr('Nothing to show on this router')}
                             </span>
                           ) : (
                             <Button
                               size="sm"
                               variant="outline"
-                              aria-label={on > 0 ? `Add another ${title}` : `Add ${title}`}
+                              aria-label={on > 0 ? tr('Add another {0}', title) : tr('Add {0}', title)}
                               disabled={full}
                               onClick={() => {
                                 onAdd(id);
                               }}
                             >
-                              <PlusIcon /> {on > 0 ? 'Add again' : 'Add'}
+                              <PlusIcon /> {on > 0 ? tr('Add again') : tr('Add')}
                             </Button>
                           )}
                         </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Small pieces the Firewall page's tabs and dialogs share.
 import { ChevronDownIcon, type LucideIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
@@ -87,7 +88,7 @@ function useWhy(about: ReactNode, hint: ReactNode, why: ReactNode): { button: Re
               onClick={ask.toggle}
               className="inline-flex cursor-pointer items-center gap-0.5 rounded-sm font-medium link"
             >
-              Why?
+              {tr('Why?')}
               <ChevronDownIcon className={cn('size-3 transition-transform duration-fast', ask.open && 'rotate-180')} />
             </button>
           </>
@@ -163,7 +164,7 @@ export function DeviceSelect({
       return v === undefined ? [] : [{ value: v, label: deviceLabel(d), keywords: `${d.mac} ${d.ip ?? ''}` }];
     }),
   ];
-  return <SearchSelect id={id} options={options} value={value} onChange={onChange} placeholder="Choose a device" />;
+  return <SearchSelect id={id} options={options} value={value} onChange={onChange} placeholder={tr('Choose a device')} />;
 }
 
 /** From, to and days: what fw4's start_time, stop_time and weekdays hold. */
@@ -191,7 +192,7 @@ export function ScheduleFields({
     <div className="grid gap-3 rounded-lg border border-dashed p-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-start`}>From</Label>
+          <Label htmlFor={`${id}-start`}>{tr('From')}</Label>
           <Input
             id={`${id}-start`}
             type="time"
@@ -203,7 +204,7 @@ export function ScheduleFields({
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-stop`}>Until</Label>
+          <Label htmlFor={`${id}-stop`}>{tr('Until')}</Label>
           <Input
             id={`${id}-stop`}
             type="time"
@@ -215,7 +216,7 @@ export function ScheduleFields({
           />
         </div>
       </div>
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Days">
+      <div className="flex flex-wrap gap-1" role="group" aria-label={tr('Days')}>
         {WEEKDAYS.map((d) => {
           const on = value.days.includes(d);
           return (
@@ -243,9 +244,13 @@ export function ScheduleFields({
         {error ??
           (nights
             ? value.stop !== '00:00' && value.stop < value.start
-              ? 'By the router’s clock. Over midnight, a day means the night it starts on. Sun is Sunday night into Monday morning.'
-              : 'By the router’s clock.'
-            : 'By the router’s clock. Over midnight (22:00 until 07:00), it covers the early morning and the evening of each selected day.')}
+              ? tr(
+                  'By the router’s clock. Over midnight, a day means the night it starts on. Sun is Sunday night into Monday morning.',
+                )
+              : tr('By the router’s clock.')
+            : tr(
+                'By the router’s clock. Over midnight (22:00 until 07:00), it covers the early morning and the evening of each selected day.',
+              ))}
       </p>
     </div>
   );
@@ -283,7 +288,7 @@ export function ConfirmDialog({
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </Button>
           <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm}>
             {action}

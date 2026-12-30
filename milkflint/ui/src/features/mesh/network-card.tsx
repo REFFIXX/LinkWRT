@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The map with what it says in words: the router that is picked, or what to do when there is only one.
 import { ExternalLinkIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ function Details({ node, map }: { node: MeshNode; map: MeshMap }): ReactElement 
           target="_blank"
           rel="noreferrer"
         >
-          Open its page <ExternalLinkIcon className="size-3.5" />
+          {tr('Open its page')} <ExternalLinkIcon className="size-3.5" />
         </a>
       )}
     </div>
@@ -60,16 +61,16 @@ export function NetworkCard({ status }: { status: MeshStatus | undefined }): Rea
   return (
     <Card>
       <CardHeading
-        title="Your network"
-        description="Your main router and the access points around it, live. Click one for more."
+        title={tr('Your network')}
+        description={tr('Your main router and the access points around it, live. Click one for more.')}
       />
       <CardContent className="flex flex-col gap-3">
-        {status?.installed === false && <Badge variant="warning">mesh11sd missing</Badge>}
+        {status?.installed === false && <Badge variant="warning">{tr('mesh11sd missing')}</Badge>}
         {data === undefined ? (
           error === undefined ? (
             <Skeleton className="h-80 w-full rounded-xl" />
           ) : (
-            <p className="text-sm text-muted-foreground">Couldn’t read the map. The page tries again by itself.</p>
+            <p className="text-sm text-muted-foreground">{tr('Couldn’t read the map. The page tries again by itself.')}</p>
           )
         ) : (
           <>
@@ -77,13 +78,15 @@ export function NetworkCard({ status }: { status: MeshStatus | undefined }): Rea
             {node !== undefined && <Details node={node} map={data.map} />}
             {data.map.nodes.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                No other routers yet. A wireless one appears here a minute or two after it joins the same Mesh ID and band.
+                {tr(
+                  'No other routers yet. A wireless one appears here a minute or two after it joins the same Mesh ID and band.',
+                )}
               </p>
             )}
             {!data.map.roaming && (
               <p className="text-sm text-muted-foreground">
-                To see access points on a cable too, turn on <GoLink href={href('wifi-roaming')}>Wi-Fi Roaming</GoLink> here and
-                on them.
+                {tr('To see access points on a cable too, turn on')}{' '}
+                <GoLink href={href('wifi-roaming')}>{tr('Wi-Fi Roaming')}</GoLink> {tr('here and on them.')}
               </p>
             )}
           </>

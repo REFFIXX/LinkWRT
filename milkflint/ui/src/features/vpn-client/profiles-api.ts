@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // milkflint.vpn profiles: named WireGuard configs kept in
 // /etc/milkflint/vpn-profiles.json.
 import { z } from 'zod';
@@ -42,7 +43,7 @@ export async function checkProfile(id: string): Promise<ProfileCheck> {
     const answer = await call('milkflint.vpn', 'check_result', { at: start.at }, result);
     if (answer.state !== 'checking') return answer;
   }
-  return { state: 'error', reason: 'The check timed out.' };
+  return { state: 'error', reason: tr('The check timed out.') };
 }
 
 function fromWire(p: z.output<typeof profileSchema>): VpnProfile {
@@ -89,7 +90,7 @@ function fromReply(r: z.output<typeof storeSchema>): ProfileStore {
 /** Throw on a failed read: an empty list would trigger migration and overwrite the real profiles. */
 export async function loadProfiles(): Promise<ProfileStore> {
   const r = await call('milkflint.vpn', 'profiles', {}, storeSchema);
-  if (r.error !== undefined || r.profiles === undefined) throw new Error('Couldn’t read VPN profiles.');
+  if (r.error !== undefined || r.profiles === undefined) throw new Error(tr('Couldn’t read VPN profiles.'));
   return fromReply(r);
 }
 
@@ -105,8 +106,8 @@ export async function saveProfiles(store: ProfileStore): Promise<ProfileStore> {
     },
     storeSchema,
   );
-  if (r.error !== undefined) throw new Error(`Couldn’t save VPN profiles (${r.error}).`);
-  if (r.profiles === undefined) throw new Error('Couldn’t save VPN profiles.');
+  if (r.error !== undefined) throw new Error(tr('Couldn’t save VPN profiles ({0}).', r.error));
+  if (r.profiles === undefined) throw new Error(tr('Couldn’t save VPN profiles.'));
   return fromReply(r);
 }
 

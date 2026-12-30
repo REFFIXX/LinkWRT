@@ -1,2 +1,2 @@
-/** The language of dates, numbers and lists. The one place that names it, so a translation changes it here. */
-export const LOCALE = 'en-US';
+// A live binding lets a user change language without restarting the application.
+export { locale as LOCALE } from './i18n';

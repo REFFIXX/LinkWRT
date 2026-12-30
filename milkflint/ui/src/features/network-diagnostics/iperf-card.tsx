@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The iPerf3 server: measures the speed between a device at home and the router, without the
 // internet. It is not in the image. The card installs it with the package plugin.
 import { type ReactElement, useState } from 'react';
@@ -20,7 +21,7 @@ const load = (): Promise<z.output<typeof statusSchema>> => call('milkflint.diagn
 async function install(): Promise<void> {
   const updated = await call('milkflint.packages', 'update', {}, packageReply);
   const r = updated.ok ? await call('milkflint.packages', 'install', { name: 'iperf3' }, packageReply) : updated;
-  if (!r.ok) throw new Error(r.output === '' ? 'The router could not install iPerf3.' : r.output);
+  if (!r.ok) throw new Error(r.output === '' ? tr('The router could not install iPerf3.') : r.output);
 }
 
 async function turn(enabled: boolean): Promise<void> {
@@ -48,26 +49,26 @@ export function IperfCard(): ReactElement {
   return (
     <Card>
       <CardHeading
-        title="iPerf3 server"
-        description="Measures the speed between a device at home and the router. It does not use the internet."
-        action={data?.running === true ? <Badge variant="success">On</Badge> : undefined}
+        title={tr('iPerf3 server')}
+        description={tr('Measures the speed between a device at home and the router. It does not use the internet.')}
+        action={data?.running === true ? <Badge variant="success">{tr('On')}</Badge> : undefined}
       />
       <CardContent className="flex flex-col gap-4">
         {error !== undefined && <LoadError error={error} retry={reload} />}
         {failed !== undefined && (
           <Alert variant="destructive">
-            <AlertTitle>That did not work</AlertTitle>
+            <AlertTitle>{tr('That did not work')}</AlertTitle>
             <AlertDescription className="whitespace-pre-wrap">{failed}</AlertDescription>
           </Alert>
         )}
         {data?.running === true && (
           <div className="flex flex-col gap-2 text-sm">
-            <p>Install iPerf3 on a computer or phone at home, and run:</p>
+            <p>{tr('Install iPerf3 on a computer or phone at home, and run:')}</p>
             <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
               {`iperf3 -c ${host}        # to the router\niperf3 -c ${host} -R     # from the router`}
             </pre>
             <p className="text-muted-foreground">
-              On a very fast connection, the limit can be the router’s processor, not your cable or Wi-Fi.
+              {tr('On a very fast connection, the limit can be the router’s processor, not your cable or Wi-Fi.')}
             </p>
           </div>
         )}
@@ -79,17 +80,17 @@ export function IperfCard(): ReactElement {
                 disabled={busy}
                 onClick={() => void run(() => turn(!data.running))}
               >
-                {data.running ? 'Turn off' : 'Turn on'}
+                {data.running ? tr('Turn off') : tr('Turn on')}
               </Button>
             ) : (
               <Button disabled={busy} onClick={() => void run(install)}>
-                {busy ? 'Installing…' : 'Install iPerf3'}
+                {busy ? tr('Installing…') : tr('Install iPerf3')}
               </Button>
             )}
             <p className="text-sm text-muted-foreground">
               {data.installed
-                ? 'It is off after a restart. The internet and your guests cannot reach it.'
-                : 'Needs the internet. Install it again after a firmware upgrade.'}
+                ? tr('It is off after a restart. The internet and your guests cannot reach it.')
+                : tr('Needs the internet. Install it again after a firmware upgrade.')}
             </p>
           </div>
         )}

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { type PointerEvent, type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOnScreen } from '@/hooks/use-on-screen';
 import { arcColor, buildArcs, homeOf, type TrafficArc, type TrafficMapProps } from './arcs';
@@ -325,7 +326,11 @@ export function MapCanvas({
 
   return (
     <MapFrame
-      hint={`${TOUCH ? 'Pinch' : 'Scroll'} to zoom · Drag to move · ${TOUCH ? 'Tap' : 'Click'} a dot for that country`}
+      hint={tr(
+        '{0} to zoom · Drag to move · {1} a dot for that country',
+        TOUCH ? tr('Pinch') : tr('Scroll'),
+        TOUCH ? tr('Tap') : tr('Click'),
+      )}
       filtered={filtered}
       onClearFilters={onClearFilters}
       hover={hover}
@@ -334,7 +339,7 @@ export function MapCanvas({
       <canvas
         ref={canvasRef}
         className="block h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
-        aria-label="Flat world map showing live traffic flows"
+        aria-label={tr('Flat world map showing live traffic flows')}
         onPointerDown={(e) => {
           touchRef.current.set(e.pointerId, place(e));
           // the second finger zooms: what it does is no click

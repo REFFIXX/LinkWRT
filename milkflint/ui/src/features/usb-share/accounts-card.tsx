@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The accounts for shares, and which shares use them.
 import type { ReactElement } from 'react';
 import { Card } from '@/components/ui/card';
@@ -19,12 +20,12 @@ export function AccountsCard({
   const use = (share: SavedShare, account: string): string => {
     if (share.paused !== 0) return 'paused';
     if (share.type === 'tm') return 'backups';
-    return share.people.some((person) => person.name === account && person.write) ? 'can change files' : 'can only read';
+    return share.people.some((person) => person.name === account && person.write) ? tr('can change files') : 'can only read';
   };
   return (
     <Card aria-labelledby={ACCOUNTS_TITLE} className="p-4 text-sm min-[701px]:p-5">
       <h2 id={ACCOUNTS_TITLE} tabIndex={-1} className="text-base font-medium">
-        Accounts
+        {tr('Accounts')}
       </h2>
       <ul className="grid gap-2">
         {accounts.map((account) => {
@@ -36,18 +37,18 @@ export function AccountsCard({
                 <span className="text-muted-foreground">
                   ·{' '}
                   {used.length === 0
-                    ? 'Not used by a share'
+                    ? tr('Not used by a share')
                     : used.map((share) => `${share.name} (${use(share, account)})`).join(', ')}
                 </span>
               </span>
               <LinkButton
-                aria-label={`Remove the account ${account}`}
+                aria-label={tr('Remove the account {0}', account)}
                 disabled={locked}
                 onClick={() => {
                   onRemove(account);
                 }}
               >
-                Remove
+                {tr('Remove')}
               </LinkButton>
             </li>
           );

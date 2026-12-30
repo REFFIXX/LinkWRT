@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Tailscale stays off until the switch is on. Log in shows Tailscale's own
 // link. The daemon is not asked to take over DNS or accept other nodes' routes.
 import { LoaderCircleIcon } from 'lucide-react';
@@ -64,7 +65,7 @@ export function TailscalePage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Tailscale" description="Join a tailnet from this router." />
+      <PageHeader title="Tailscale" description={tr('Join a tailnet from this router.')} />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && data === undefined ? (
@@ -81,8 +82,8 @@ export function TailscalePage(): ReactElement {
                 onDone={refresh}
               >
                 <Alert>
-                  <AlertTitle>Tailscale is not installed</AlertTitle>
-                  <AlertDescription>This firmware image does not include the Tailscale program.</AlertDescription>
+                  <AlertTitle>{tr('Tailscale is not installed')}</AlertTitle>
+                  <AlertDescription>{tr('This firmware image does not include the Tailscale program.')}</AlertDescription>
                 </Alert>
               </NeedsPackage>
             )}
@@ -128,13 +129,15 @@ export function TailscalePage(): ReactElement {
                             : 'secondary'
                     }
                   >
-                    Live: {phaseText(data.running ? data.state : data.enabled ? 'stopped' : 'off').toLowerCase()}
+                    {tr('Live:')} {phaseText(data.running ? data.state : data.enabled ? 'stopped' : 'off').toLowerCase()}
                   </Badge>
                 </div>
-                {data.state === 'off' && <p className="text-sm text-muted-foreground">Tailscale is off. Nothing is joined.</p>}
-                {data.state === 'starting' && <p className="text-sm text-muted-foreground">Tailscale is starting.</p>}
+                {data.state === 'off' && (
+                  <p className="text-sm text-muted-foreground">{tr('Tailscale is off. Nothing is joined.')}</p>
+                )}
+                {data.state === 'starting' && <p className="text-sm text-muted-foreground">{tr('Tailscale is starting.')}</p>}
                 {data.state === 'stopped' && (
-                  <p className="text-sm text-muted-foreground">Tailscale is turned on, but it is not running.</p>
+                  <p className="text-sm text-muted-foreground">{tr('Tailscale is turned on, but it is not running.')}</p>
                 )}
                 {data.state === 'login' && (
                   <p className="text-sm text-muted-foreground">
@@ -143,7 +146,7 @@ export function TailscalePage(): ReactElement {
                 )}
                 {data.state === 'connected' && (
                   <p className="text-sm">
-                    {data.name !== '' ? data.name : 'This router'}
+                    {data.name !== '' ? data.name : tr('This router')}
                     {data.ip !== '' ? ` · ${data.ip}` : ''}
                   </p>
                 )}
@@ -165,7 +168,7 @@ export function TailscalePage(): ReactElement {
                       }}
                     >
                       {busy && <LoaderCircleIcon className="animate-spin" />}
-                      {data.state === 'login' ? 'Sign in' : 'Connect'}
+                      {data.state === 'login' ? tr('Sign in') : tr('Connect')}
                     </Button>
                   )}
                   {data.state === 'connected' && (
@@ -177,7 +180,7 @@ export function TailscalePage(): ReactElement {
                       }}
                     >
                       {busy && <LoaderCircleIcon className="animate-spin" />}
-                      Sign out
+                      {tr('Sign out')}
                     </Button>
                   )}
                 </div>
@@ -194,8 +197,10 @@ export function TailscalePage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Sign out of Tailscale?</DialogTitle>
-            <DialogDescription>This router leaves your tailnet and needs a new sign-in link to reconnect.</DialogDescription>
+            <DialogTitle>{tr('Sign out of Tailscale?')}</DialogTitle>
+            <DialogDescription>
+              {tr('This router leaves your tailnet and needs a new sign-in link to reconnect.')}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -205,7 +210,7 @@ export function TailscalePage(): ReactElement {
                 setConfirmLogout(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -220,7 +225,7 @@ export function TailscalePage(): ReactElement {
               }}
             >
               {busy && <LoaderCircleIcon className="animate-spin" />}
-              Sign out
+              {tr('Sign out')}
             </Button>
           </DialogFooter>
         </DialogContent>

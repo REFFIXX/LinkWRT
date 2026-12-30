@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 import { type ReactElement, useId } from 'react';
 import { formatBitrate } from '@/lib/format';
 import { ChartHover } from './chart-hover';
@@ -52,7 +53,7 @@ export function ThroughputChart({
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           role="img"
-          aria-label={`${label} over the last ${spanLabel}`}
+          aria-label={tr('{0} over the last {1}', label, spanLabel)}
           className="absolute inset-y-[7px] right-0 left-[5.5rem] h-[calc(100%-14px)] w-[calc(100%-5.5rem)]"
         >
           <defs>
@@ -86,8 +87,8 @@ export function ThroughputChart({
         </div>
       </div>
       <div className="flex justify-between pl-[5.5rem] text-xs text-muted-foreground tabular">
-        <span>{spanLabel} ago</span>
-        <span>now</span>
+        <span>{trNodes('{0} ago', spanLabel)}</span>
+        <span>{tr('now')}</span>
       </div>
     </div>
   );

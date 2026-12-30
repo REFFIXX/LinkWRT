@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The USB modem card, on the Internet page and on Multi-WAN: what is plugged
 // in, whether it is connected, and the dialog that makes it the backup.
 import { InfoIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
@@ -63,7 +64,7 @@ const KINDS: Record<ModemProto, string> = {
 function nameOf(d: ModemDevice | undefined): string {
   if (d === undefined) return 'USB modem';
   const name = d.product.toLowerCase().startsWith(d.maker.toLowerCase()) ? d.product : `${d.maker} ${d.product}`;
-  return name.trim() === '' ? `USB modem ${d.usb_id}` : name.trim();
+  return name.trim() === '' ? tr('USB modem {0}', d.usb_id) : name.trim();
 }
 
 function Row({
@@ -136,9 +137,9 @@ function MobileNetwork({ reading }: { reading: NonNullable<Signal['reading']> })
     <li className="flex flex-col gap-4 py-4">
       <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 md:grid-cols-4">
         {typeof generation === 'string' && (
-          <Reading label="Network" note={network}>
+          <Reading label={tr('Network')} note={network}>
             {generation}
-            {generation === '2G' && <Badge variant="warning">Slow</Badge>}
+            {generation === '2G' && <Badge variant="warning">{tr('Slow')}</Badge>}
           </Reading>
         )}
         {quality !== undefined && typeof dbm === 'number' && (
@@ -148,20 +149,23 @@ function MobileNetwork({ reading }: { reading: NonNullable<Signal['reading']> })
           </Reading>
         )}
         {(Boolean(operator) || roaming === true || roaming === false) && (
-          <Reading label="Operator" note={roaming === true ? 'Traffic can cost extra' : roaming === false ? 'Not roaming' : null}>
+          <Reading
+            label={tr('Operator')}
+            note={roaming === true ? tr('Traffic can cost extra') : roaming === false ? tr('Not roaming') : null}
+          >
             <span className="min-w-0 break-words">{operator}</span>
             {roaming === true && <Badge variant="warning">Roaming</Badge>}
           </Reading>
         )}
         {typeof bytes === 'number' && (
-          <Reading label="This month" note="Counted by the modem">
+          <Reading label={tr('This month')} note={tr('Counted by the modem')}>
             {formatBytes(bytes)}
           </Reading>
         )}
       </dl>
-      {connected === false && <p className="text-xs text-muted-foreground">No active data session</p>}
+      {connected === false && <p className="text-xs text-muted-foreground">{tr('No active data session')}</p>}
       {tip !== undefined && (
-        <Note tone="warning" icon={<TriangleAlertIcon />} title="The modem may be slow">
+        <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('The modem may be slow')}>
           {tip}
         </Note>
       )}
@@ -190,29 +194,41 @@ function savedState(
       ? 'Multi-WAN switches to it when the main connection stops answering.'
       : 'Multi-WAN is off, so it is used only when the main connection has no link or address.';
   if (!present) {
-    return { badge: <Badge variant="warning">Not plugged in</Badge>, detail: `It connects when you plug it in. ${role}`, clash };
+    return {
+      badge: <Badge variant="warning">{tr('Not plugged in')}</Badge>,
+      detail: tr('It connects when you plug it in. {0}', role),
+      clash,
+    };
   }
   if (uplink?.up === true) {
     const check = signal?.check;
     const checked = check ? `Checked ${ago(check.age)}.` : 'Internet not checked recently.';
     if (lineInUse(data.configs.mwan3, data.policies?.policies.ipv4, signal?.main === true))
-      return { badge: <Badge variant="info">In use</Badge>, detail: `This is the main connection now. ${checked}`, clash };
+      return {
+        badge: <Badge variant="info">{tr('In use')}</Badge>,
+        detail: tr('This is the main connection now. {0}', checked),
+        clash,
+      };
     if (!check)
-      return { badge: <Badge variant="secondary">Not checked</Badge>, detail: `Address ${ipv4(uplink) ?? '—'}. ${role}`, clash };
-    if (!check.ok) return { badge: <Badge variant="warning">No internet</Badge>, detail: checked, clash };
-    const detail = `Internet through it works, checked ${ago(check.age)}. ${role}`;
-    return { badge: <Badge variant="success">Ready</Badge>, detail, clash };
+      return {
+        badge: <Badge variant="secondary">{tr('Not checked')}</Badge>,
+        detail: tr('Address {0}. {1}', ipv4(uplink) ?? '—', role),
+        clash,
+      };
+    if (!check.ok) return { badge: <Badge variant="warning">{tr('No internet')}</Badge>, detail: checked, clash };
+    const detail = tr('Internet through it works, checked {0}. {1}', ago(check.age), role);
+    return { badge: <Badge variant="success">{tr('Ready')}</Badge>, detail, clash };
   }
   const error = modemError(parent?.errors?.[0]?.code);
   return error === undefined
     ? {
-        badge: <Badge variant="warning">Connecting…</Badge>,
+        badge: <Badge variant="warning">{tr('Connecting…')}</Badge>,
         detail: isDialled(saved.proto)
-          ? 'The modem is looking for its network. This can take a minute.'
-          : 'Waiting for an address. On a phone, check that USB tethering or Personal Hotspot is still on.',
+          ? tr('The modem is looking for its network. This can take a minute.')
+          : tr('Waiting for an address. On a phone, check that USB tethering or Personal Hotspot is still on.'),
         clash,
       }
-    : { badge: <Badge variant="destructive">Not connected</Badge>, detail: error, clash };
+    : { badge: <Badge variant="destructive">{tr('Not connected')}</Badge>, detail: error, clash };
 }
 
 export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onChanged?: () => void }): ReactElement {
@@ -279,11 +295,14 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
     <>
       {draft === undefined && !removing && <ApplyStatus state={state} />}
       <Card>
-        <CardHeading title="USB modem or phone" description="A mobile connection in a USB port, as a backup for the main one." />
+        <CardHeading
+          title={tr('USB modem or phone')}
+          description={tr('A mobile connection in a USB port, as a backup for the main one.')}
+        />
         <CardContent className="flex flex-col gap-4">
           {data === undefined ? (
             <p className="text-sm text-muted-foreground">
-              {error === undefined ? 'Reading the USB ports…' : `Couldn’t read the USB ports: ${errorMessage(error)}`}
+              {error === undefined ? tr('Reading the USB ports…') : tr('Couldn’t read the USB ports: {0}', errorMessage(error))}
             </p>
           ) : (
             <>
@@ -300,7 +319,7 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                           open(saved);
                         }}
                       >
-                        Settings…
+                        {tr('Settings…')}
                       </Button>
                       <Button
                         type="button"
@@ -313,7 +332,7 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                           setRemoving(true);
                         }}
                       >
-                        Remove…
+                        {tr('Remove…')}
                       </Button>
                       {data.status.restart_usb === true && (
                         <Button
@@ -341,9 +360,9 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                         name={nameOf(d)}
                         detail={
                           user !== undefined
-                            ? `${KINDS[d.proto]} · ${d.netdev} · already used by the interface ${user}`
+                            ? tr('{0} · {1} · already used by the interface {2}', KINDS[d.proto], d.netdev, user)
                             : current !== undefined
-                              ? `${KINDS[d.proto]} · ${d.netdev} · only one modem at a time can be the backup`
+                              ? tr('{0} · {1} · only one modem at a time can be the backup', KINDS[d.proto], d.netdev)
                               : `${KINDS[d.proto]} · ${d.netdev}`
                         }
                       >
@@ -356,7 +375,7 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                               open(draftFor(d, saved));
                             }}
                           >
-                            {saved === undefined ? 'Use as backup…' : 'Use this one instead…'}
+                            {saved === undefined ? tr('Use as backup…') : tr('Use this one instead…')}
                           </Button>
                         )}
                       </Row>
@@ -370,9 +389,9 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                 </p>
               )}
               {live?.clash !== undefined && (
-                <Note tone="warning" icon={<TriangleAlertIcon />} title="Same address range as your own network">
-                  The modem and the network {live.clash} use the same addresses, so the backup can’t work. Change the address
-                  range of one of them.
+                <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Same address range as your own network')}>
+                  The modem and the network {live.clash}{' '}
+                  {tr('use the same addresses, so the backup can’t work. Change the address range of one of them.')}
                 </Note>
               )}
               {data.status.iphone && (
@@ -384,8 +403,9 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
               )}
               {devices.length === 0 && saved === undefined && (
                 <p className="text-sm text-muted-foreground">
-                  No modem found. Plug in a USB modem, an Android phone with USB tethering turned on, or an iPhone with Personal
-                  Hotspot. It shows here within a few seconds.
+                  {tr(
+                    'No modem found. Plug in a USB modem, an Android phone with USB tethering turned on, or an iPhone with Personal Hotspot. It shows here within a few seconds.',
+                  )}
                 </p>
               )}
             </>
@@ -451,16 +471,17 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Remove the backup connection?</DialogTitle>
+            <DialogTitle>{tr('Remove the backup connection?')}</DialogTitle>
             <DialogDescription>
-              The router stops using the USB modem and forgets its settings, including the SIM PIN. Multi-WAN stays as it is. If
-              you have no other backup connection, you can turn it off on the Multi-WAN page.
+              {tr(
+                'The router stops using the USB modem and forgets its settings, including the SIM PIN. Multi-WAN stays as it is. If you have no other backup connection, you can turn it off on the Multi-WAN page.',
+              )}
             </DialogDescription>
           </DialogHeader>
           {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={applying} onClick={close}>
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               type="button"
@@ -471,7 +492,7 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
               }}
             >
               {applying && <LoaderCircleIcon className="animate-spin" />}
-              {applying ? 'Removing…' : 'Remove'}
+              {applying ? tr('Removing…') : tr('Remove')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -517,32 +538,34 @@ function Iphone({
         what="It lets an iPhone in the USB port be your backup internet."
         onDone={onDone}
       >
-        <Note tone="info" icon={<InfoIcon />} title="An iPhone is connected">
-          This firmware has no support for it. Install a newer version.
+        <Note tone="info" icon={<InfoIcon />} title={tr('An iPhone is connected')}>
+          {tr('This firmware has no support for it. Install a newer version.')}
         </Note>
       </NeedsPackage>
     );
   if (pairing === 'off')
     return (
-      <Note tone="info" icon={<InfoIcon />} title="An iPhone is connected">
-        <p>Its mobile internet can be your backup. The iPhone asks you to trust the router first.</p>
+      <Note tone="info" icon={<InfoIcon />} title={tr('An iPhone is connected')}>
+        <p>{tr('Its mobile internet can be your backup. The iPhone asks you to trust the router first.')}</p>
         {failed}
         <Button type="button" size="sm" className="mt-3" disabled={busy} onClick={() => void set(true)}>
           {busy && <LoaderCircleIcon className="animate-spin" />}
-          Use this iPhone
+          {tr('Use this iPhone')}
         </Button>
       </Note>
     );
   return (
-    <Note tone="info" icon={<InfoIcon />} title="On the iPhone">
+    <Note tone="info" icon={<InfoIcon />} title={tr('On the iPhone')}>
       <ol className="list-decimal pl-5">
-        <li>Unlock it, and tap Trust when it asks. Type its passcode.</li>
-        <li>Turn on Settings, Personal Hotspot, Allow Others to Join.</li>
-        <li>{ready ? 'Choose it in the list above.' : 'It then shows in this list. If not, unplug it and plug it in again.'}</li>
+        <li>{tr('Unlock it, and tap Trust when it asks. Type its passcode.')}</li>
+        <li>{tr('Turn on Settings, Personal Hotspot, Allow Others to Join.')}</li>
+        <li>
+          {ready ? tr('Choose it in the list above.') : tr('It then shows in this list. If not, unplug it and plug it in again.')}
+        </li>
       </ol>
       {failed}
       <Button type="button" size="sm" variant="outline" className="mt-3" disabled={busy} onClick={() => void set(false)}>
-        Stop using iPhones
+        {tr('Stop using iPhones')}
       </Button>
     </Note>
   );
@@ -575,9 +598,9 @@ function ModemDialogBody({
   return (
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
-        <DialogTitle>{isNew ? 'Use as backup connection' : 'Backup connection'}</DialogTitle>
+        <DialogTitle>{isNew ? tr('Use as backup connection') : tr('Backup connection')}</DialogTitle>
         <DialogDescription>
-          The modem joins the internet side of the firewall, like the WAN port. The main connection stays first.
+          {tr('The modem joins the internet side of the firewall, like the WAN port. The main connection stays first.')}
         </DialogDescription>
       </DialogHeader>
       <div className="divide-y">
@@ -608,7 +631,7 @@ function ModemDialogBody({
             </Field>
             <Field
               id="modem-pin"
-              label="SIM PIN"
+              label={tr('SIM PIN')}
               {...explain(
                 'Leave blank if the SIM has none. A SIM locks after three wrong PINs. The PIN is saved on the router and in its backups.',
                 ['network.modem.pincode'],
@@ -633,7 +656,7 @@ function ModemDialogBody({
         {d.proto === 'mbim' && (
           <Field
             id="modem-roaming"
-            label="Allow roaming"
+            label={tr('Allow roaming')}
             {...explain(
               'Connect on another provider’s network too. Some low-cost providers need this at home. Abroad it can cost extra.',
               ['network.modem.allow_roaming', 'network.modem.allow_partner'],
@@ -650,7 +673,7 @@ function ModemDialogBody({
         )}
         <Field
           id="modem-failover"
-          label="Switch over by itself"
+          label={tr('Switch over by itself')}
           {...explain(
             'Multi-WAN tests both connections, and moves traffic to the modem when the main one stops answering. The tests use up to about 30 MB of mobile data a month. Without this, the modem takes over only when the WAN port loses its link or address. IPv6 is not backed up. A download or call that started on the modem can stay there after the main connection is back.',
             ['mwan3.modem', 'network.modem.metric'],
@@ -667,12 +690,12 @@ function ModemDialogBody({
         </Field>
         {isDialled(d.proto) && (
           <MoreSettings
-            summary={d.auth === 'none' ? undefined : `Sign-in ${d.auth.toUpperCase()}`}
+            summary={d.auth === 'none' ? undefined : tr('Sign-in {0}', d.auth.toUpperCase())}
             forceOpen={errors.username !== undefined}
           >
             <Field
               id="modem-auth"
-              label="Sign-in"
+              label={tr('Sign-in')}
               {...explain('Only when your provider gives a username and password with the APN.', ['network.modem.auth'])}
             >
               <Select
@@ -685,7 +708,7 @@ function ModemDialogBody({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="none">{tr('None')}</SelectItem>
                   <SelectItem value="pap">PAP</SelectItem>
                   <SelectItem value="chap">CHAP</SelectItem>
                 </SelectContent>
@@ -693,7 +716,7 @@ function ModemDialogBody({
             </Field>
             {d.auth !== 'none' && (
               <>
-                <Field id="modem-username" label="Username" error={errors.username}>
+                <Field id="modem-username" label={tr('Username')} error={errors.username}>
                   <Input
                     id="modem-username"
                     autoComplete="off"
@@ -705,7 +728,7 @@ function ModemDialogBody({
                     }}
                   />
                 </Field>
-                <Field id="modem-password" label="Password">
+                <Field id="modem-password" label={tr('Password')}>
                   <Input
                     id="modem-password"
                     type="password"
@@ -722,17 +745,19 @@ function ModemDialogBody({
         )}
       </div>
       {missingDialer && (
-        <p className="text-sm text-destructive">This firmware has no support for this kind of modem. Install a newer version.</p>
+        <p className="text-sm text-destructive">
+          {tr('This firmware has no support for this kind of modem. Install a newer version.')}
+        </p>
       )}
       {errors.device !== undefined && <p className="text-sm text-destructive">{errors.device}</p>}
       {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-          Cancel
+          {tr('Cancel')}
         </Button>
         <Button type="button" disabled={busy || invalid} onClick={onSave}>
           {busy && <LoaderCircleIcon className="animate-spin" />}
-          {busy ? 'Saving…' : isNew ? 'Use as backup' : 'Save'}
+          {busy ? tr('Saving…') : isNew ? tr('Use as backup') : tr('Save')}
         </Button>
       </DialogFooter>
     </DialogContent>

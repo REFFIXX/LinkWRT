@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { EyeIcon, MenuIcon, SearchIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -100,7 +101,7 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
           main.current?.focus();
         }}
       >
-        Skip to content
+        {tr('Skip to content')}
       </button>
       {side ? (
         <aside
@@ -122,7 +123,7 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
         >
           <DialogPrimitive.Trigger
             className="flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-sidebar-accent"
-            aria-label="Open menu"
+            aria-label={tr('Open menu')}
           >
             <MenuIcon className="size-5" />
           </DialogPrimitive.Trigger>
@@ -131,7 +132,7 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
           <button
             type="button"
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-sidebar-accent"
-            aria-label="Find a page"
+            aria-label={tr('Find a page')}
             onClick={openSearch}
           >
             <SearchIcon className="size-5" />
@@ -149,8 +150,8 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
             }}
             className="fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-sidebar-border shadow-lg outline-none data-[state=open]:animate-[mf-drawer-in_var(--mf-duration-slow)_var(--mf-ease-enter)] lg:hidden"
           >
-            <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">Pages of the router interface</DialogPrimitive.Description>
+            <DialogPrimitive.Title className="sr-only">{tr('Menu')}</DialogPrimitive.Title>
+            <DialogPrimitive.Description className="sr-only">{tr('Pages of the router interface')}</DialogPrimitive.Description>
             <Sidebar
               active={route}
               board={board}
@@ -170,8 +171,10 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
         {lookOnly && (
           <Alert variant="info" className="mb-6">
             <EyeIcon />
-            <AlertTitle>Look only</AlertTitle>
-            <AlertDescription>These pages show your router. It refuses every change, so nothing is saved.</AlertDescription>
+            <AlertTitle>{tr('Look only')}</AlertTitle>
+            <AlertDescription>
+              {tr('These pages show your router. It refuses every change, so nothing is saved.')}
+            </AlertDescription>
           </Alert>
         )}
         {password !== 'set' && <PasswordBar password={password} />}

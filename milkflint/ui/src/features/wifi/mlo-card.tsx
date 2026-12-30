@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Multi-Link (MLO) network's card on Networks & Radios, below the bands'
 // cards: whether it's on, its name and password, the bands it links (each
 // with what that band is doing now), and what can go wrong with it. Off, it
@@ -49,12 +50,12 @@ function BandState({ live }: { live: LiveBand | undefined }): ReactElement | nul
     case 'online':
       return <Badge variant="success">Online</Badge>;
     case 'off':
-      return <Badge variant="outline">Off</Badge>;
+      return <Badge variant="outline">{tr('Off')}</Badge>;
     case 'failed':
-      return <Badge variant="destructive">Didn’t start</Badge>;
+      return <Badge variant="destructive">{tr('Didn’t start')}</Badge>;
     case 'checking':
     case 'starting':
-      return <Badge variant="warning">Starting…</Badge>;
+      return <Badge variant="warning">{tr('Starting…')}</Badge>;
   }
 }
 
@@ -64,37 +65,37 @@ function BandState({ live }: { live: LiveBand | undefined }): ReactElement | nul
  * as a band whose own network is off still carries its link; else the band's.
  */
 function MloState({ saved, links }: { saved: MloForm; links: readonly (LiveBand | undefined)[] }): ReactElement | null {
-  if (!saved.enabled || saved.iface === undefined) return <Badge variant="outline">Off</Badge>;
+  if (!saved.enabled || saved.iface === undefined) return <Badge variant="outline">{tr('Off')}</Badge>;
   if (links.length === 0 || links.some((l) => l === undefined)) return null;
   const own = links.flatMap((l) => (l?.mlo === undefined ? [] : [l.mlo.state]));
   if (own.length === links.length) {
     if (own.every((s) => s === 'online')) return <Badge variant="success">Online</Badge>;
-    if (own.some((s) => s === 'failed')) return <Badge variant="destructive">Didn’t start</Badge>;
-    if (own.some((s) => s === 'off')) return <Badge variant="warning">A link is off</Badge>;
-    return <Badge variant="warning">Starting…</Badge>;
+    if (own.some((s) => s === 'failed')) return <Badge variant="destructive">{tr('Didn’t start')}</Badge>;
+    if (own.some((s) => s === 'off')) return <Badge variant="warning">{tr('A link is off')}</Badge>;
+    return <Badge variant="warning">{tr('Starting…')}</Badge>;
   }
   if (links.every((l) => l?.state === 'online')) return <Badge variant="success">Online</Badge>;
-  if (links.some((l) => l?.state === 'failed')) return <Badge variant="destructive">A band didn’t start</Badge>;
-  if (links.some((l) => l?.state === 'off')) return <Badge variant="warning">A band is off</Badge>;
-  return <Badge variant="warning">Starting…</Badge>;
+  if (links.some((l) => l?.state === 'failed')) return <Badge variant="destructive">{tr('A band didn’t start')}</Badge>;
+  if (links.some((l) => l?.state === 'off')) return <Badge variant="warning">{tr('A band is off')}</Badge>;
+  return <Badge variant="warning">{tr('Starting…')}</Badge>;
 }
 
 /** One line under the title: what's on air, or what the switch and a save will do. */
 function statusLine(mlo: MloForm, saved: MloForm, savedBands: readonly string[]): string {
   const onAir = saved.enabled && saved.iface !== undefined;
   if (!mlo.enabled)
-    return onAir ? 'It goes off when you save. Its name and password are kept.' : 'Off: turn it on with the switch.';
-  if (!onAir) return 'Off: it turns on when you save.';
-  return `${saved.ssid} · one network across ${sentenceList(savedBands)}`;
+    return onAir ? tr('It goes off when you save. Its name and password are kept.') : tr('Off: turn it on with the switch.');
+  if (!onAir) return tr('Off: it turns on when you save.');
+  return tr('{0} · one network across {1}', saved.ssid, sentenceList(savedBands));
 }
 
 /** What a band's row says under its name: its channel, and what its own network has to do with the link. */
 function bandLine(b: RadioForm, picked: boolean): string {
   const channel = b.channel === 'auto' ? 'Channel: Auto' : `Channel ${b.channel}`;
-  if (b.enabled) return `${channel} · its own network is on`;
+  if (b.enabled) return tr('{0} · its own network is on', channel);
   return picked
-    ? `${channel} · its own network is off; Multi-Link keeps the radio on`
-    : `${channel} · its own network is off, so is the radio`;
+    ? tr('{0} · its own network is off; Multi-Link keeps the radio on', channel)
+    : tr('{0} · its own network is off, so is the radio', channel);
 }
 
 /** What the password's line says, by the network's security as saved. */
@@ -151,7 +152,7 @@ function PasswordInput({
           setShow((v) => !v);
         }}
         className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground"
-        aria-label={show ? 'Hide password' : 'Show password'}
+        aria-label={show ? tr('Hide password') : tr('Show password')}
         aria-pressed={show}
       >
         {show ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
@@ -178,28 +179,32 @@ function JoinCode({ saved, edited }: { saved: MloForm; edited: boolean }): React
         onClick={() => {
           setLarge(true);
         }}
-        aria-label={`Show a larger QR code to join ${saved.ssid}`}
+        aria-label={tr('Show a larger QR code to join {0}', saved.ssid)}
         className="shrink-0 cursor-pointer rounded-lg border bg-white p-1 transition-colors duration-fast hover:border-primary"
       >
-        <QrCode text={text} label={`QR code to join ${saved.ssid}`} className="block size-24 @min-[40rem]:size-28" />
+        <QrCode text={text} label={tr('QR code to join {0}', saved.ssid)} className="block size-24 @min-[40rem]:size-28" />
       </button>
       <div className="flex min-w-0 flex-col gap-0.5 @min-[40rem]:max-w-32 @min-[40rem]:items-center @min-[40rem]:text-center">
-        <span className="text-sm font-medium">Join with a camera</span>
+        <span className="text-sm font-medium">{tr('Join with a camera')}</span>
         <span className="text-xs text-muted-foreground">
-          {edited ? 'For the saved network, until you save.' : 'Select it for a larger code.'}
+          {edited ? tr('For the saved network, until you save.') : tr('Select it for a larger code.')}
         </span>
       </div>
       <Dialog open={large} onOpenChange={setLarge}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Join the Multi-Link network with a camera</DialogTitle>
+            <DialogTitle>{tr('Join the Multi-Link network with a camera')}</DialogTitle>
             <DialogDescription>
               Point a Wi-Fi 7 phone’s camera at it to join {saved.ssid}.
-              {security === 'wpa3' ? ' A device without WPA3 can’t join this network.' : ''}
+              {security === 'wpa3' ? tr(' A device without WPA3 can’t join this network.') : ''}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-1.5">
-            <QrCode text={text} label={`QR code to join ${saved.ssid}`} className="size-60 rounded-lg border bg-white p-1" />
+            <QrCode
+              text={text}
+              label={tr('QR code to join {0}', saved.ssid)}
+              className="size-60 rounded-lg border bg-white p-1"
+            />
             <span className="text-xs text-muted-foreground">{saved.ssid}</span>
           </div>
         </DialogContent>
@@ -241,7 +246,13 @@ function BandRow({
           {bandLine(band, picked)}
         </span>
       </div>
-      <Switch id={id} checked={picked} onCheckedChange={onPick} aria-label={`Link ${name}`} aria-describedby={`${id}-state`} />
+      <Switch
+        id={id}
+        checked={picked}
+        onCheckedChange={onPick}
+        aria-label={tr('Link {0}', name)}
+        aria-describedby={`${id}-state`}
+      />
     </li>
   );
 }
@@ -281,7 +292,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
       <CardHeader className="flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle id="mlo-title">Multi-Link network</CardTitle>
+            <CardTitle id="mlo-title">{tr('Multi-Link network')}</CardTitle>
             <Badge variant="outline">Wi-Fi 7</Badge>
             <MloState saved={saved} links={savedLinks.map((b) => liveOf(b.radio))} />
           </div>
@@ -289,29 +300,36 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           {mlo.enabled !== saved.enabled && (
-            <span className="text-xs font-medium text-muted-foreground">{mlo.enabled ? 'On when saved' : 'Off when saved'}</span>
+            <span className="text-xs font-medium text-muted-foreground">
+              {mlo.enabled ? tr('On when saved') : tr('Off when saved')}
+            </span>
           )}
           <Switch
             checked={mlo.enabled}
             onCheckedChange={(v) => {
               set('enabled', v);
             }}
-            aria-label="Multi-Link network on"
+            aria-label={tr('Multi-Link network on')}
           />
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          One extra network that a Wi-Fi 7 device (most phones and laptops from 2024 on) uses on several bands at once. It is
-          faster, and steadier when one band gets busy.
-          {onlyNetwork ? '' : ' Older devices keep using each band’s own network above.'}
+          {tr(
+            'One extra network that a Wi-Fi 7 device (most phones and laptops from 2024 on) uses on several bands at once. It is faster, and steadier when one band gets busy.',
+          )}
+          {onlyNetwork ? '' : tr(' Older devices keep using each band’s own network above.')}
         </p>
         {onlyNetwork && (
-          <Note tone="warning" icon={<TriangleAlertIcon />} title="Every band’s own network is off">
+          <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Every band’s own network is off')}>
             {security === 'wpa3'
-              ? 'This is the only network left for your devices. One without WPA3 can’t join your Wi-Fi at all. An older device with WPA3 joins on one band only, and a Multi-Link network can still trip up some of them. '
-              : 'This is the only network left for your devices. An older device joins on one band only, and a Multi-Link network can still trip up some of them. '}
-            Turn a band’s own network on above to let older devices in.
+              ? tr(
+                  'This is the only network left for your devices. One without WPA3 can’t join your Wi-Fi at all. An older device with WPA3 joins on one band only, and a Multi-Link network can still trip up some of them. ',
+                )
+              : tr(
+                  'This is the only network left for your devices. An older device joins on one band only, and a Multi-Link network can still trip up some of them. ',
+                )}
+            {tr('Turn a band’s own network on above to let older devices in.')}
           </Note>
         )}
         {mlo.enabled && (
@@ -320,13 +338,13 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
               <div className="divide-y">
                 <Field
                   id="mlo-ssid"
-                  label="Network name"
+                  label={tr('Network name')}
                   error={errors.ssid}
                   status={
                     sameName !== undefined && (
                       <span className="text-warning">
-                        {radioLabel(sameName)}’s own network has this name too. A device can join either one, and you can’t tell
-                        which.
+                        {radioLabel(sameName)}
+                        {tr('’s own network has this name too. A device can join either one, and you can’t tell which.')}
                       </span>
                     )
                   }
@@ -348,15 +366,18 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                 </Field>
                 {security === 'other' ? (
                   <Part
-                    title="Security"
-                    hint={`Set up outside this page (${mlo.encryption ?? 'none'}) and kept as it is. There’s no password to set here.`}
+                    title={tr('Security')}
+                    hint={tr(
+                      'Set up outside this page ({0}) and kept as it is. There’s no password to set here.',
+                      mlo.encryption ?? tr('none'),
+                    )}
                   >
                     {null}
                   </Part>
                 ) : (
                   <Field
                     id="mlo-key"
-                    label="Password"
+                    label={tr('Password')}
                     error={errors.key}
                     status={SECURITY_STATUS[security]}
                     {...explain(SECURITY_WHY[security], [`${section}.key`, `${section}.encryption`])}
@@ -372,10 +393,13 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                   </Field>
                 )}
                 <Part
-                  title="Bands it links"
-                  hint={`At least ${String(MLO_MIN_LINKS)}. Each band keeps the channel and width from its card above. Its radio stays on for this network even when its own network is off.`}
+                  title={tr('Bands it links')}
+                  hint={tr(
+                    'At least {0}. Each band keeps the channel and width from its card above. Its radio stays on for this network even when its own network is off.',
+                    String(MLO_MIN_LINKS),
+                  )}
                 >
-                  <ul className="divide-y" aria-label="Bands it links">
+                  <ul className="divide-y" aria-label={tr('Bands it links')}>
                     {bands.map((b) => (
                       <BandRow
                         key={b.radio}
@@ -397,18 +421,21 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                     <Note
                       tone="warning"
                       icon={<TriangleAlertIcon />}
-                      title={`${sentenceList(onAuto.map(radioLabel))} ${onAuto.length === 1 ? 'picks its' : 'pick their'} channel automatically`}
+                      title={tr(
+                        onAuto.length === 1 ? '{0} picks its channel automatically' : '{0} pick their channel automatically',
+                        sentenceList(onAuto.map(radioLabel)),
+                      )}
                       className="pt-1.5"
                     >
-                      On this router, a Multi-Link network can hang at the start when a linked 5 or 6 GHz band chooses its own
-                      channel. Then none of its bands come up. Before you save, set a fixed channel in that band’s card above (on
-                      6 GHz, 37 is a good one).
+                      {tr(
+                        'On this router, a Multi-Link network can hang at the start when a linked 5 or 6 GHz band chooses its own channel. Then none of its bands come up. Before you save, set a fixed channel in that band’s card above (on 6 GHz, 37 is a good one).',
+                      )}
                     </Note>
                   )}
                 </Part>
                 <Field
                   id="mlo-hidden"
-                  label="Hide the network name"
+                  label={tr('Hide the network name')}
                   {...explain(
                     'Devices must type the name to join. Leave this off. Hiding the name does not keep the network safe.',
                     [`${section}.hidden`],
@@ -428,8 +455,9 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
               </div>
             </div>
             <Note tone="info" icon={<FlaskConicalIcon />} className="border-t pt-3.5">
-              Multi-Link is still young in OpenWrt and in many devices. If a device stutters or won’t stay on this network, join
-              it to a band’s own network instead.
+              {tr(
+                'Multi-Link is still young in OpenWrt and in many devices. If a device stutters or won’t stay on this network, join it to a band’s own network instead.',
+              )}
             </Note>
           </div>
         )}

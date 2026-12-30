@@ -1,11 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { ArchiveRestoreIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'backup-reset',
-  title: 'Backup & Reset',
-  description: 'Save your settings, restart, or go back to factory settings.',
+  get title(): string {
+    return tr('Backup & Reset');
+  },
+  get description(): string {
+    return tr('Save your settings, restart, or go back to factory settings.');
+  },
   icon: ArchiveRestoreIcon,
   group: 'system',
   order: 30,

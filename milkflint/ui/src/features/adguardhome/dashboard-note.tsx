@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { LoaderCircleIcon, ShieldAlertIcon, WrenchIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -27,16 +28,16 @@ export function AdGuardHomeNote(): ReactElement | null {
       <ShieldAlertIcon />
       <AlertTitle>
         {blocking
-          ? 'AdGuard Home is down: lookups fail'
+          ? tr('AdGuard Home is down: lookups fail')
           : fallback
-            ? 'AdGuard Home isn’t filtering'
-            : 'AdGuard Home’s settings break the DNS chain'}
+            ? tr('AdGuard Home isn’t filtering')
+            : tr('AdGuard Home’s settings break the DNS chain')}
       </AlertTitle>
       <AlertDescription>
         {blocking
-          ? `It ${down}. Your devices’ lookups fail until it’s back.`
+          ? tr('It {0}. Your devices’ lookups fail until it’s back.', down)
           : fallback
-            ? `It ${down}. Until it’s back, the router answers your devices’ lookups itself, unfiltered.`
+            ? tr('It {0}. Until it’s back, the router answers your devices’ lookups itself, unfiltered.', down)
             : broken.map((b) => b.what).join(' ')}
         {failed !== undefined && <span className="text-destructive">{failed}</span>}
         <div className="mt-2 flex flex-wrap gap-2">
@@ -60,11 +61,11 @@ export function AdGuardHomeNote(): ReactElement | null {
                 );
               }}
             >
-              {busy ? <LoaderCircleIcon className="animate-spin" /> : <WrenchIcon />} Put back
+              {busy ? <LoaderCircleIcon className="animate-spin" /> : <WrenchIcon />} {tr('Put back')}
             </Button>
           )}
           <Button size="sm" variant="outline" asChild>
-            <a href="#/adguardhome">AdGuard Home page</a>
+            <a href="#/adguardhome">{tr('AdGuard Home page')}</a>
           </Button>
         </div>
       </AlertDescription>

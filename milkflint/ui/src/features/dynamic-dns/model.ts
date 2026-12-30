@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The services of Dynamic DNS: OpenWrt's ddns settings to the form and back. Plain functions, so ui/tests can run them.
 import { z } from 'zod';
 import type { Change } from '@/lib/api/uci';
@@ -109,7 +110,7 @@ export function changes(f: ServiceForm, existing: boolean): Change[] {
 
 export function valid(f: ServiceForm, existing: boolean, duplicate: boolean): string | undefined {
   if (!/^[A-Za-z0-9_]{1,24}$/.test(f.name.trim())) return 'Use 1–24 letters, numbers, or underscores for the service name.';
-  if (!existing && ['global', 'globals'].includes(f.name.trim())) return 'Choose a name other than global.';
+  if (!existing && ['global', 'globals'].includes(f.name.trim())) return tr('Choose a name other than global.');
   if (!existing && duplicate) return 'That service name is already in use. Choose another name.';
   if (f.provider === 'custom' && !/^[a-z0-9.-]+$/.test(f.providerId.trim()))
     return 'Enter the installed provider ID using letters, numbers, dots, or hyphens.';

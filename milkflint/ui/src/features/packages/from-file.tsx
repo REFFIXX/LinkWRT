@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A package from a file: chosen, confirmed, uploaded, installed. The router keeps
 // the file, and installs it again after an upgrade.
 import { FileUpIcon, LoaderCircleIcon } from 'lucide-react';
@@ -50,14 +51,14 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
       onDone({
         ok: r.ok,
         title: !r.ok
-          ? `${name} was not installed`
+          ? tr('{0} was not installed', name)
           : r.copy === true
-            ? `Installed ${name}. It comes back after an upgrade`
-            : `Installed ${name}. The router could not keep a copy, so it does not come back after an upgrade`,
+            ? tr('Installed {0}. It comes back after an upgrade', name)
+            : tr('Installed {0}. The router could not keep a copy, so it does not come back after an upgrade', name),
         output: r.output,
       });
     } catch (e) {
-      onDone({ ok: false, title: `${chosen.name} was not installed`, output: errorMessage(e) });
+      onDone({ ok: false, title: tr('{0} was not installed', chosen.name), output: errorMessage(e) });
     } finally {
       setProgress(undefined);
     }
@@ -66,8 +67,10 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
   return (
     <Card>
       <CardHeading
-        title="Install from a file"
-        description="An .apk file for OpenWrt that you downloaded. The router keeps a copy and installs it again after an upgrade."
+        title={tr('Install from a file')}
+        description={tr(
+          'An .apk file for OpenWrt that you downloaded. The router keeps a copy and installs it again after an upgrade.',
+        )}
         action={
           <Button
             variant="outline"
@@ -77,7 +80,7 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
             }}
           >
             {progress === undefined ? <FileUpIcon /> : <LoaderCircleIcon className="animate-spin" />}
-            Choose a file
+            {tr('Choose a file')}
           </Button>
         }
       />
@@ -87,7 +90,7 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
         accept=".apk"
         className="sr-only"
         tabIndex={-1}
-        aria-label="Package file"
+        aria-label={tr('Package file')}
         onChange={(e) => {
           setFile(e.target.files?.[0]);
           e.target.value = '';
@@ -95,9 +98,9 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
       />
       {progress !== undefined && (
         <CardContent className="flex flex-col gap-2">
-          <Progress value={progress * 100} aria-label="Upload progress" />
+          <Progress value={progress * 100} aria-label={tr('Upload progress')} />
           <p className="text-sm text-muted-foreground">
-            {progress < 1 ? 'Sending the file to the router…' : 'Installing. This can take a few minutes…'}
+            {progress < 1 ? tr('Sending the file to the router…') : tr('Installing. This can take a few minutes…')}
           </p>
         </CardContent>
       )}
@@ -109,10 +112,13 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Install {file?.name}?</DialogTitle>
+            <DialogTitle>
+              {tr('Install')} {file?.name}?
+            </DialogTitle>
             <DialogDescription>
-              A package gets full control of the router, and nobody has checked this file. Install it only if you trust its
-              source.
+              {tr(
+                'A package gets full control of the router, and nobody has checked this file. Install it only if you trust its source.',
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -122,14 +128,14 @@ export function FromFileCard({ busy, onDone }: { busy: boolean; onDone: (outcome
                 setFile(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               onClick={() => {
                 if (file !== undefined) void install(file);
               }}
             >
-              Install
+              {tr('Install')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The VPN client as the page edits it, and the sections that make it. The
 // tunnel is OpenWrt's own WireGuard interface (wg_out) with one peer, the
 // provider's server, whose routes go in a table of their own (2100), so
@@ -650,8 +651,8 @@ function whoText(f: ClientForm, d: ClientData): string {
     except: `every home-network device but ${devices}`,
     none: '',
   }[f.who];
-  const guests = f.guests.map((g) => `everything on ${d.guestZones.find((z) => z.id === g)?.label ?? g}`);
-  const vlans = (f.vlans ?? []).map((v) => `everything on ${d.vlanZones?.find((z) => z.id === v)?.label ?? v}`);
+  const guests = f.guests.map((g) => tr('everything on {0}', d.guestZones.find((z) => z.id === g)?.label ?? g));
+  const vlans = (f.vlans ?? []).map((v) => tr('everything on {0}', d.vlanZones?.find((z) => z.id === v)?.label ?? v));
   const parts = [home, ...guests, ...vlans].filter((x) => x !== '');
   return parts.length === 0 ? 'nothing' : new Intl.ListFormat(LOCALE).format(parts);
 }
@@ -670,7 +671,7 @@ export function whoSummary(f: ClientForm, d: Pick<ClientData, 'guestZones' | 'vl
 }
 
 export function serverText(f: ClientForm): string {
-  return f.endpointHost.trim() === '' ? 'the VPN server' : joinEndpoint(f.endpointHost.trim(), f.endpointPort);
+  return f.endpointHost.trim() === '' ? tr('the VPN server') : joinEndpoint(f.endpointHost.trim(), f.endpointPort);
 }
 
 function dnsLine(f: ClientForm, d: ClientData): Line {
@@ -679,56 +680,73 @@ function dnsLine(f: ClientForm, d: ClientData): Line {
     if (servers.length === 0)
       return {
         ok: false,
-        text: 'Their DNS lookups have no server yet: “Use VPN’s DNS” is on, but no usable VPN DNS server is entered.',
+        text: tr('Their DNS lookups have no server yet: “Use VPN’s DNS” is on, but no usable VPN DNS server is entered.'),
       };
     const list = servers.join(', ');
     if (d.adguard !== undefined) {
       return {
         ok: true,
-        text: `Their DNS lookups go through AdGuard Home, then through the tunnel to the VPN’s DNS (${list})${f.killSwitch ? ', and nowhere else' : ' (directly while the tunnel is down, as the rest of their traffic)'}. Other devices keep this router’s DNS.`,
+        text: tr(
+          'Their DNS lookups go through AdGuard Home, then through the tunnel to the VPN’s DNS ({0}){1}. Other devices keep this router’s DNS.',
+          list,
+          f.killSwitch ? tr(', and nowhere else') : tr(' (directly while the tunnel is down, as the rest of their traffic)'),
+        ),
       };
     }
     return {
       ok: true,
-      text: `Their DNS lookups go through the tunnel to the VPN’s DNS (${list})${f.killSwitch ? ', and nowhere else' : ''}. Names on your network still work, and other devices keep this router’s DNS.`,
+      text: tr(
+        'Their DNS lookups go through the tunnel to the VPN’s DNS ({0}){1}. Names on your network still work, and other devices keep this router’s DNS.',
+        list,
+        f.killSwitch ? tr(', and nowhere else') : '',
+      ),
     };
   }
   if (d.adguard === 'tunnel') {
     return {
       ok: true,
-      text: `Their DNS lookups go through AdGuard Home, then through the tunnel to the DNS page’s servers${f.killSwitch ? ', and nowhere else' : ' (directly while the tunnel is down, as the rest of their traffic)'}.`,
+      text: tr(
+        'Their DNS lookups go through AdGuard Home, then through the tunnel to the DNS page’s servers{0}.',
+        f.killSwitch ? tr(', and nowhere else') : tr(' (directly while the tunnel is down, as the rest of their traffic)'),
+      ),
     };
   }
   if (d.adguard === 'automatic') {
     return {
       ok: false,
-      text: 'Their DNS lookups don’t go through the VPN. The DNS page uses your internet provider’s servers, which don’t answer through a VPN. Turn on “Use VPN’s DNS”, or choose servers on the DNS page.',
+      text: tr(
+        'Their DNS lookups don’t go through the VPN. The DNS page uses your internet provider’s servers, which don’t answer through a VPN. Turn on “Use VPN’s DNS”, or choose servers on the DNS page.',
+      ),
     };
   }
   return {
     ok: false,
-    text: 'Their DNS lookups don’t go through the VPN. The DNS page’s servers answer them and see your home address. With encrypted DNS, your provider can’t see the lookups.',
+    text: tr(
+      'Their DNS lookups don’t go through the VPN. The DNS page’s servers answer them and see your home address. With encrypted DNS, your provider can’t see the lookups.',
+    ),
   };
 }
 
 /** What the settings set up, one line per part, for "What this sets up". */
 export function describe(f: ClientForm, d: ClientData): Line[] {
-  if (!f.enabled) return [{ ok: false, text: 'Off. Every device goes out to the internet directly.' }];
+  if (!f.enabled) return [{ ok: false, text: tr('Off. Every device goes out to the internet directly.') }];
   const lines: Line[] = [
-    { ok: true, text: `Connects to ${serverText(f)} and sends ${whoText(f, d)} through it.` },
+    { ok: true, text: tr('Connects to {0} and sends {1} through it.', serverText(f), whoText(f, d)) },
     {
       ok: true,
-      text: 'Other devices, and the router’s own traffic (updates, the time, remote access), go out directly as before.',
+      text: tr('Other devices, and the router’s own traffic (updates, the time, remote access), go out directly as before.'),
     },
     f.killSwitch
       ? {
           ok: true,
-          text: 'Kill switch: if the tunnel drops, those devices get no internet instead of going out unprotected. They also can’t directly reach the internet port’s own network, such as an upstream router’s page.',
+          text: tr(
+            'Kill switch: if the tunnel drops, those devices get no internet instead of going out unprotected. They also can’t directly reach the internet port’s own network, such as an upstream router’s page.',
+          ),
         }
-      : { ok: false, text: 'No kill switch: if the tunnel drops, those devices go out directly until it’s back.' },
+      : { ok: false, text: tr('No kill switch: if the tunnel drops, those devices go out directly until it’s back.') },
     hasIpv6(f)
-      ? { ok: true, text: 'Their IPv6 goes through the tunnel too.' }
-      : { ok: true, text: 'The VPN has no IPv6, so their IPv6 is blocked and their apps use IPv4.' },
+      ? { ok: true, text: tr('Their IPv6 goes through the tunnel too.') }
+      : { ok: true, text: tr('The VPN has no IPv6, so their IPv6 is blocked and their apps use IPv4.') },
     dnsLine(f, d),
   ];
   if (d.sqm) {
@@ -736,11 +754,17 @@ export function describe(f: ClientForm, d: ClientData): Line[] {
       f.shaper
         ? {
             ok: true,
-            text: `A Smart Queue inside the tunnel (${f.downMbit} down, ${f.upMbit} up, Mbit/s) keeps latency low when one of them downloads.`,
+            text: tr(
+              'A Smart Queue inside the tunnel ({0} down, {1} up, Mbit/s) keeps latency low when one of them downloads.',
+              f.downMbit,
+              f.upMbit,
+            ),
           }
         : {
             ok: false,
-            text: 'No Smart Queue inside the tunnel. The internet port’s queue sees the tunnel as one connection, so one big download slows everything in it.',
+            text: tr(
+              'No Smart Queue inside the tunnel. The internet port’s queue sees the tunnel as one connection, so one big download slows everything in it.',
+            ),
           },
     );
   }
@@ -748,7 +772,10 @@ export function describe(f: ClientForm, d: ClientData): Line[] {
   if (bypass.length > 0) {
     lines.push({
       ok: true,
-      text: `Sites that go direct (${bypass.join(', ')}) skip the tunnel for its devices. Some of their traffic can still go through the VPN.`,
+      text: tr(
+        'Sites that go direct ({0}) skip the tunnel for its devices. Some of their traffic can still go through the VPN.',
+        bypass.join(', '),
+      ),
     });
   }
   return lines;

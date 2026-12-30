@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // "Your own files": what a person put on the router beside its settings, and wants to keep in each
 // backup and upgrade. It is OpenWrt's list /etc/sysupgrade.conf.
 import { LoaderCircleIcon, PlusIcon, Trash2Icon } from 'lucide-react';
@@ -53,16 +54,16 @@ export function OwnFiles({ disabled }: { disabled: boolean }): ReactElement {
   return (
     <div className="mt-3 flex flex-col gap-3">
       {files !== undefined && files.length > 0 && (
-        <ul className="divide-y rounded-lg border text-foreground" aria-label="Your own files">
+        <ul className="divide-y rounded-lg border text-foreground" aria-label={tr('Your own files')}>
           {files.map((f) => (
             <li key={f.path} className="flex items-center gap-3 px-3 py-1.5">
               <span className="min-w-0 flex-1 font-mono text-xs break-all">{f.path}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{f.kb === null ? 'not found' : size(f.kb)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{f.kb === null ? tr('not found') : size(f.kb)}</span>
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                aria-label={`Take ${f.path} off the list`}
+                aria-label={tr('Take {0} off the list', f.path)}
                 disabled={disabled || busy}
                 onClick={() => void save(files.filter((x) => x !== f).map((x) => x.path))}
               >
@@ -74,8 +75,10 @@ export function OwnFiles({ disabled }: { disabled: boolean }): ReactElement {
       )}
       {total > MANY_KB && (
         <p className="text-warning">
-          {size(total)} is a lot. An upgrade holds it in the router’s memory, and Restore takes backups up to 32 MB. Keep only the
-          folders you need.
+          {size(total)}{' '}
+          {tr(
+            'is a lot. An upgrade holds it in the router’s memory, and Restore takes backups up to 32 MB. Keep only the folders you need.',
+          )}
         </p>
       )}
       <form
@@ -86,7 +89,7 @@ export function OwnFiles({ disabled }: { disabled: boolean }): ReactElement {
         }}
       >
         <Input
-          aria-label="File or folder to keep"
+          aria-label={tr('File or folder to keep')}
           placeholder="/root/scripts"
           className="w-64 font-mono"
           autoCapitalize="off"
@@ -105,7 +108,7 @@ export function OwnFiles({ disabled }: { disabled: boolean }): ReactElement {
           variant="outline"
           disabled={disabled || busy || files === undefined || path === '' || wrong !== undefined}
         >
-          {busy ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />} Keep this
+          {busy ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />} {tr('Keep this')}
         </Button>
       </form>
       {error !== undefined && <p className="text-destructive">{error}</p>}

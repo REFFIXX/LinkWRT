@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The LAN page: Settings (pool), Addresses (IPv4+IPv6 leases), and Connections
 // (live conntrack sample). The tab is in the URL (#/lan/addresses).
 import { type ReactElement, useCallback, useState, useSyncExternalStore } from 'react';
@@ -62,32 +63,33 @@ function LanAnswer({ saved }: { saved: LanForm }): ReactElement {
   const r = range(saved);
   const prefix = Number(saved.prefix);
   return (
-    <Answer columns={3} label="Your network now">
-      <AnswerCell title="Router address" value={<Figure>{saved.ipaddr}</Figure>}>
-        Your devices’ gateway. This page answers at{' '}
+    <Answer columns={3} label={tr('Your network now')}>
+      <AnswerCell title={tr('Router address')} value={<Figure>{saved.ipaddr}</Figure>}>
+        {tr('Your devices’ gateway. This page answers at')}{' '}
         <span className="font-mono text-xs text-foreground">{routerUrl(saved.ipaddr)}</span>
       </AnswerCell>
       <AnswerCell
-        title="Addresses for devices"
-        value={saved.dhcp ? <Badge variant="success">On</Badge> : <Badge variant="outline">Off</Badge>}
-        action={<GoLink href={href('clients')}>Reserve an address for a device</GoLink>}
+        title={tr('Addresses for devices')}
+        value={saved.dhcp ? <Badge variant="success">{tr('On')}</Badge> : <Badge variant="outline">{tr('Off')}</Badge>}
+        action={<GoLink href={href('clients')}>{tr('Reserve an address for a device')}</GoLink>}
       >
         {saved.dhcp ? (
           r === undefined ? (
-            `${saved.limit} addresses, each kept for ${leaseLabel(saved.leasetime)}.`
+            tr('{0} addresses, each kept for {1}.', saved.limit, leaseLabel(saved.leasetime))
           ) : (
             <>
-              <span className="font-mono text-xs text-foreground">{r.first}</span> to{' '}
-              <span className="font-mono text-xs text-foreground">{r.last}</span>, each kept for {leaseLabel(saved.leasetime)}.
+              <span className="font-mono text-xs text-foreground">{r.first}</span> {tr('to')}{' '}
+              <span className="font-mono text-xs text-foreground">{r.last}</span>
+              {tr(', each kept for')} {leaseLabel(saved.leasetime)}.
             </>
           )
         ) : (
-          'The DHCP server is off. Devices need a fixed address or another DHCP server. Turn it on below.'
+          tr('The DHCP server is off. Devices need a fixed address or another DHCP server. Turn it on below.')
         )}
       </AnswerCell>
-      <AnswerCell title="Network size" value={<Figure>/{saved.prefix}</Figure>}>
+      <AnswerCell title={tr('Network size')} value={<Figure>/{saved.prefix}</Figure>}>
         <span className="font-mono text-xs text-foreground">{netmaskOf(prefix)}</span> ·{' '}
-        {hostCount(prefix).toLocaleString(LOCALE)} addresses
+        {hostCount(prefix).toLocaleString(LOCALE)} {tr('addresses')}
       </AnswerCell>
     </Answer>
   );
@@ -140,14 +142,14 @@ function SettingsTab({
       <LanAnswer saved={data} />
       <Card>
         <CardHeading
-          title="Address and DHCP"
-          description="A new address or network size moves the router, and this page with it."
+          title={tr('Address and DHCP')}
+          description={tr('A new address or network size moves the router, and this page with it.')}
         />
         <CardContent className="flex flex-col">
           <div className="divide-y border-t">
             <Field
               id="ipaddr"
-              label="Router address"
+              label={tr('Router address')}
               {...explain('Where you open this page, and your devices’ gateway.', ['network.lan.ipaddr'])}
               error={errors.ipaddr}
             >
@@ -163,7 +165,7 @@ function SettingsTab({
             </Field>
             <Field
               id="dhcp"
-              label="DHCP server"
+              label={tr('DHCP server')}
               {...explain(
                 'Gives your devices addresses automatically. When off, each device needs a fixed address, or another DHCP server on the network.',
                 ['dhcp.lan.ignore'],
@@ -181,7 +183,7 @@ function SettingsTab({
           <MoreSettings summary={moreSummary(form)}>
             <Field
               id="prefix"
-              label="Network size"
+              label={tr('Network size')}
               {...explain('How many addresses your network has. A larger one fits more devices.', [
                 form.cidrStyle ? 'network.lan.ipaddr (as address/prefix)' : 'network.lan.netmask',
               ])}
@@ -198,7 +200,12 @@ function SettingsTab({
                 <SelectContent>
                   {prefixes.map((p) => (
                     <SelectItem key={p} value={p}>
-                      /{p} · {netmaskOf(Number(p))} · {hostCount(Number(p)).toLocaleString(LOCALE)} addresses
+                      {trNodes(
+                        '/{0} · {1} · {2} addresses',
+                        p,
+                        netmaskOf(Number(p)),
+                        hostCount(Number(p)).toLocaleString(LOCALE),
+                      )}
                     </SelectItem>
                   ))}
                   {!(prefixes as readonly string[]).includes(form.prefix) && (
@@ -211,7 +218,7 @@ function SettingsTab({
               <>
                 <Field
                   id="start"
-                  label="First address"
+                  label={tr('First address')}
                   {...explain('Where the DHCP range starts, counted from the start of the network.', ['dhcp.lan.start'])}
                   error={errors.start}
                 >
@@ -228,7 +235,7 @@ function SettingsTab({
                 </Field>
                 <Field
                   id="limit"
-                  label="How many"
+                  label={tr('How many')}
                   {...explain(
                     r !== undefined && errors.start === undefined && errors.limit === undefined
                       ? `Devices get addresses from ${r.first} to ${r.last}.`
@@ -250,7 +257,7 @@ function SettingsTab({
                 </Field>
                 <Field
                   id="leasetime"
-                  label="Lease time"
+                  label={tr('Lease time')}
                   {...explain('How long a device keeps its address without checking in.', ['dhcp.lan.leasetime'])}
                 >
                   <Select
@@ -289,9 +296,10 @@ function SettingsTab({
         confirm={
           moving
             ? {
-                title: `Move the router to ${form.ipaddr}?`,
-                description:
+                title: tr('Move the router to {0}?', form.ipaddr),
+                description: tr(
                   'Every device loses its connection for a moment and gets a new address. This page continues at the new address. If something goes wrong, you can reset the router to reach it again.',
+                ),
                 action: 'Move the router',
               }
             : undefined
@@ -333,12 +341,12 @@ export function LanPage(): ReactElement {
     <>
       <PageHeader
         title="LAN"
-        description="The router’s address, the DHCP pool and its leases, and live connections."
-        actions={<GoLink href={href('vlans')}>Manage VLANs &amp; ports</GoLink>}
+        description={tr('The router’s address, the DHCP pool and its leases, and live connections.')}
+        actions={<GoLink href={href('vlans')}>{tr('Manage VLANs & ports')}</GoLink>}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
-        <Tabs label="LAN sections" prefix="lan" items={lanTabs} value={tab} onChange={goTo} />
+        <Tabs label={tr('LAN sections')} prefix="lan" items={lanTabs} value={tab} onChange={goTo} />
         <TabPanel prefix="lan" id="settings" value={tab} className="flex flex-col gap-4">
           {error !== undefined && data === undefined ? (
             <LoadError error={error} retry={reload} />

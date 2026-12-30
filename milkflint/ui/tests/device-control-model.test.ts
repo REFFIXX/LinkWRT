@@ -1,3 +1,4 @@
+import { setMessageLanguage } from '@/lib/i18n';
 // Device control's model: a person's times become fw4 rules (an overnight
 // window as an evening and a morning, so the days mean what was picked),
 // those rules read back the same, anything edited by hand is left alone,
@@ -492,4 +493,17 @@ test('a daily minute budget is saved on the person and read back', () => {
     deviceName: () => undefined,
   });
   assert.deepEqual(again, []);
+});
+
+test('German preset captions keep the stored firewall rule name unchanged', async () => {
+  await setMessageLanguage('de');
+  try {
+    const picked = PRESETS.find((p) => p.id === 'school-nights');
+    assert.equal(picked?.window.label, 'School nights');
+    assert.notEqual(picked.title, picked.window.label);
+    const state = save({ firewall: zones, milkflint: [] }, SAM, form());
+    assert.equal(rule(state, `${SAM}_w1`)?.['name'], 'Sam: School nights');
+  } finally {
+    await setMessageLanguage('en');
+  }
 });

@@ -1,3 +1,4 @@
+import { language } from '@/lib/i18n';
 // Finding a page by name, by its group, or by another word for what it does;
 // and a part of a page (a tab such as the radar log, a card such as HTTPS) the
 // same way, which opens that part.
@@ -16,12 +17,12 @@ export interface PageMatch {
 }
 
 /** Lower case, a hyphen inside a word dropped: "Wi-Fi" is found as "wifi" too. */
-const flat = (text: string): string => text.toLowerCase().replace(/([a-z0-9])-(?=[a-z0-9])/g, '$1');
+const flat = (text: string): string => text.toLowerCase().replace(/([\p{L}0-9])-(?=[\p{L}0-9])/gu, '$1');
 
 /** A text's words, both ways for a hyphenated one: "wi-fi" gives "wi", "fi" and "wifi". */
 const words = (text: string): string[] => {
   const lower = text.toLowerCase();
-  return [...new Set([...lower.split(/[^a-z0-9.]+/), ...flat(lower).split(/[^a-z0-9.]+/)].filter(Boolean))];
+  return [...new Set([...lower.split(/[^\p{L}0-9.]+/u), ...flat(lower).split(/[^\p{L}0-9.]+/u)].filter(Boolean))];
 };
 
 /** What a query's words are matched against: a title, then words that count less and less. */
@@ -85,6 +86,7 @@ export function searchPages(
   for (const feature of pages) {
     const group = groupOf(feature);
     const groupWords = words(group?.title ?? '');
+    if (language === 'de' && groupWords.includes('wlan')) groupWords.push('wifi');
     const page = scoreOf(
       terms,
       {
@@ -106,7 +108,12 @@ export function searchPages(
       if (section.page !== feature.id) continue;
       const score = scoreOf(
         terms,
-        { title: section.title, near: [...words(feature.title), ...groupWords], other: words(section.keywords), weak: [] },
+        {
+          title: section.title,
+          near: [...words(feature.title), ...groupWords],
+          other: language === 'de' ? words(section.keywords + ' ' + section.id) : words(section.keywords),
+          weak: [],
+        },
         true,
       );
       if (score !== undefined)

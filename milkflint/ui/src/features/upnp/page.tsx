@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // UPnP: letting games and apps open ports on the internet address
 // themselves (miniupnpd: UPnP IGD and NAT-PMP/PCP). It opens on the answer:
 // on or off, secure mode, and the ports devices have open now, which Port
@@ -125,60 +126,64 @@ function Answer({
     <Card className="gap-0 py-0">
       <div className="grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
         <Cell
-          title="Automatic port opening"
+          title={tr('Automatic port opening')}
           status={
             <span className="flex flex-wrap items-center gap-1.5">
               {running !== undefined ? (
                 running ? (
-                  <Badge variant={saved.enabled ? 'success' : 'warning'}>Live: running</Badge>
+                  <Badge variant={saved.enabled ? 'success' : 'warning'}>{tr('Live: running')}</Badge>
                 ) : saved.enabled ? (
-                  <Badge variant="destructive">Live: stopped</Badge>
+                  <Badge variant="destructive">{tr('Live: stopped')}</Badge>
                 ) : (
-                  <Badge variant="secondary">Live: off</Badge>
+                  <Badge variant="secondary">{tr('Live: off')}</Badge>
                 )
               ) : saved.enabled ? (
-                <Badge variant="success">On</Badge>
+                <Badge variant="success">{tr('On')}</Badge>
               ) : (
-                <Badge variant="secondary">Off</Badge>
+                <Badge variant="secondary">{tr('Off')}</Badge>
               )}
             </span>
           }
         >
           {saved.enabled
-            ? 'Devices on your network can open ports on your internet address for a while. The router closes each port when the device lets go of it or its time runs out.'
-            : 'Devices can’t open ports themselves, so games and consoles may report a strict NAT type. Ports you open by hand still work.'}
+            ? tr(
+                'Devices on your network can open ports on your internet address for a while. The router closes each port when the device lets go of it or its time runs out.',
+              )
+            : tr(
+                'Devices can’t open ports themselves, so games and consoles may report a strict NAT type. Ports you open by hand still work.',
+              )}
         </Cell>
         <Cell
-          title="Secure mode"
+          title={tr('Secure mode')}
           status={
             saved.secure ? (
-              <Badge variant="success">On</Badge>
+              <Badge variant="success">{tr('On')}</Badge>
             ) : (
-              <Badge variant={saved.enabled ? 'warning' : 'secondary'}>Off</Badge>
+              <Badge variant={saved.enabled ? 'warning' : 'secondary'}>{tr('Off')}</Badge>
             )
           }
         >
           {saved.secure
-            ? 'A device can only open ports to itself.'
-            : 'Any device can open ports to any other device on your network.'}
+            ? tr('A device can only open ports to itself.')
+            : tr('Any device can open ports to any other device on your network.')}
         </Cell>
         <Cell
-          title="Open now"
+          title={tr('Open now')}
           status={
             <span className="text-lg font-semibold tabular">{open === undefined ? '–' : plural(open, 'port', 'ports')}</span>
           }
         >
           <p>
             {open === undefined
-              ? 'Asking the router…'
+              ? tr('Asking the router…')
               : open === 0
                 ? saved.enabled
-                  ? 'No device has opened a port.'
-                  : 'None: UPnP is off.'
-                : `Opened by ${plural(devices, 'device', 'devices')}, listed below.`}
+                  ? tr('No device has opened a port.')
+                  : tr('None: UPnP is off.')
+                : tr('Opened by {0}, listed below.', plural(devices, 'device', 'devices'))}
           </p>
           <a href={href('port-forwards')} className={link}>
-            Port Forwards, which lists them too
+            {tr('Port Forwards, which lists them too')}
             <ChevronRightIcon className="size-4" />
           </a>
         </Cell>
@@ -187,8 +192,8 @@ function Answer({
   );
 }
 
-const expires = (m: Mapping): string => (m.remaining === null ? 'when UPnP restarts' : `in ${formatDuration(m.remaining)}`);
-const app = (m: Mapping): string => (m.description === '' ? 'No description' : m.description);
+const expires = (m: Mapping): string => (m.remaining === null ? tr('when UPnP restarts') : `in ${formatDuration(m.remaining)}`);
+const app = (m: Mapping): string => (m.description === '' ? tr('No description') : m.description);
 const mappingKey = (m: Mapping, i: number): string =>
   `${m.family}-${m.proto}-${String(m.ext_port)}-${m.int_addr}-${String(m.int_port)}-${String(m.uid ?? i)}`;
 const endpointText = (m: Mapping): string =>
@@ -210,12 +215,12 @@ function OpenPorts({
   return (
     <Card className="pb-0">
       <CardHeading
-        title="Ports devices opened"
-        description="IPv4 mappings and IPv6 pinholes open now. To open a permanent port, use Port Forwards."
+        title={tr('Ports devices opened')}
+        description={tr('IPv4 mappings and IPv6 pinholes open now. To open a permanent port, use Port Forwards.')}
         action={
           <Button variant="outline" size="sm" disabled={clearing || rows.length === 0} onClick={onClear}>
             {clearing ? <LoaderCircleIcon className="animate-spin" /> : <EraserIcon />}
-            {clearing ? 'Clearing…' : 'Clear all'}
+            {clearing ? tr('Clearing…') : tr('Clear all')}
           </Button>
         }
       />
@@ -223,10 +228,10 @@ function OpenPorts({
         <CardContent className="border-t py-5">
           <p className="text-sm text-muted-foreground">
             {mappings === undefined
-              ? 'Asking the router…'
+              ? tr('Asking the router…')
               : enabled
-                ? 'No device has opened a port right now.'
-                : 'None: UPnP is off.'}
+                ? tr('No device has opened a port right now.')
+                : tr('None: UPnP is off.')}
           </p>
         </CardContent>
       ) : (
@@ -236,9 +241,9 @@ function OpenPorts({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-5">App</TableHead>
-                  <TableHead>Internet path</TableHead>
-                  <TableHead>Device</TableHead>
-                  <TableHead className="pr-5">Closes</TableHead>
+                  <TableHead>{tr('Internet path')}</TableHead>
+                  <TableHead>{tr('Device')}</TableHead>
+                  <TableHead className="pr-5">{tr('Closes')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -253,7 +258,7 @@ function OpenPorts({
                       </Badge>
                       {m.proto.toLowerCase()} {m.ext_port}
                       {m.remote_addr !== undefined && m.remote_addr !== '' && m.remote_addr !== '::' && (
-                        <span className="ml-2 font-mono text-xs text-muted-foreground">from {m.remote_addr}</span>
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">{trNodes('from {0}', m.remote_addr)}</span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -278,7 +283,7 @@ function OpenPorts({
                 <span className="truncate text-sm font-medium">{app(m)}</span>
                 <span className="text-xs break-all tabular">
                   <span className="mr-1 text-muted-foreground">{m.family === 'ipv6' ? 'IPv6' : 'IPv4'}</span>
-                  {m.proto.toLowerCase()} {m.ext_port} to{' '}
+                  {m.proto.toLowerCase()} {m.ext_port} {tr('to')}{' '}
                   {m.device === undefined ? (
                     <span className="font-mono">{endpointText(m)}</span>
                   ) : (
@@ -287,7 +292,7 @@ function OpenPorts({
                     </>
                   )}
                 </span>
-                <span className="text-xs text-muted-foreground">Closes {expires(m)}</span>
+                <span className="text-xs text-muted-foreground">{trNodes('Closes {0}', expires(m))}</span>
               </li>
             ))}
           </ul>
@@ -336,7 +341,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
               <span>Could not clear open ports</span>
               <button
                 type="button"
-                aria-label="Dismiss"
+                aria-label={tr('Dismiss')}
                 className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   setClearError(undefined);
@@ -351,12 +356,12 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
         <Answer saved={data} mappings={mappings.data?.mappings} running={mappings.data?.running} />
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
           <Card>
-            <CardHeading title="Settings" />
+            <CardHeading title={tr('Settings')} />
             <CardContent className="flex flex-col">
               <div className="divide-y border-t">
                 <Field
                   id="upnp-enabled"
-                  label="Automatic port opening"
+                  label={tr('Automatic port opening')}
                   {...explain(
                     'Lets games, consoles, and calls open temporary ports. When off, devices may report a strict NAT type. Manual port forwards still work.',
                     ['upnpd.config.enabled'],
@@ -373,7 +378,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                 </Field>
                 <Field
                   id="upnp-secure"
-                  label="Secure mode"
+                  label={tr('Secure mode')}
                   {...explain(
                     'A device can only open ports to itself. When off, any device can open a port on your internet address to any other device, such as a camera or printer.',
                     ['upnpd.config.secure_mode'],
@@ -391,10 +396,10 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
               </div>
               {form.enabled && !form.secure && (
                 <Note tone="warning" icon={<ShieldAlertIcon />} className="pb-3">
-                  Without secure mode, any device can open ports to any other device.
+                  {tr('Without secure mode, any device can open ports to any other device.')}
                 </Note>
               )}
-              <MoreSettings summary={unusual.length > 0 ? unusual.join(', ') : 'Both protocols on'}>
+              <MoreSettings summary={unusual.length > 0 ? unusual.join(', ') : tr('Both protocols on')}>
                 <Field
                   id="upnp-upnp"
                   label="UPnP IGD"
@@ -443,9 +448,9 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
       <Dialog open={confirmClear} onOpenChange={setConfirmClear}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Clear all UPnP mappings?</DialogTitle>
+            <DialogTitle>{tr('Clear all UPnP mappings?')}</DialogTitle>
             <DialogDescription>
-              This closes every port that games and apps have open. Devices that still need one may open it again.
+              {tr('This closes every port that games and apps have open. Devices that still need one may open it again.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -456,7 +461,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                 setConfirmClear(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -472,7 +477,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                     if (res.ok === false || (res.error !== undefined && res.error !== '')) {
                       throw new Error(res.error ?? 'Could not clear UPnP mappings.');
                     }
-                    setClearToast({ phase: 'done', nothingChanged: false, note: 'Cleared open UPnP mappings.' });
+                    setClearToast({ phase: 'done', nothingChanged: false, note: tr('Cleared open UPnP mappings.') });
                     mappings.refresh();
                   })
                   .catch((err: unknown) => {
@@ -485,7 +490,7 @@ function UpnpContent({ data, reload }: { data: UpnpForm; reload: () => void }): 
                   });
               }}
             >
-              Clear all
+              {tr('Clear all')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -516,7 +521,7 @@ export function UpnpPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadUpnp);
   return (
     <>
-      <PageHeader title="UPnP" description="Let games and apps open ports themselves (UPnP and NAT-PMP)." />
+      <PageHeader title="UPnP" description={tr('Let games and apps open ports themselves (UPnP and NAT-PMP).')} />
       {error !== undefined && data === undefined ? (
         <LoadError error={error} retry={reload} />
       ) : loading && data === undefined ? (
@@ -530,15 +535,16 @@ export function UpnpPage(): ReactElement {
         >
           <Alert variant="warning">
             <ShieldAlertIcon />
-            <AlertTitle>Not in this firmware</AlertTitle>
+            <AlertTitle>{tr('Not in this firmware')}</AlertTitle>
             <AlertDescription>
               <p>
-                The miniupnpd package isn’t installed, so devices can’t open ports themselves. Open the ports a game or console
-                needs by hand.
+                {tr(
+                  'The miniupnpd package isn’t installed, so devices can’t open ports themselves. Open the ports a game or console needs by hand.',
+                )}
               </p>
               <Button variant="outline" size="sm" className="mt-2" asChild>
                 <a href={href('port-forwards')}>
-                  Port Forwards <ChevronRightIcon />
+                  {tr('Port Forwards')} <ChevronRightIcon />
                 </a>
               </Button>
             </AlertDescription>

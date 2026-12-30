@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { call } from '@/lib/ubus';
 
@@ -137,7 +138,7 @@ export function burrowError(res: { ok?: boolean | undefined; error?: unknown }):
   if (typeof res.error === 'object' && res.error !== null && 'message' in res.error && typeof res.error.message === 'string') {
     return res.error.message;
   }
-  return 'Burrow rejected the request.';
+  return tr('Burrow rejected the request.');
 }
 
 async function execBurrow(method: string, params: Record<string, unknown> = {}): Promise<void> {
@@ -409,10 +410,10 @@ export async function getBurrowServers(account: string, locations: readonly stri
       generation = page.generation;
       relays.push(...(page.relays ?? []));
       if (page.next === null || page.next === undefined) return relays;
-      if (page.next <= offset) throw new Error('The router sent an incomplete server list.');
+      if (page.next <= offset) throw new Error(tr('The router sent an incomplete server list.'));
       offset = page.next;
     }
-    throw new Error('The router sent an incomplete server list.');
+    throw new Error(tr('The router sent an incomplete server list.'));
   }
   if (firstErr !== undefined) throw new Error(firstErr);
   return first.relays ?? [];

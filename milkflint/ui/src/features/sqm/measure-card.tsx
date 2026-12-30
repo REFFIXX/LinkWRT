@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Smart Queue sets itself up: the router measures the line, and the page
 // fills in the limits. The person looks at them and saves.
 import { GaugeIcon } from 'lucide-react';
@@ -45,7 +46,7 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
           if (m.phase === 'failed') throw new Error(measureError(m.error));
           if (m.phase === 'done') return;
         }
-        if (Date.now() > end) throw new Error('The router did not finish. Try again in a minute.');
+        if (Date.now() > end) throw new Error(tr('The router did not finish. Try again in a minute.'));
       }
     } catch (err) {
       setFailed(errorMessage(err));
@@ -58,7 +59,7 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
   return (
     <Card>
       <CardHeading
-        title="Measure my line"
+        title={tr('Measure my line')}
         status="The router tests the line for about 25 seconds and suggests the limits. The test uses a lot of data: up to 1 GB for each 1 Gbit/s."
         action={
           <Button
@@ -70,15 +71,17 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
             }}
           >
             <GaugeIcon />
-            {running ? 'Measuring…' : done === undefined ? 'Measure' : 'Measure again'}
+            {running ? tr('Measuring…') : done === undefined ? tr('Measure') : tr('Measure again')}
           </Button>
         }
       />
       <CardContent aria-live="polite" className={!running && done === undefined && failed === undefined ? 'hidden' : undefined}>
         {running && (
           <p className="text-sm">
-            {now?.phase === 'up' ? 'Filling the upload…' : 'Filling the download…'}{' '}
-            <span className="text-muted-foreground">Smart Queue is off until the test ends. The internet is slow meanwhile.</span>
+            {now?.phase === 'up' ? tr('Filling the upload…') : tr('Filling the download…')}{' '}
+            <span className="text-muted-foreground">
+              {tr('Smart Queue is off until the test ends. The internet is slow meanwhile.')}
+            </span>
           </p>
         )}
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
@@ -86,15 +89,17 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
           <div className="flex flex-col gap-3">
             <div>
               <InfoRow label="Download">
-                {formatBitrate(done.down * 1000)}, limit {suggested(done.down)} Mbit/s
+                {formatBitrate(done.down * 1000)}
+                {tr(', limit')} {suggested(done.down)} Mbit/s
               </InfoRow>
               <InfoRow label="Upload">
-                {formatBitrate(done.up * 1000)}, limit {suggested(done.up)} Mbit/s
+                {formatBitrate(done.up * 1000)}
+                {tr(', limit')} {suggested(done.up)} Mbit/s
               </InfoRow>
               {typeof done.idle_ms === 'number' && (
-                <InfoRow label="Delay">
-                  {formatNumber(done.idle_ms)} ms quiet,{' '}
-                  {typeof done.down_ms === 'number' ? `${formatNumber(done.down_ms)} ms` : '—'} downloading,{' '}
+                <InfoRow label={tr('Delay')}>
+                  {formatNumber(done.idle_ms)} {tr('ms quiet,')}{' '}
+                  {typeof done.down_ms === 'number' ? `${formatNumber(done.down_ms)} ms` : '—'} {tr('downloading,')}{' '}
                   {typeof done.up_ms === 'number' ? `${formatNumber(done.up_ms)} ms` : '—'} uploading
                 </InfoRow>
               )}
@@ -109,9 +114,9 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
                   setUsed(true);
                 }}
               >
-                Turn on with these limits
+                {tr('Turn on with these limits')}
               </Button>
-              {used && <span className="text-sm text-muted-foreground">Filled in below. Save to turn it on.</span>}
+              {used && <span className="text-sm text-muted-foreground">{tr('Filled in below. Save to turn it on.')}</span>}
             </div>
           </div>
         )}

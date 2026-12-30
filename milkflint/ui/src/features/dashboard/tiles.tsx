@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The status tiles, each a widget's one-column size: its icon and state in a
 // word or figure, a line or two of detail, the last minutes as a graph that
 // fills the rest of the tile (without one, the detail sits at the foot), and
@@ -260,7 +261,7 @@ export function WifiTile({ d }: { d: Dashboard }): ReactElement {
               values: traffic,
               max: headroom(traffic),
               color: 'var(--chart-3)',
-              label: 'Wi-Fi traffic',
+              label: tr('Wi-Fi traffic'),
               format: formatBitrate,
             }
       }
@@ -283,7 +284,7 @@ export function DevicesTile({ d }: { d: Dashboard }): ReactElement {
         values: d.history.map((s) => s.devices),
         max: headroom(d.history.map((s) => s.devices)),
         color: 'var(--chart-1)',
-        label: 'Devices',
+        label: tr('Devices'),
         format: (n) => `${formatNumber(Math.round(n))} online`,
       }}
       times={d.history.map((s) => s.t)}
@@ -416,14 +417,14 @@ function Shaping({ c }: { c: CakeDirection }): ReactElement {
       <span className="truncate text-sm text-muted-foreground tabular">
         <Way dir={c.download ? 'down' : 'up'} />{' '}
         {c.bandwidth === undefined
-          ? `${c.rate === undefined ? '—' : formatBitrate(c.rate)}, no limit`
+          ? tr('{0}, no limit', c.rate === undefined ? '—' : formatBitrate(c.rate))
           : c.rate === undefined
             ? `${formatBitrate(c.bandwidth)} limit`
             : formatBitrateOf(c.rate, c.bandwidth)}
       </span>
       <Progress
         value={share * 100}
-        aria-label={`${name}, share of its limit`}
+        aria-label={tr('{0}, share of its limit', name)}
         className="h-1.5"
         indicatorClassName={share >= SHAPING_BUSY ? 'bg-warning' : c.download ? 'bg-chart-2' : 'bg-chart-1'}
       />
@@ -479,7 +480,7 @@ export function BusiestTile({ d }: { d: Dashboard }): ReactElement {
         <span className="flex min-w-0 items-center gap-2">
           {icons && <Icon className="size-4 shrink-0" aria-hidden="true" />}
           {/* the widget's title, short enough for one column */}
-          <span className="truncate">Busiest devices</span>
+          <span className="truncate">{tr('Busiest devices')}</span>
         </span>
         <ChevronRightIcon
           className="size-4 shrink-0 transition-transform duration-fast group-hover:translate-x-0.5"
@@ -487,9 +488,9 @@ export function BusiestTile({ d }: { d: Dashboard }): ReactElement {
         />
       </h2>
       {shown.length === 0 ? (
-        <p className="flex flex-1 items-center px-5 pb-4 text-sm text-muted-foreground">No devices on the Wi-Fi now</p>
+        <p className="flex flex-1 items-center px-5 pb-4 text-sm text-muted-foreground">{tr('No devices on the Wi-Fi now')}</p>
       ) : (
-        <ul {...list} aria-label="Busiest first" className="flex min-h-0 flex-1 flex-col gap-1.5 px-5 pt-3 pb-4 text-sm">
+        <ul {...list} aria-label={tr('Busiest first')} className="flex min-h-0 flex-1 flex-col gap-1.5 px-5 pt-3 pb-4 text-sm">
           {shown.map((c) => (
             <li key={c.mac} data-fit className="flex items-baseline justify-between gap-3">
               <span className={cn('min-w-0 truncate', c.name === undefined && 'text-muted-foreground')}>

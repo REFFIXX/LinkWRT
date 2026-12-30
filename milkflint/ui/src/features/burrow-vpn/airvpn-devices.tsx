@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { LoaderCircleIcon, PlusIcon, RefreshCwIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Field } from '@/components/field';
@@ -25,9 +26,9 @@ function deviceDisplayName(device: AirvpnDevice): string {
 }
 
 function deviceStatusLabel(device: AirvpnDevice): string {
-  if (device.removing === true) return 'Removing';
-  if (device.status === 'create') return 'Creating…';
-  return 'Ready';
+  if (device.removing === true) return tr('Removing');
+  if (device.status === 'create') return tr('Creating…');
+  return tr('Ready');
 }
 
 export function AirvpnDevicesPanel({
@@ -71,10 +72,10 @@ export function AirvpnDevicesPanel({
     <div className="mt-4 rounded-lg border bg-card/60 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-medium">AirVPN devices</h3>
+          <h3 className="text-sm font-medium">{tr('AirVPN devices')}</h3>
           <p className="text-xs text-muted-foreground">
-            Each AirVPN tunnel needs a device of its own ({String(count)}/{String(AIRVPN_DEVICE_CAP)} used). Burrow never deletes
-            devices by itself.
+            {tr('Each AirVPN tunnel needs a device of its own (')}
+            {String(count)}/{String(AIRVPN_DEVICE_CAP)} {tr('used). Burrow never deletes devices by itself.')}
           </p>
         </div>
         <Button
@@ -92,7 +93,7 @@ export function AirvpnDevicesPanel({
               });
           }}
         >
-          <RefreshCwIcon className={busy === 'refresh' ? 'animate-spin' : undefined} /> Reload devices
+          <RefreshCwIcon className={busy === 'refresh' ? 'animate-spin' : undefined} /> {tr('Reload devices')}
         </Button>
       </div>
 
@@ -101,8 +102,8 @@ export function AirvpnDevicesPanel({
       <div className="mt-3 grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
         <Field
           id={`airvpn-new-device-${accountId}`}
-          label="New device name (optional)"
-          hint="Burrow picks a name if you leave this blank. A new device can take up to a minute to be ready."
+          label={tr('New device name (optional)')}
+          hint={tr('Burrow picks a name if you leave this blank. A new device can take up to a minute to be ready.')}
         >
           <Input
             id={`airvpn-new-device-${accountId}`}
@@ -128,14 +129,14 @@ export function AirvpnDevicesPanel({
             );
           }}
         >
-          {busy === 'create' ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />} Add device
+          {busy === 'create' ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />} {tr('Add device')}
         </Button>
       </div>
 
       {devices === undefined ? (
-        <p className="mt-3 text-xs text-muted-foreground">Loading AirVPN devices…</p>
+        <p className="mt-3 text-xs text-muted-foreground">{tr('Loading AirVPN devices…')}</p>
       ) : devices.length === 0 ? (
-        <p className="mt-3 text-xs text-muted-foreground">No AirVPN devices on this account yet. Add one above.</p>
+        <p className="mt-3 text-xs text-muted-foreground">{tr('No AirVPN devices on this account yet. Add one above.')}</p>
       ) : (
         <div className="mt-3 flex flex-col gap-2">
           {devices.map((device) => {
@@ -151,7 +152,7 @@ export function AirvpnDevicesPanel({
                     <p className="truncate text-sm font-medium">{deviceDisplayName(device)}</p>
                     <p className="text-xs text-muted-foreground">
                       ID: {device.id}
-                      {lockedByInstance ? ` · In use by ${device.used_by}` : ''}
+                      {lockedByInstance ? tr(' · In use by {0}', device.used_by ?? '') : ''}
                     </p>
                   </div>
                   <span className="rounded-full border px-2 py-0.5 text-xs font-medium">{deviceStatusLabel(device)}</span>
@@ -160,7 +161,7 @@ export function AirvpnDevicesPanel({
                   {!isRemoving && (
                     <>
                       <Input
-                        aria-label={`Rename AirVPN device ${deviceDisplayName(device)}`}
+                        aria-label={tr('Rename AirVPN device {0}', deviceDisplayName(device))}
                         className="h-8 max-w-xs text-xs"
                         maxLength={64}
                         value={draft}
@@ -185,7 +186,7 @@ export function AirvpnDevicesPanel({
                         }}
                       >
                         {busy === `rename:${device.id}` && <LoaderCircleIcon className="animate-spin" />}
-                        Rename
+                        {tr('Rename')}
                       </Button>
                     </>
                   )}
@@ -203,7 +204,7 @@ export function AirvpnDevicesPanel({
                       }}
                     >
                       {busy === `restore:${device.id}` ? <LoaderCircleIcon className="animate-spin" /> : <RotateCcwIcon />}
-                      Restore
+                      {tr('Restore')}
                     </Button>
                   )}
                   {!isRemoving && (
@@ -211,13 +212,15 @@ export function AirvpnDevicesPanel({
                       variant="ghost"
                       size="sm"
                       disabled={disabled || busy !== undefined || lockedByInstance}
-                      title={lockedByInstance ? `In use by tunnel ${device.used_by ?? ''}` : 'Remove device from AirVPN'}
+                      title={
+                        lockedByInstance ? tr('In use by tunnel {0}', device.used_by ?? '') : tr('Remove device from AirVPN')
+                      }
                       onClick={() => {
                         setRemoveErr(undefined);
                         setRemoveTarget(device);
                       }}
                     >
-                      <Trash2Icon /> Remove
+                      <Trash2Icon /> {tr('Remove')}
                     </Button>
                   )}
                 </div>
@@ -238,11 +241,11 @@ export function AirvpnDevicesPanel({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove AirVPN device?</DialogTitle>
+            <DialogTitle>{tr('Remove AirVPN device?')}</DialogTitle>
             <DialogDescription>
               {removeTarget !== undefined
-                ? `This removes “${deviceDisplayName(removeTarget)}” from your AirVPN account and cannot be undone.`
-                : 'This cannot be undone.'}
+                ? tr('This removes “{0}” from your AirVPN account and cannot be undone.', deviceDisplayName(removeTarget))
+                : tr('This cannot be undone.')}
             </DialogDescription>
           </DialogHeader>
           {removeErr !== undefined && <p className="text-sm text-destructive">{removeErr}</p>}
@@ -255,7 +258,7 @@ export function AirvpnDevicesPanel({
                 setRemoveErr(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -282,7 +285,7 @@ export function AirvpnDevicesPanel({
               }}
             >
               {busy !== undefined && busy.startsWith('remove:') && <LoaderCircleIcon className="animate-spin" />}
-              Remove device
+              {tr('Remove device')}
             </Button>
           </DialogFooter>
         </DialogContent>

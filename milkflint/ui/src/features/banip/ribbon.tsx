@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The status card's lower edge: the last day of drops, a tick for every
 // five minutes, the height by how many (on a square-root scale, so one busy
 // spell doesn't flatten the rest). Hovering or touching it says the slot's
@@ -9,10 +10,30 @@ import { cn } from '@/lib/utils';
 
 const SLOTS = 288;
 const MARKS = [
-  { at: 0, label: '24 h ago' },
-  { at: 72, label: '18 h' },
-  { at: 144, label: '12 h' },
-  { at: 216, label: '6 h' },
+  {
+    at: 0,
+    get label(): string {
+      return tr('24 h ago');
+    },
+  },
+  {
+    at: 72,
+    get label(): string {
+      return tr('18 h');
+    },
+  },
+  {
+    at: 144,
+    get label(): string {
+      return tr('12 h');
+    },
+  },
+  {
+    at: 216,
+    get label(): string {
+      return tr('6 h');
+    },
+  },
 ];
 
 export function DropRibbon({
@@ -107,7 +128,7 @@ export function DropRibbon({
               </span>
               <span className="text-muted-foreground">, </span>
               <span className="font-medium tabular">{formatNumber(count ?? 0)}</span>
-              <span className="text-muted-foreground"> {count === 1 ? 'drop' : 'drops'}</span>
+              <span className="text-muted-foreground"> {count === 1 ? tr('drop') : tr('drops')}</span>
             </div>
           )}
         </div>
@@ -117,7 +138,7 @@ export function DropRibbon({
               {m.label}
             </span>
           ))}
-          <span className="absolute right-0">now</span>
+          <span className="absolute right-0">{tr('now')}</span>
         </div>
       </div>
     </div>

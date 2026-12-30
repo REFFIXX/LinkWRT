@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // LinkUI: the newest OpenWrt with the owner's own packages in it, made by the
 // build service of OpenWrt (the one behind LuCI's "Attended Sysupgrade" and
 // owut). This browser asks the service, because only a browser gets its
@@ -158,10 +159,10 @@ async function read<T>(url: string, schema: z.ZodType<T>): Promise<T> {
   try {
     answer = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' });
   } catch {
-    throw new Error('OpenWrt’s build service does not answer. Is this device online?');
+    throw new Error(tr('OpenWrt’s build service does not answer. Is this device online?'));
   }
   if (answer.status === 404) throw new NotThere(url);
-  if (!answer.ok) throw new Error(`OpenWrt’s build service answered ${String(answer.status)}. Try again later.`);
+  if (!answer.ok) throw new Error(tr('OpenWrt’s build service answered {0}. Try again later.', String(answer.status)));
   return schema.parse(await answer.json());
 }
 class NotThere extends Error {}
@@ -212,7 +213,7 @@ export async function checkForNew(info: BuildInfo, board: Board): Promise<Check>
     });
     const lost = essentialsMissing(plan, defaultsNow, allSet);
     if (lost.length > 0)
-      throw new Error(`OpenWrt ${version} has no ${lost.join(', ')} for this router. Use the OpenWrt firmware selector.`);
+      throw new Error(tr('OpenWrt {0} has no {1} for this router. Use the OpenWrt firmware selector.', version, lost.join(', ')));
     return { kind: 'offer', offer: { version, revision, profile, target, plan } };
   } catch (err) {
     if (err instanceof NotThere) return { kind: 'unknown', version };
@@ -245,8 +246,8 @@ type BuildAnswer = z.output<typeof buildSchema>;
 
 export function buildStep(a: Pick<BuildAnswer, 'queue_position' | 'imagebuilder_status'>): string {
   if (a.queue_position !== undefined)
-    return a.queue_position > 0 ? `Waiting: ${String(a.queue_position)} before you…` : 'It is your turn next…';
-  return STEPS[a.imagebuilder_status ?? ''] ?? 'Building the image…';
+    return a.queue_position > 0 ? tr('Waiting: {0} before you…', String(a.queue_position)) : tr('It is your turn next…');
+  return STEPS[a.imagebuilder_status ?? ''] ?? tr('Building the image…');
 }
 
 const POLL_MS = 5000;
@@ -297,7 +298,7 @@ export async function buildImage(
     } catch (err) {
       if (signal.aborted) throw err;
       // the service goes on without this page: a short break in the line is no failure
-      if (++silent > 12) throw new Error('OpenWrt’s build service stopped answering. Try again.', { cause: err });
+      if (++silent > 12) throw new Error(tr('OpenWrt’s build service stopped answering. Try again.'), { cause: err });
       await pause(pollMs, signal);
       continue;
     }
@@ -311,7 +312,7 @@ export async function buildImage(
     try {
       said = buildSchema.parse(JSON.parse(text));
     } catch {
-      if (answer.ok) throw new Error('OpenWrt’s build service gave an unknown answer.');
+      if (answer.ok) throw new Error(tr('OpenWrt’s build service gave an unknown answer.'));
     }
     if (answer.status === 202) {
       hash = said.request_hash ?? hash;
@@ -322,11 +323,11 @@ export async function buildImage(
     if (!answer.ok)
       throw new Error(
         typeof said.detail === 'string'
-          ? `The build service said: ${said.detail}`
-          : `The build service answered ${String(answer.status)}.`,
+          ? tr('The build service said: {0}', said.detail)
+          : tr('The build service answered {0}.', String(answer.status)),
       );
     const image = pickImage(said.images ?? [], { target: offer.target, filesystem, efi: info.efi });
-    if (image === undefined || said.bin_dir === undefined) throw new Error('The answer has no image for this router.');
+    if (image === undefined || said.bin_dir === undefined) throw new Error(tr('The answer has no image for this router.'));
     return { url: `${info.server}/store/${said.bin_dir}/${image.name}`, name: image.name, sha256: image.sha256 };
   }
 }
@@ -346,7 +347,7 @@ export async function fetchImage(
     { url: image.url, sha256: image.sha256 },
     z.object({ started: z.boolean(), error: z.string().optional() }),
   );
-  if (!start.started) throw new Error(start.error ?? 'The router did not start the download.');
+  if (!start.started) throw new Error(start.error ?? tr('The router did not start the download.'));
   await arrival(onBytes, signal, pollMs);
 }
 
@@ -357,7 +358,7 @@ export async function arrival(onBytes: (bytes: number) => void, signal: AbortSig
     const s = await call('milkflint.upgrade', 'fetch_status', {}, fetchSchema);
     if (s.done) return;
     if (s.error !== '') throw new Error(s.error);
-    if (!s.busy) throw new Error('The download stopped. Try again.');
+    if (!s.busy) throw new Error(tr('The download stopped. Try again.'));
     onBytes(s.bytes);
   }
 }

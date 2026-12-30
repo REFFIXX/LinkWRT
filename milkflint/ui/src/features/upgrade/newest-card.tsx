@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The newest release of this firmware. The router looks for it, gets it, and checks it; installing
 // it is the same as with a file from this computer.
 import { CheckCircle2Icon, DownloadIcon, LoaderCircleIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
@@ -62,7 +63,7 @@ export function NewestCard({ releases, onImage }: { releases: string; onImage: (
         {},
         z.object({ started: z.boolean(), error: z.string().optional() }),
       );
-      if (!start.started) throw new Error(start.error ?? 'The router did not start the download.');
+      if (!start.started) throw new Error(start.error ?? tr('The router did not start the download.'));
       await arrival(setBytes, abort.signal);
       onImage(name);
     } catch (err) {
@@ -76,34 +77,37 @@ export function NewestCard({ releases, onImage }: { releases: string; onImage: (
   return (
     <Card>
       <CardHeading
-        title="Newest version"
-        description="The router finds, downloads and checks the image. Nothing is installed until you say so."
+        title={tr('Newest version')}
+        description={tr('The router finds, downloads and checks the image. Nothing is installed until you say so.')}
       />
       <CardContent className="flex flex-col gap-4">
         {found?.newer === true && found.version !== null && (
-          <Note tone="info" icon={<SparklesIcon />} title={`LinkWRT ${found.version} is out`}>
-            You have {found.running}.{' '}
+          <Note tone="info" icon={<SparklesIcon />} title={tr('LinkWRT {0} is out', found.version)}>
+            {tr('You have')} {found.running}.{' '}
             <a href={`${releases}/tag/v${found.version}`} target="_blank" rel="noreferrer" className="font-medium link">
-              What is new
+              {tr('What is new')}
             </a>
           </Note>
         )}
         {found !== undefined && !found.newer && error === '' && (
-          <Note tone="success" icon={<CheckCircle2Icon />} title="You have the newest version">
-            There is nothing to install.
+          <Note tone="success" icon={<CheckCircle2Icon />} title={tr('You have the newest version')}>
+            {tr('There is nothing to install.')}
           </Note>
         )}
         {error !== '' && (
-          <Note tone="destructive" icon={<TriangleAlertIcon />} title="That did not work">
+          <Note tone="destructive" icon={<TriangleAlertIcon />} title={tr('That did not work')}>
             {error}
           </Note>
         )}
         {busy === 'get' && image !== undefined && (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground tabular">
-              {formatBytes(bytes)} of {formatBytes(image.size)}
+              {trNodes('{0} of {1}', formatBytes(bytes), formatBytes(image.size))}
             </p>
-            <Progress value={image.size > 0 ? Math.min(100, (bytes / image.size) * 100) : 0} aria-label="Download progress" />
+            <Progress
+              value={image.size > 0 ? Math.min(100, (bytes / image.size) * 100) : 0}
+              aria-label={tr('Download progress')}
+            />
           </div>
         )}
         <div>
@@ -115,7 +119,7 @@ export function NewestCard({ releases, onImage }: { releases: string; onImage: (
           ) : (
             <Button disabled={busy !== undefined} onClick={() => void get(image.name)}>
               {busy === 'get' ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
-              {busy === 'get' ? 'Getting it…' : 'Get it'}
+              {busy === 'get' ? tr('Getting it…') : tr('Get it')}
             </Button>
           )}
         </div>

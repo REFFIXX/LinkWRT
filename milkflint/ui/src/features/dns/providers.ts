@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Public DNS providers, as the stock firmware offers them: each with a few
 // servers (filtering levels), their plain addresses for static DNS, and
 // their encrypted addresses (DNS over HTTPS, TLS and, for some, QUIC).
@@ -19,11 +20,21 @@ export type Block = 'malware' | 'adult' | 'ads' | 'social' | 'proxies';
 
 /** For a list in a sentence ("blocks malware, ads and adult content"), so none has an "and" of its own. */
 export const blockLabels: Record<Block, string> = {
-  malware: 'malware',
-  adult: 'adult content',
-  ads: 'ads',
-  social: 'social networks',
-  proxies: 'proxies',
+  get malware(): string {
+    return tr('malware');
+  },
+  get adult(): string {
+    return tr('adult content');
+  },
+  get ads(): string {
+    return tr('ads');
+  },
+  get social(): string {
+    return tr('social networks');
+  },
+  get proxies(): string {
+    return tr('proxies');
+  },
 };
 
 export interface DnsServer {
@@ -52,7 +63,9 @@ export const providers = {
     servers: [
       {
         name: 'Standard',
-        description: 'Nothing filtered. Fast and privacy-focused.',
+        get description(): string {
+          return tr('Nothing filtered. Fast and privacy-focused.');
+        },
         blocks: [],
         dnssec: true,
         doh: 'https://cloudflare-dns.com/dns-query',
@@ -62,7 +75,9 @@ export const providers = {
       },
       {
         name: 'Security',
-        description: 'Blocks known malware and phishing sites.',
+        get description(): string {
+          return tr('Blocks known malware and phishing sites.');
+        },
         blocks: ['malware'],
         dnssec: true,
         doh: 'https://security.cloudflare-dns.com/dns-query',
@@ -72,7 +87,9 @@ export const providers = {
       },
       {
         name: 'Family',
-        description: 'Security, and blocks adult content too.',
+        get description(): string {
+          return tr('Security, and blocks adult content too.');
+        },
         blocks: ['malware', 'adult'],
         dnssec: true,
         doh: 'https://family.cloudflare-dns.com/dns-query',
@@ -88,7 +105,9 @@ export const providers = {
     servers: [
       {
         name: 'Default',
-        description: 'Nothing filtered.',
+        get description(): string {
+          return tr('Nothing filtered.');
+        },
         blocks: [],
         dnssec: true,
         doh: 'https://dns.google/dns-query',
@@ -104,7 +123,9 @@ export const providers = {
     servers: [
       {
         name: 'Recommended',
-        description: 'Blocks malware.',
+        get description(): string {
+          return tr('Blocks malware.');
+        },
         blocks: ['malware'],
         dnssec: true,
         doh: 'https://dns.quad9.net/dns-query',
@@ -114,7 +135,9 @@ export const providers = {
       },
       {
         name: 'Secured with ECS',
-        description: 'As Recommended, and passes part of your address on so CDNs pick nearby servers.',
+        get description(): string {
+          return tr('As Recommended, and passes part of your address on so CDNs pick nearby servers.');
+        },
         blocks: ['malware'],
         dnssec: true,
         doh: 'https://dns11.quad9.net/dns-query',
@@ -124,7 +147,9 @@ export const providers = {
       },
       {
         name: 'Unsecured',
-        description: 'No malware blocking.',
+        get description(): string {
+          return tr('No malware blocking.');
+        },
         blocks: [],
         dnssec: true,
         doh: 'https://dns10.quad9.net/dns-query',
@@ -140,7 +165,9 @@ export const providers = {
     servers: [
       {
         name: 'Default',
-        description: 'Blocks ads and trackers.',
+        get description(): string {
+          return tr('Blocks ads and trackers.');
+        },
         blocks: ['ads'],
         dnssec: true,
         doh: 'https://dns.adguard-dns.com/dns-query',
@@ -151,7 +178,9 @@ export const providers = {
       },
       {
         name: 'Unfiltered',
-        description: 'Nothing blocked.',
+        get description(): string {
+          return tr('Nothing blocked.');
+        },
         blocks: [],
         dnssec: true,
         doh: 'https://unfiltered.adguard-dns.com/dns-query',
@@ -162,7 +191,9 @@ export const providers = {
       },
       {
         name: 'Family',
-        description: 'Blocks ads, trackers and adult content; Safe Search where possible.',
+        get description(): string {
+          return tr('Blocks ads, trackers and adult content; Safe Search where possible.');
+        },
         blocks: ['ads', 'adult'],
         dnssec: true,
         doh: 'https://family.adguard-dns.com/dns-query',
@@ -179,7 +210,9 @@ export const providers = {
     servers: [
       {
         name: 'Standard',
-        description: 'Nothing filtered.',
+        get description(): string {
+          return tr('Nothing filtered.');
+        },
         blocks: [],
         dnssec: true,
         doh: 'https://dns.opendns.com/dns-query',
@@ -189,7 +222,9 @@ export const providers = {
       },
       {
         name: 'FamilyShield',
-        description: 'Blocks adult content, proxies and phishing sites.',
+        get description(): string {
+          return tr('Blocks adult content, proxies and phishing sites.');
+        },
         blocks: ['malware', 'adult', 'proxies'],
         dnssec: true,
         doh: 'https://familyshield.opendns.com/dns-query',
@@ -205,7 +240,9 @@ export const providers = {
     servers: [
       {
         name: 'Security Filter',
-        description: 'Blocks phishing, spam and malware domains.',
+        get description(): string {
+          return tr('Blocks phishing, spam and malware domains.');
+        },
         blocks: ['malware'],
         dnssec: false,
         doh: 'https://doh.cleanbrowsing.org/doh/security-filter/',
@@ -215,7 +252,9 @@ export const providers = {
       },
       {
         name: 'Adult Filter',
-        description: 'Blocks adult sites; Google and Bing in Safe Mode.',
+        get description(): string {
+          return tr('Blocks adult sites; Google and Bing in Safe Mode.');
+        },
         blocks: ['malware', 'adult'],
         dnssec: false,
         doh: 'https://doh.cleanbrowsing.org/doh/adult-filter/',
@@ -225,7 +264,9 @@ export const providers = {
       },
       {
         name: 'Family Filter',
-        description: 'Adult Filter, and blocks proxies, VPNs and mixed-content sites.',
+        get description(): string {
+          return tr('Adult Filter, and blocks proxies, VPNs and mixed-content sites.');
+        },
         blocks: ['malware', 'adult', 'proxies'],
         dnssec: false,
         doh: 'https://doh.cleanbrowsing.org/doh/family-filter/',
@@ -241,7 +282,9 @@ export const providers = {
     servers: [
       {
         name: 'Unfiltered',
-        description: 'Nothing blocked.',
+        get description(): string {
+          return tr('Nothing blocked.');
+        },
         blocks: [],
         dnssec: true,
         doh: 'https://freedns.controld.com/p0',
@@ -252,7 +295,9 @@ export const providers = {
       },
       {
         name: 'Malware',
-        description: 'Blocks malware.',
+        get description(): string {
+          return tr('Blocks malware.');
+        },
         blocks: ['malware'],
         dnssec: true,
         doh: 'https://freedns.controld.com/p1',
@@ -263,7 +308,9 @@ export const providers = {
       },
       {
         name: 'Malware + Ads',
-        description: 'Blocks malware, ads and tracking.',
+        get description(): string {
+          return tr('Blocks malware, ads and tracking.');
+        },
         blocks: ['malware', 'ads'],
         dnssec: true,
         doh: 'https://freedns.controld.com/p2',
@@ -274,7 +321,9 @@ export const providers = {
       },
       {
         name: 'Malware + Ads + Social',
-        description: 'Blocks malware, ads, tracking and social networks.',
+        get description(): string {
+          return tr('Blocks malware, ads, tracking and social networks.');
+        },
         blocks: ['malware', 'ads', 'social'],
         dnssec: true,
         doh: 'https://freedns.controld.com/p3',
@@ -285,7 +334,9 @@ export const providers = {
       },
       {
         name: 'Family',
-        description: 'Blocks malware, ads, tracking and adult content.',
+        get description(): string {
+          return tr('Blocks malware, ads, tracking and adult content.');
+        },
         blocks: ['malware', 'ads', 'adult'],
         dnssec: true,
         doh: 'https://freedns.controld.com/family',

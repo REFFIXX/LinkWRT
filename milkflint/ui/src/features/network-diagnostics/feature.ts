@@ -1,11 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { ActivityIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'network-diagnostics',
-  title: 'Network Diagnostics',
-  description: 'Ping, traceroute, DNS, route lookup, WAN health, and neighbors.',
+  get title(): string {
+    return tr('Network Diagnostics');
+  },
+  get description(): string {
+    return tr('Ping, traceroute, DNS, route lookup, WAN health, and neighbors.');
+  },
   icon: ActivityIcon,
   group: 'speed',
   order: 40,

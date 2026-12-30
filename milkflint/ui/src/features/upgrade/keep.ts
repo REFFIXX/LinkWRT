@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Whether an upgrade keeps the settings, to start with. Upgrading from an
 // earlier LinkWRT keeps them (the release notes say so); coming from or
 // going to another firmware starts afresh. The router's check of the image
@@ -54,20 +55,21 @@ export function keepChoice({
   addon?: boolean;
 }): KeepChoice {
   const kind = imageKind(image);
-  if (allowBackup === false) return { keep: false, allowed: false, kind, reason: 'This image can’t keep the current settings.' };
+  if (allowBackup === false)
+    return { keep: false, allowed: false, kind, reason: tr('This image can’t keep the current settings.') };
   if (addon) {
     return kind === 'openwrt' && running === 'OpenWrt'
       ? {
           keep: true,
           allowed: true,
           kind,
-          reason: 'An OpenWrt image on OpenWrt keeps your settings. LinkUI comes back by itself when the router is online.',
+          reason: tr('An OpenWrt image on OpenWrt keeps your settings. LinkUI comes back by itself when the router is online.'),
         }
       : {
           keep: false,
           allowed: true,
           kind,
-          reason: 'The file name doesn’t say that this is OpenWrt. Turn this on if you know that your settings fit.',
+          reason: tr('The file name doesn’t say that this is OpenWrt. Turn this on if you know that your settings fit.'),
         };
   }
   const fromLinkWRT = running !== undefined && OURS.test(running.trim());
@@ -78,33 +80,33 @@ export function keepChoice({
       kind,
       reason:
         running === undefined
-          ? 'Couldn’t read the router’s current firmware, so settings are erased unless you turn this on.'
-          : `The router runs ${running} now, not LinkWRT. Start the new firmware with factory settings.`,
+          ? tr('Couldn’t read the router’s current firmware, so settings are erased unless you turn this on.')
+          : tr('The router runs {0} now, not LinkWRT. Start the new firmware with factory settings.', running),
     };
   }
   switch (kind) {
     case 'milkflint':
-      return { keep: true, allowed: true, kind, reason: 'Upgrading from LinkWRT to a LinkWRT image keeps your settings.' };
+      return { keep: true, allowed: true, kind, reason: tr('Upgrading from LinkWRT to a LinkWRT image keeps your settings.') };
     case 'openwrt':
       return {
         keep: false,
         allowed: true,
         kind,
-        reason: 'LinkWRT’s settings may not suit stock OpenWrt, so it starts with factory settings.',
+        reason: tr('LinkWRT’s settings may not suit stock OpenWrt, so it starts with factory settings.'),
       };
     case 'glinet':
       return {
         keep: false,
         allowed: true,
         kind,
-        reason: 'LinkWRT’s settings may not suit GL.iNet firmware, so it starts with factory settings.',
+        reason: tr('LinkWRT’s settings may not suit GL.iNet firmware, so it starts with factory settings.'),
       };
     case 'unknown':
       return {
         keep: false,
         allowed: true,
         kind,
-        reason: 'The file name doesn’t say which firmware this is. Turn this on if it’s a LinkWRT image.',
+        reason: tr('The file name doesn’t say which firmware this is. Turn this on if it’s a LinkWRT image.'),
       };
   }
 }
@@ -112,6 +114,8 @@ export function keepChoice({
 /** What an upgrade that erases the settings leaves the router as. */
 export function erasedText(kind: ImageKind): string {
   return kind === 'glinet'
-    ? 'The router comes back with GL.iNet’s own factory settings.'
-    : 'The router comes back at http://192.168.1.1/ with no admin password and Wi-Fi off. Only a device on a cable can sign in.';
+    ? tr('The router comes back with GL.iNet’s own factory settings.')
+    : tr(
+        'The router comes back at http://192.168.1.1/ with no admin password and Wi-Fi off. Only a device on a cable can sign in.',
+      );
 }

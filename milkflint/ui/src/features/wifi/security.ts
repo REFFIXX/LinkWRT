@@ -1,11 +1,44 @@
+import { tr } from '@/lib/i18n';
 // The security modes the Wi-Fi pages offer: the stock firmware's choices
 // (OpenWrt's `encryption` values, before any '+cipher').
 export const securityOptions = [
-  { value: 'sae-mixed', label: 'WPA2-PSK/WPA3-SAE', hint: 'WPA3 where devices support it, WPA2 for the rest. Recommended.' },
-  { value: 'sae', label: 'WPA3-SAE', hint: 'Most secure. Some older devices can’t join.' },
-  { value: 'psk2', label: 'WPA2-PSK', hint: 'For devices that don’t have WPA3.' },
-  { value: 'psk-mixed', label: 'WPA/WPA2-PSK', hint: 'Only for very old devices: WPA (TKIP) is long outdated.' },
-  { value: 'none', label: 'Open', hint: 'No password: anyone nearby can join.' },
+  {
+    value: 'sae-mixed',
+    label: 'WPA2-PSK/WPA3-SAE',
+    get hint(): string {
+      return tr('WPA3 where devices support it, WPA2 for the rest. Recommended.');
+    },
+  },
+  {
+    value: 'sae',
+    label: 'WPA3-SAE',
+    get hint(): string {
+      return tr('Most secure. Some older devices can’t join.');
+    },
+  },
+  {
+    value: 'psk2',
+    label: 'WPA2-PSK',
+    get hint(): string {
+      return tr('For devices that don’t have WPA3.');
+    },
+  },
+  {
+    value: 'psk-mixed',
+    label: 'WPA/WPA2-PSK',
+    get hint(): string {
+      return tr('Only for very old devices: WPA (TKIP) is long outdated.');
+    },
+  },
+  {
+    value: 'none',
+    get label(): string {
+      return tr('Open');
+    },
+    get hint(): string {
+      return tr('No password: anyone nearby can join.');
+    },
+  },
 ] as const;
 
 /** 6 GHz allows WPA3-SAE and OWE only. WPA2 and a plain open network are rewritten or refused. */
@@ -13,12 +46,16 @@ const security6g = [
   {
     value: 'sae',
     label: 'WPA3-SAE',
-    hint: 'Leave this. 6 GHz starts with WPA3 and a password. WPA2 is not allowed on this band.',
+    get hint(): string {
+      return tr('Leave this. 6 GHz starts with WPA3 and a password. WPA2 is not allowed on this band.');
+    },
   },
   {
     value: 'owe',
     label: 'OWE',
-    hint: 'No password. Anyone nearby can join. 6 GHz uses this instead of a plain open network.',
+    get hint(): string {
+      return tr('No password. Anyone nearby can join. 6 GHz uses this instead of a plain open network.');
+    },
   },
 ] as const;
 
@@ -52,7 +89,7 @@ const saeModes: readonly string[] = ['sae', 'psk3', 'sae-mixed', 'psk3-mixed', '
  */
 export function keyError(encryption: string, key: string): string | undefined {
   if (!needsPassword(encryption) || (key.length >= 8 && key.length <= 63)) return undefined;
-  if (!/^[0-9a-fA-F]{64}$/.test(key)) return 'Use 8 to 63 characters.';
-  if (saeModes.includes(encryption)) return 'WPA3 needs 8 to 63 characters: a 64-digit hex key only works with WPA2.';
+  if (!/^[0-9a-fA-F]{64}$/.test(key)) return tr('Use 8 to 63 characters.');
+  if (saeModes.includes(encryption)) return tr('WPA3 needs 8 to 63 characters: a 64-digit hex key only works with WPA2.');
   return undefined;
 }

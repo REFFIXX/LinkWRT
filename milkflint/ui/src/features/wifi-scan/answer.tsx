@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Nearby networks page's opening answer: for each of this router's bands,
 // how crowded its channel is and where it's quietest, by the last scan; then
 // the scan itself (every band, or one) and what it costs.
@@ -16,11 +17,11 @@ import { type BandAnswer, bandAnswer, type BandState, type Block, blockLabel, ho
 import { bandLabel } from './spectrum';
 
 const stateBadge: Record<BandState, ReactElement> = {
-  off: <Badge variant="outline">Off</Badge>,
-  unscanned: <Badge variant="secondary">Not scanned</Badge>,
-  clear: <Badge variant="success">Clear</Badge>,
-  shared: <Badge variant="info">Shared</Badge>,
-  quieter: <Badge variant="warning">Quieter elsewhere</Badge>,
+  off: <Badge variant="outline">{tr('Off')}</Badge>,
+  unscanned: <Badge variant="secondary">{tr('Not scanned')}</Badge>,
+  clear: <Badge variant="success">{tr('Clear')}</Badge>,
+  shared: <Badge variant="info">{tr('Shared')}</Badge>,
+  quieter: <Badge variant="warning">{tr('Quieter elsewhere')}</Badge>,
 };
 
 const RADAR_NOTE = ' (radar channels: it listens for radar for a minute before it starts)';
@@ -49,9 +50,9 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
     return (
       <p className="text-sm text-muted-foreground">
         {radio.staOnly === true
-          ? 'This radio only joins other networks (client mode), so it can’t scan. '
-          : 'Not on air now, so it has no channel to share. '}
-        <Link>Networks &amp; Radios</Link>
+          ? tr('This radio only joins other networks (client mode), so it can’t scan. ')
+          : tr('Not on air now, so it has no channel to share. ')}
+        <Link>{tr('Networks & Radios')}</Link>
       </p>
     );
   if (a.state === 'unscanned') return <p className="text-sm text-muted-foreground">Scan it to see who shares {yours}.</p>;
@@ -64,22 +65,35 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
     <>
       <p className="text-sm">
         {a.sharing === 0
-          ? `No other network overlaps ${yours}.`
-          : `${String(a.sharing)} other network${a.sharing === 1 ? ' overlaps' : 's overlap'} ${yours}${loudest}.`}{' '}
+          ? tr('No other network overlaps {0}.', yours)
+          : tr(
+              a.sharing === 1 ? '{0} other network overlaps {1}{2}.' : '{0} other networks overlap {1}{2}.',
+              String(a.sharing),
+              yours,
+              loudest,
+            )}{' '}
         {a.sameName > 0 &&
-          `${a.sameName === a.sharing ? (a.sharing === 1 ? 'It has' : 'They have') : `${String(a.sameName)} of them ${a.sameName === 1 ? 'has' : 'have'}`} your Wi-Fi name. `}
+          tr(
+            '{0} your Wi-Fi name. ',
+            a.sameName === a.sharing
+              ? a.sharing === 1
+                ? tr('It has')
+                : tr('They have')
+              : tr('{0} of them {1}', String(a.sameName), a.sameName === 1 ? tr('has') : tr('have')),
+          )}
         <span className="text-muted-foreground">
-          {a.heard === 0 ? `Nothing else heard on ${band}.` : `${String(a.heard)} heard on ${band} in all.`}
+          {a.heard === 0 ? tr('Nothing else heard on {0}.', band) : tr('{0} heard on {1} in all.', String(a.heard), band)}
         </span>
       </p>
       {a.move !== undefined ? (
         <p className="text-sm">
-          Quieter at {radio.width} MHz: {moveLabel} {blockLabel(a.move.channels)}
-          {a.move.dfs ? RADAR_NOTE : ''}. <Link>Change it</Link>
+          {tr('Quieter at')} {radio.width} MHz: {moveLabel} {blockLabel(a.move.channels)}
+          {a.move.dfs ? RADAR_NOTE : ''}. <Link>{tr('Change it')}</Link>
           {a.move.dfs && radio.acsExcludeDfs === true && (
             <span className="block text-xs text-muted-foreground">
-              Auto leaves out radar channels now (acs_exclude_dfs=1). Pick this block yourself, or allow radar channels on
-              Networks &amp; Radios.
+              {tr(
+                'Auto leaves out radar channels now (acs_exclude_dfs=1). Pick this block yourself, or allow radar channels on Networks & Radios.',
+              )}
             </span>
           )}
         </p>
@@ -87,23 +101,27 @@ function BandText({ radio, a }: { radio: Radio; a: BandAnswer }): ReactElement {
         a.heard > 0 &&
         a.best !== undefined && (
           <p className="text-sm text-muted-foreground">
-            As quiet as anywhere on {band} at {radio.width} MHz.
+            As quiet as anywhere on {band} {tr('at')} {radio.width} MHz.
           </p>
         )
       )}
       {a.sharing > 0 && a.ranking.length > 1 && (
         <p className="text-sm text-muted-foreground">
-          The neighbors together, quietest first:{' '}
-          {a.ranking.map((r) => `${blockLabel(r.channels)} ${together(r.dbm)}`).join(' · ')}. Yours {together(a.nowDbm)}.
+          {tr('The neighbors together, quietest first:')}{' '}
+          {a.ranking.map((r) => `${blockLabel(r.channels)} ${together(r.dbm)}`).join(' · ')}
+          {tr('. Yours')} {together(a.nowDbm)}.
         </p>
       )}
       {a.heard > 0 && a.best === undefined && (
-        <p className="text-sm text-muted-foreground">No channel block at {radio.width} MHz is allowed in this country.</p>
+        <p className="text-sm text-muted-foreground">
+          No channel block at {radio.width} {tr('MHz is allowed in this country.')}
+        </p>
       )}
       {a.free !== undefined && (
         <Note tone="info" icon={<InfoIcon />} className="text-muted-foreground">
-          No other network at all on channel {blocksText(a.free.blocks)}: room for {a.free.width === 80 ? 'an' : 'a'}{' '}
-          {a.free.width} MHz network there. Yours is {radio.width} MHz, which no empty stretch here fits.
+          No other network at all on channel {blocksText(a.free.blocks)}
+          {tr(': room for')} {a.free.width === 80 ? 'an' : 'a'} {a.free.width} MHz network there. Yours is {radio.width}{' '}
+          {tr('MHz, which no empty stretch here fits.')}
         </Note>
       )}
     </>
@@ -132,7 +150,7 @@ function BandRow({
             {listening ? (
               <Badge variant="info">
                 <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden />
-                Listening
+                {tr('Listening')}
               </Badge>
             ) : (
               stateBadge[a.state]
@@ -140,7 +158,7 @@ function BandRow({
           </div>
           {a.where !== undefined && (
             <p className="text-xs text-muted-foreground tabular">
-              Yours: {a.where} · {radio.width} MHz{radio.auto ? ' · picked by Auto' : ''}
+              {tr('Yours:')} {a.where} · {radio.width} MHz{radio.auto ? tr(' · picked by Auto') : ''}
             </p>
           )}
         </div>
@@ -190,7 +208,7 @@ export function ScanAnswer({
           : `Scan ${bandLabel(scannable[0].band)}`;
   return (
     <Card className="gap-0 pb-0">
-      <CardHeading title="Your channels" description="How busy the air is where this router is, by the last scan." />
+      <CardHeading title={tr('Your channels')} description={tr('How busy the air is where this router is, by the last scan.')} />
       {radios === undefined ? (
         <div className="flex flex-col gap-3 px-5 py-4">
           <Skeleton className="h-20 rounded-lg" />
@@ -216,12 +234,12 @@ export function ScanAnswer({
                       variant="outline"
                       size="sm"
                       disabled={scanning}
-                      aria-label={`Scan ${bandLabel(r.band)} only`}
+                      aria-label={tr('Scan {0} only', bandLabel(r.band))}
                       onClick={() => {
                         onScan([r]);
                       }}
                     >
-                      Scan this band
+                      {tr('Scan this band')}
                     </Button>
                   )
                 }
@@ -241,17 +259,17 @@ export function ScanAnswer({
               }}
             >
               {scanning ? <LoaderCircleIcon className="motion-safe:animate-spin" /> : <RadarIcon />}
-              {scanning ? 'Scanning…' : all}
+              {scanning ? tr('Scanning…') : all}
             </Button>
           )}
         </div>
         {stale !== undefined && (
           <Note tone="warning" icon={<ClockIcon />}>
-            It’s been {howLong(stale)} since that scan. Networks come and go, so scan again for what’s there now.
+            {tr('It’s been')} {howLong(stale)} {tr('since that scan. Networks come and go, so scan again for what’s there now.')}
           </Note>
         )}
         <p className="text-xs text-muted-foreground">
-          Bands scan one after another. While a band scans, its devices can’t send or receive for up to a few seconds.
+          {tr('Bands scan one after another. While a band scans, its devices can’t send or receive for up to a few seconds.')}
         </p>
       </div>
     </Card>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Last 24 hours data-usage samples: a ring pruned by age (5‑minute snapshots
 // of nlbwmon's absolute per-MAC counters). The UI diffs them for windows of
 // 1 / 4 / 8 / 24 hours. Storage on the router is /tmp only (flash-safe).
@@ -151,5 +152,5 @@ export function slotValues(
 }
 
 export function spanLabel(hours: HistoryHours): string {
-  return hours === 1 ? '1 hour' : `${String(hours)} hours`;
+  return hours === 1 ? '1 hour' : tr('{0} hours', String(hours));
 }

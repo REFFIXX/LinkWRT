@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What beamforming each band runs with now, from hostapd's config for each
 // radio. OpenWrt turns on every kind the radio supports (wifi-scripts'
 // defaults); each band's More settings on Networks & Radios have switches for
@@ -44,9 +45,9 @@ const mark = (on: boolean | undefined): ReactElement | undefined => (on === unde
 
 function missing(b: Band): string | undefined {
   const bf = b.beamforming;
-  if (bf === undefined) return 'Unknown: this firmware doesn’t report it.';
-  if (!bf.running) return 'Off while this band’s network is off.';
-  return bf.he === null && bf.vht === null ? 'None: beamforming needs Wi-Fi 5 or newer.' : undefined;
+  if (bf === undefined) return tr('Unknown: this firmware doesn’t report it.');
+  if (!bf.running) return tr('Off while this band’s network is off.');
+  return bf.he === null && bf.vht === null ? tr('None: beamforming needs Wi-Fi 5 or newer.') : undefined;
 }
 
 export function BeamformingCard({ className }: { className?: string }): ReactElement | null {
@@ -58,14 +59,14 @@ export function BeamformingCard({ className }: { className?: string }): ReactEle
     <Card className={className}>
       <CardHeading
         title="Beamforming"
-        description="Aims the signal at each device for more speed and range. Devices need Wi-Fi 5 or newer to use it."
+        description={tr('Aims the signal at each device for more speed and range. Devices need Wi-Fi 5 or newer to use it.')}
         status={
           <>
-            What each band runs with now. Switch it on{' '}
+            {tr('What each band runs with now. Switch it on')}{' '}
             <a href={href('wifi')} className="font-medium link">
-              Networks &amp; Radios
+              {tr('Networks & Radios')}
             </a>
-            , under More settings.
+            {tr(', under More settings.')}
           </>
         }
       />
@@ -75,27 +76,27 @@ export function BeamformingCard({ className }: { className?: string }): ReactEle
           forms={[...bands].sort((a, b) => order.indexOf(a.band) - order.indexOf(b.band))}
           missing={missing}
           rows={[
-            { key: 'he-su', label: 'Wi-Fi 6: one device at a time', cell: (b) => mark(he(b)?.su_beamformer) },
-            { key: 'he-mu', label: 'Wi-Fi 6: several at once (MU-MIMO)', cell: (b) => mark(he(b)?.mu_beamformer) },
-            { key: 'he-rx', label: 'Wi-Fi 6: from devices to the router', cell: (b) => mark(he(b)?.su_beamformee) },
+            { key: 'he-su', label: tr('Wi-Fi 6: one device at a time'), cell: (b) => mark(he(b)?.su_beamformer) },
+            { key: 'he-mu', label: tr('Wi-Fi 6: several at once (MU-MIMO)'), cell: (b) => mark(he(b)?.mu_beamformer) },
+            { key: 'he-rx', label: tr('Wi-Fi 6: from devices to the router'), cell: (b) => mark(he(b)?.su_beamformee) },
             {
               key: 'vht-su',
-              label: 'Wi-Fi 5: one device at a time',
+              label: tr('Wi-Fi 5: one device at a time'),
               cell: (b) => {
                 const v = vht(b);
                 const antennas = v?.su_beamformer === true ? v.sounding_dimensions : undefined;
                 return v === undefined ? undefined : (
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Mark on={v.su_beamformer} />
-                    {typeof antennas === 'number' && `up to ${String(antennas)} antennas`}
+                    {typeof antennas === 'number' && tr('up to {0} antennas', String(antennas))}
                   </span>
                 );
               },
             },
-            { key: 'vht-mu', label: 'Wi-Fi 5: several at once (MU-MIMO)', cell: (b) => mark(vht(b)?.mu_beamformer) },
+            { key: 'vht-mu', label: tr('Wi-Fi 5: several at once (MU-MIMO)'), cell: (b) => mark(vht(b)?.mu_beamformer) },
             {
               key: 'vht-rx',
-              label: 'Wi-Fi 5: from devices to the router',
+              label: tr('Wi-Fi 5: from devices to the router'),
               cell: (b) => {
                 const v = vht(b);
                 return mark(v === undefined ? undefined : v.su_beamformee || v.mu_beamformee);

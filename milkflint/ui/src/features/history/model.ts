@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the History page says about a step. Plain data, so the tests check it.
 import { LOCALE } from '@/lib/locale';
 import type { SectionChange, Step } from './api';
@@ -38,9 +39,9 @@ export function configsText(configs: readonly string[]): string {
 
 /** Who made a step. `title` gives a page's title, or undefined when it is not one of ours. */
 export function stepTitle(step: Pick<Step, 'page'>, title: (id: string) => string | undefined): string {
-  if (step.page === 'history') return 'Went back in time';
-  if (step.page === 'undo') return 'Undone by the router';
-  return title(step.page) ?? 'Changed outside this page';
+  if (step.page === 'history') return tr('Went back in time');
+  if (step.page === 'undo') return tr('Undone by the router');
+  return title(step.page) ?? tr('Changed outside this page');
 }
 
 /** Steps by day, in the order they came. */
@@ -65,7 +66,7 @@ export function byDay<T extends Pick<Step, 'at'>>(steps: readonly T[], now: Date
 }
 
 export function optionText(o: SectionChange['options'][number]): string {
-  if (o.secret) return 'changed (not shown)';
+  if (o.secret) return tr('changed (not shown)');
   if (o.from === null) return o.to ?? '';
   if (o.to === null) return `was ${o.from}`;
   return `${o.from} → ${o.to}`;

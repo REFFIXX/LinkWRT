@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A device's entry in dhcp: a host section can hold just a name, and only one
 // with an address is a reservation. And what the All devices page says about
 // them: how many are online and how, and what's wrong with an edit. And a
@@ -90,7 +91,7 @@ export function placeLabel(name: string | undefined, vlanLabels?: Readonly<Recor
   const guest = /^guest(\d*)$/.exec(name);
   if (guest !== null) {
     const n = guest[1];
-    return n === undefined || n === '' ? 'Guest' : `Guest ${n}`;
+    return n === undefined || n === '' ? tr('Guest') : `Guest ${n}`;
   }
   const vlan = /^vlan(\d+)$/.exec(name);
   if (vlan?.[1] !== undefined) return `VLAN ${vlan[1]}`;
@@ -107,7 +108,7 @@ export function connectionText(
     return [d.wifi.band ?? 'Wi-Fi', d.wifi.ssid, place, d.wifi.node].filter((x) => x !== undefined && x !== '').join(' · ');
   }
   if (!d.online) return place === undefined ? 'Offline' : `Offline · ${place}`;
-  return place === undefined ? 'Wired' : `Wired · ${place}`;
+  return place === undefined ? tr('Wired') : `Wired · ${place}`;
 }
 
 /** Whether a device matches what's typed in the search: its name, address, MAC, Wi-Fi network, LAN or mesh node. */
@@ -127,7 +128,7 @@ export function matches(
 /** A name a device can have: it becomes its local name on the network, and the DNS server takes _ too. */
 export function nameError(name: string): string | undefined {
   return name !== '' && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/.test(name)
-    ? 'Only letters, digits, - and _, starting with a letter or digit. This becomes the device’s local name.'
+    ? tr('Only letters, digits, - and _, starting with a letter or digit. This becomes the device’s local name.')
     : undefined;
 }
 
@@ -158,11 +159,11 @@ export function reserveError(
   const inLocal = nets !== undefined ? inAnySubnet(ip, nets) : inSubnet(ip, data.routerIp, data.prefix);
   if (!inLocal) {
     return nets !== undefined && nets.length > 1
-      ? 'Use an address inside one of your local networks (LAN, Guest, or VLAN).'
-      : `Use an address in your network (${data.routerIp}/${String(data.prefix)}).`;
+      ? tr('Use an address inside one of your local networks (LAN, Guest, or VLAN).')
+      : tr('Use an address in your network ({0}/{1}).', data.routerIp, String(data.prefix));
   }
   const ownIp = nets?.find((s) => s.address === ip) ?? (ip === data.routerIp ? true : undefined);
-  if (ownIp !== undefined) return 'That’s the router’s own address.';
+  if (ownIp !== undefined) return tr('That’s the router’s own address.');
   const takenBy = data.devices.find((d) => d.mac !== mac && reservedIp(d.reservation) === ip);
-  return takenBy === undefined ? undefined : `Already reserved for ${takenBy.name ?? takenBy.mac}.`;
+  return takenBy === undefined ? undefined : tr('Already reserved for {0}.', takenBy.name ?? takenBy.mac);
 }

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { getInterfaces, type NetworkInterface } from '@/lib/api/network';
 import { getConfig } from '@/lib/api/uci';
@@ -82,7 +83,7 @@ export async function loadModem(): Promise<ModemData> {
 /** Start (or stop) the service that pairs with an iPhone. */
 export async function pairIphone(on: boolean): Promise<void> {
   const r = await call('milkflint.modem', 'iphone', { on }, z.object({ ok: z.boolean(), error: z.string().optional() }));
-  if (!r.ok) throw new Error(r.error ?? 'The pairing service did not start.');
+  if (!r.ok) throw new Error(r.error ?? tr('The pairing service did not start.'));
 }
 
 /** Cut the power of the USB port for 5 seconds. */

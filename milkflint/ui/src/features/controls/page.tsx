@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Fan & Lights: what is on the case of the router. Each card shows only where the router has it.
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
@@ -30,11 +31,11 @@ function LightsCard({ on, onDone }: { on: boolean; onDone: (c: Controls) => void
   const [failed, setFailed] = useState<string>();
   return (
     <Card>
-      <CardHeading title="Lights" />
+      <CardHeading title={tr('Lights')} />
       <CardContent className="flex flex-col gap-4">
         <Field
           id="controls-lights"
-          label="Lights on the router"
+          label={tr('Lights on the router')}
           {...explain('Off keeps them dark, also after a restart. They still blink while the router starts.', [
             'system.@system[0].leds_off',
           ])}
@@ -58,7 +59,8 @@ function LightsCard({ on, onDone }: { on: boolean; onDone: (c: Controls) => void
           />
         </Field>
         <p className="text-sm text-muted-foreground">
-          Dark only at night? <a href="#/schedules">Scheduled Tasks</a> can turn them off and on at set times.
+          {tr('Dark only at night?')} <a href="#/schedules">{tr('Scheduled Tasks')}</a>{' '}
+          {tr('can turn them off and on at set times.')}
         </p>
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
       </CardContent>
@@ -91,11 +93,11 @@ function SwitchCard({
   };
   return (
     <Card>
-      <CardHeading title="Switch on the side" />
+      <CardHeading title={tr('Switch on the side')} />
       <CardContent className="flex flex-col gap-4">
         <Field
           id="controls-switch"
-          label="It turns on and off"
+          label={tr('It turns on and off')}
           {...explain(
             'The router follows the switch right away, and again after each restart. Wi-Fi leaves the connection to a hotel or phone alone, and turns back on only what the switch turned off.',
             ['milkflint.controls.switch'],
@@ -113,7 +115,7 @@ function SwitchCard({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="nothing">Nothing</SelectItem>
+              <SelectItem value="nothing">{tr('Nothing')}</SelectItem>
               {ACTIONS.map((a) => (
                 <SelectItem key={a} value={a} disabled={!choices[a] && state.action !== a}>
                   {ACTION_TEXT[a].label}
@@ -134,7 +136,7 @@ function SwitchCard({
               save(state.action, !state.swap);
             }}
           >
-            Swap the two sides
+            {tr('Swap the two sides')}
           </Button>
         )}
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
@@ -164,7 +166,9 @@ export function ControlsPage(): ReactElement {
           {now.lights !== null && <LightsCard on={now.lights.on} onDone={done} />}
           {now.fan !== null && <FanCard key={now.fan.temps.join(' ')} fan={now.fan} onSaved={done} />}
           {now.switch === null && now.lights === null && now.fan === null && (
-            <p className="text-sm text-muted-foreground">This router has no fan, lights, or switch that LinkWRT can set.</p>
+            <p className="text-sm text-muted-foreground">
+              {tr('This router has no fan, lights, or switch that LinkWRT can set.')}
+            </p>
           )}
         </div>
       )}

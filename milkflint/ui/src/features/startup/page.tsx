@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Startup: init.d services (enable at boot, start order, running, Start /
 // Restart / Reload / Stop) and Local startup (/etc/rc.local), like LuCI
 // System → Startup. Stopping a critical service asks for confirmation first.
@@ -36,8 +37,18 @@ import {
 type Tab = 'services' | 'local';
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'services', label: 'Services' },
-  { id: 'local', label: 'Local Startup' },
+  {
+    id: 'services',
+    get label(): string {
+      return tr('Services');
+    },
+  },
+  {
+    id: 'local',
+    get label(): string {
+      return tr('Local Startup');
+    },
+  },
 ];
 
 const TITLE = 'Startup';
@@ -61,16 +72,19 @@ interface StartupData {
 function criticalStopHint(name: string, action: ServiceAction): string {
   const verb = action === 'disable' ? 'Disabling' : action === 'restart' ? 'Restarting' : 'Stopping';
   if (name === 'network' || name === 'firewall')
-    return `${verb} ${name} can cut this page and every device off the network until you recover over a cable or serial.`;
+    return tr('{0} {1} can cut this page and every device off the network until you recover over a cable or serial.', verb, name);
   if (name === 'uhttpd' || name === 'rpcd')
-    return `${verb} ${name} can lock you out of this web interface until the service is started again over SSH.`;
+    return tr('{0} {1} can lock you out of this web interface until the service is started again over SSH.', verb, name);
   if (name === 'dnsmasq' || name === 'odhcpd')
-    return `${verb} ${name} can break name lookups and addresses for devices on your network.`;
-  if (name === 'wpad') return `${verb} wpad turns off every Wi-Fi network until it is started again.`;
+    return tr('{0} {1} can break name lookups and addresses for devices on your network.', verb, name);
+  if (name === 'wpad') return tr('{0} wpad turns off every Wi-Fi network until it is started again.', verb);
   if (name === 'log')
-    return `${verb} log leaves the Logs page empty, and banIP and the Wi-Fi pages miss what happens, until it is started again.`;
-  if (name === 'dropbear') return `${verb} dropbear closes SSH until it is started again from the console.`;
-  return `${verb} ${name} can leave the router working only in part after the next restart.`;
+    return tr(
+      '{0} log leaves the Logs page empty, and banIP and the Wi-Fi pages miss what happens, until it is started again.',
+      verb,
+    );
+  if (name === 'dropbear') return tr('{0} dropbear closes SSH until it is started again from the console.', verb);
+  return tr('{0} {1} can leave the router working only in part after the next restart.', verb, name);
 }
 
 function ServiceActions({
@@ -116,16 +130,20 @@ function ServicesTab({
   const rows = sortServices(services);
   return (
     <Card className="pb-0">
-      <CardHeading title="Init scripts" description="Enable and disable apply from the next boot. The other actions run now." />
+      <CardHeading
+        title={tr('Init scripts')}
+        description={tr('Enable and disable apply from the next boot. The other actions run now.')}
+      />
       <CardContent className="border-t pt-4">
-        <Note tone="warning" icon={<TriangleAlertIcon />} title="Essential services">
-          Disabling or stopping network, firewall, DNS (dnsmasq / odhcpd), the web server (uhttpd), SSH (dropbear) or rpcd can
-          lock you out of the router.
+        <Note tone="warning" icon={<TriangleAlertIcon />} title={tr('Essential services')}>
+          {tr(
+            'Disabling or stopping network, firewall, DNS (dnsmasq / odhcpd), the web server (uhttpd), SSH (dropbear) or rpcd can lock you out of the router.',
+          )}
         </Note>
       </CardContent>
       {rows.length === 0 ? (
         <CardContent className="border-t py-5">
-          <p className="text-sm text-muted-foreground">No init scripts with a start priority under 100.</p>
+          <p className="text-sm text-muted-foreground">{tr('No init scripts with a start priority under 100.')}</p>
         </CardContent>
       ) : (
         <>
@@ -133,11 +151,11 @@ function ServicesTab({
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-16 pl-5">Order</TableHead>
-                  <TableHead>Service</TableHead>
-                  <TableHead className="w-24">Running</TableHead>
-                  <TableHead className="w-28">At boot</TableHead>
-                  <TableHead className="pr-5">Actions</TableHead>
+                  <TableHead className="w-16 pl-5">{tr('Order')}</TableHead>
+                  <TableHead>{tr('Service')}</TableHead>
+                  <TableHead className="w-24">{tr('Running')}</TableHead>
+                  <TableHead className="w-28">{tr('At boot')}</TableHead>
+                  <TableHead className="pr-5">{tr('Actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -150,19 +168,19 @@ function ServicesTab({
                         <span className="font-medium">{s.name}</span>
                         {isCriticalService(s.name) && (
                           <Badge variant="warning" className="ml-2">
-                            Critical
+                            {tr('Critical')}
                           </Badge>
                         )}
                       </TableCell>
                       <TableCell>
-                        {s.running ? <Badge variant="success">Yes</Badge> : <Badge variant="secondary">No</Badge>}
+                        {s.running ? <Badge variant="success">{tr('Yes')}</Badge> : <Badge variant="secondary">{tr('No')}</Badge>}
                       </TableCell>
                       <TableCell>
                         <Switch
                           checked={s.enabled}
                           disabled={rowBusy || (s.required && s.enabled)}
-                          title={s.required ? 'The router can’t start without it' : undefined}
-                          aria-label={`${s.name} at boot`}
+                          title={s.required ? tr('The router can’t start without it') : undefined}
+                          aria-label={tr('{0} at boot', s.name)}
                           onCheckedChange={(on) => {
                             onToggle(s.name, on);
                           }}
@@ -192,15 +210,19 @@ function ServicesTab({
                         {s.name}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
-                        {s.running ? <Badge variant="success">Running</Badge> : <Badge variant="secondary">Stopped</Badge>}
-                        {isCriticalService(s.name) && <Badge variant="warning">Critical</Badge>}
+                        {s.running ? (
+                          <Badge variant="success">{tr('Running')}</Badge>
+                        ) : (
+                          <Badge variant="secondary">{tr('Stopped')}</Badge>
+                        )}
+                        {isCriticalService(s.name) && <Badge variant="warning">{tr('Critical')}</Badge>}
                       </div>
                     </div>
                     <Switch
                       checked={s.enabled}
                       disabled={rowBusy || (s.required && s.enabled)}
-                      title={s.required ? 'The router can’t start without it' : undefined}
-                      aria-label={`${s.name} at boot`}
+                      title={s.required ? tr('The router can’t start without it') : undefined}
+                      aria-label={tr('{0} at boot', s.name)}
                       onCheckedChange={(on) => {
                         onToggle(s.name, on);
                       }}
@@ -220,7 +242,7 @@ function ServicesTab({
 function LocalStartupTab({ text, onChange }: { text: string; onChange: (next: string) => void }): ReactElement {
   return (
     <Card>
-      <CardHeading title="Local startup" description="Shell commands that run as root after every boot." />
+      <CardHeading title={tr('Local startup')} description={tr('Shell commands that run as root after every boot.')} />
       <CardContent className="flex flex-col gap-4">
         <Field
           id="rc-local"
@@ -238,7 +260,7 @@ function LocalStartupTab({ text, onChange }: { text: string; onChange: (next: st
             onChange={(e) => {
               onChange(e.target.value);
             }}
-            aria-label="Contents of /etc/rc.local"
+            aria-label={tr('Contents of /etc/rc.local')}
           />
         </Field>
       </CardContent>
@@ -331,11 +353,11 @@ export function StartupPage(): ReactElement {
         {tab === 'services' && actionNote !== undefined && (
           <ApplyStatus state={{ phase: 'done', nothingChanged: false, note: actionNote }} />
         )}
-        <Tabs label="Startup" prefix="startup" items={TABS} value={tab} onChange={goTo} />
+        <Tabs label={tr('Startup')} prefix="startup" items={TABS} value={tab} onChange={goTo} />
         {tab === 'services' && actionError !== undefined && (
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
-            <AlertTitle>Service action failed</AlertTitle>
+            <AlertTitle>{tr('Service action failed')}</AlertTitle>
             <AlertDescription>{actionError}</AlertDescription>
           </Alert>
         )}
@@ -386,11 +408,13 @@ export function StartupPage(): ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{confirm === undefined ? 'Confirm' : `${ACTION_LABELS[confirm.action]} ${confirm.name}?`}</DialogTitle>
+            <DialogTitle>
+              {confirm === undefined ? tr('Confirm') : `${ACTION_LABELS[confirm.action]} ${confirm.name}?`}
+            </DialogTitle>
             <DialogDescription>{confirm === undefined ? '' : criticalStopHint(confirm.name, confirm.action)}</DialogDescription>
           </DialogHeader>
-          <Note tone="destructive" icon={<TriangleAlertIcon />} title="This can lock you out">
-            Have a cable or serial console ready before you continue.
+          <Note tone="destructive" icon={<TriangleAlertIcon />} title={tr('This can lock you out')}>
+            {tr('Have a cable or serial console ready before you continue.')}
           </Note>
           <DialogFooter>
             <Button
@@ -399,7 +423,7 @@ export function StartupPage(): ReactElement {
                 setConfirm(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -408,7 +432,7 @@ export function StartupPage(): ReactElement {
                 if (confirm !== undefined) void runAction(confirm.name, confirm.action);
               }}
             >
-              {confirm === undefined ? 'Confirm' : ACTION_LABELS[confirm.action]}
+              {confirm === undefined ? tr('Confirm') : ACTION_LABELS[confirm.action]}
             </Button>
           </DialogFooter>
         </DialogContent>

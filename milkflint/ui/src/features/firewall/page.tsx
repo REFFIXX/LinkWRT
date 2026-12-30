@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The Firewall page: OpenWrt's firewall (fw4) as traffic rules and zones,
 // covering what LuCI's firewall pages do apart from port forwards, which
 // have a page of their own. It opens on the answer (what the internet can
@@ -28,8 +29,18 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 type Tab = 'rules' | 'zones';
 
 const tabs: readonly { id: Tab; label: string }[] = [
-  { id: 'rules', label: 'Rules' },
-  { id: 'zones', label: 'Zones' },
+  {
+    id: 'rules',
+    get label(): string {
+      return tr('Rules');
+    },
+  },
+  {
+    id: 'zones',
+    get label(): string {
+      return tr('Zones');
+    },
+  },
 ];
 
 function subPath(): string {
@@ -80,8 +91,8 @@ export function FirewallPage(): ReactElement {
     <>
       <PageHeader
         title="Firewall"
-        description="What may reach the router and your devices, and what they may reach."
-        actions={<GoLink href={href('firewall-log')}>Firewall log</GoLink>}
+        description={tr('What may reach the router and your devices, and what they may reach.')}
+        actions={<GoLink href={href('firewall-log')}>{tr('Firewall log')}</GoLink>}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
@@ -96,11 +107,16 @@ export function FirewallPage(): ReactElement {
               <FirewallAnswer data={data} upnp={mappings.data?.length ?? 0} />
               <TryCard data={data} />
               <p className="text-sm text-muted-foreground">
-                Opening a port for a game or a camera?{' '}
-                <a href={href('port-forwards')} className="inline-flex items-center gap-0.5 font-medium link underline-offset-4">
-                  Port Forwards
-                  <ChevronRightIcon className="size-4" />
-                </a>
+                {trNodes(
+                  'Opening a port for a game or a camera? {0}',
+                  <a
+                    href={href('port-forwards')}
+                    className="inline-flex items-center gap-0.5 font-medium link underline-offset-4"
+                  >
+                    {tr('Port Forwards')}
+                    <ChevronRightIcon className="size-4" />
+                  </a>,
+                )}
               </p>
               <Tabs label="Firewall" prefix="fw" items={tabs} value={tab} onChange={goTo} className="mt-2" />
               {/* every tab stays mounted, so unsaved zone edits survive a look at another tab */}

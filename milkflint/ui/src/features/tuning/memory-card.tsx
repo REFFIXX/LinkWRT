@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Compressed memory (OpenWrt's zram-swap), for a small router with LinkUI. The
 // package has it all: it starts by itself, with half of the memory as its limit.
 import type { ReactElement } from 'react';
@@ -34,15 +35,15 @@ export function MemoryCard({
   return (
     <Card>
       <CardHeading
-        title="Compressed memory"
-        action={<Badge variant="success">On</Badge>}
-        description="Packs what the router seldom uses, so more fits in its memory. Writes nothing to the flash."
+        title={tr('Compressed memory')}
+        action={<Badge variant="success">{tr('On')}</Badge>}
+        description={tr('Packs what the router seldom uses, so more fits in its memory. Writes nothing to the flash.')}
         status={`${String(m.zram_used)} of ${String(m.zram)} MB in use.`}
       />
       <CardContent className="pt-3 text-sm text-muted-foreground">
-        To take it away, remove <span className="font-mono">zram-swap</span> on{' '}
+        {tr('To take it away, remove')} <span className="font-mono">zram-swap</span> {tr('on')}{' '}
         <a href={href('packages')} className="font-medium link">
-          Software &amp; Packages
+          {tr('Software & Packages')}
         </a>
         .
       </CardContent>

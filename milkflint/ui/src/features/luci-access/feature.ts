@@ -1,11 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { AppWindowIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'luci-access',
-  title: 'LuCI Access',
-  description: 'Open LuCI and third-party LuCI apps.',
+  get title(): string {
+    return tr('LuCI Access');
+  },
+  get description(): string {
+    return tr('Open LuCI and third-party LuCI apps.');
+  },
   icon: AppWindowIcon,
   group: 'advanced',
   order: 30,

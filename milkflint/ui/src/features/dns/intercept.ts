@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The DNS page's "catch devices with their own DNS": a port forward (fw4
 // redirect) that sends DNS from a zone's devices to the router, whatever
 // server they asked. fw4 takes one source zone per redirect, so there's one
@@ -29,7 +30,7 @@ export function interceptSection(zone: InterceptZone): string {
 
 /** What the DNS page calls a zone: the home network, Guest network 2, Remote access, VLAN 44. */
 export function interceptPlace(zone: InterceptZone): string {
-  if (zone === 'lan') return 'the home network';
+  if (zone === 'lan') return tr('the home network');
   if (zone === SERVER) return 'Remote access';
   if (/^vlan\d{1,4}$/.test(zone)) return `VLAN ${zone.slice(4)}`;
   return isGuestNetwork(zone) ? defaultGuestLabel(zone) : zone;

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { RadioTowerIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
@@ -12,14 +13,14 @@ export function RouterOnly({ feature }: { feature: Feature }): ReactElement {
       <PageHeader title={feature.title} description={feature.description} />
       <Alert variant="info">
         <RadioTowerIcon />
-        <AlertTitle>Not in access point mode</AlertTitle>
+        <AlertTitle>{tr('Not in access point mode')}</AlertTitle>
         <AlertDescription>
           <span>
-            Handled by your main router in access point mode. Switch back under{' '}
+            {tr('Handled by your main router in access point mode. Switch back under')}{' '}
             <a href={href('mode')} className="font-medium text-foreground underline underline-offset-2">
-              Operating Mode
+              {tr('Operating Mode')}
             </a>{' '}
-            to manage it here.
+            {tr('to manage it here.')}
           </span>
         </AlertDescription>
       </Alert>

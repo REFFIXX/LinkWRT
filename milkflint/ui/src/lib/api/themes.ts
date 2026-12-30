@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The theme every device shows and the custom themes, kept on the router
 // (source/feed/milkflint-ui/files/features/themes/rpcd.uc).
 import { z } from 'zod';
@@ -13,5 +14,5 @@ const saveReply = z.union([z.object({ saved: z.literal(true) }), z.object({ erro
 /** Replaces what the router keeps. */
 export async function setThemeSettings(settings: ThemeSettings): Promise<void> {
   const reply = await call('milkflint.themes', 'set', { theme: settings.theme ?? '', custom: settings.custom }, saveReply);
-  if ('error' in reply) throw new Error(`The router didn’t save the themes (${reply.error}).`);
+  if ('error' in reply) throw new Error(tr('The router didn’t save the themes ({0}).', reply.error));
 }

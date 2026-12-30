@@ -1,3 +1,4 @@
+import { trNodes, tr } from '@/lib/i18n';
 import type { ReactElement } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { formatBitrate, formatNumber, formatPercent } from '@/lib/format';
@@ -21,25 +22,28 @@ function Direction({ c, short, all }: { c: CakeDirection; short: boolean; all: b
           {name}
         </span>
         <span className="text-xs text-muted-foreground tabular">
-          {c.rate === undefined ? '—' : formatBitrate(c.rate)} of{' '}
-          {c.bandwidth === undefined ? 'no limit' : formatBitrate(c.bandwidth)}
-          {c.bandwidth !== undefined && ` · ${formatPercent(use)}`}
+          {trNodes(
+            '{0} of {1}{2}',
+            c.rate === undefined ? '—' : formatBitrate(c.rate),
+            c.bandwidth === undefined ? tr('no limit') : formatBitrate(c.bandwidth),
+            c.bandwidth !== undefined && ` · ${formatPercent(use)}`,
+          )}
         </span>
       </div>
       <Progress
         value={use * 100}
-        aria-label={`${name}, share of its limit`}
+        aria-label={tr('{0}, share of its limit', name)}
         indicatorClassName={use >= SHAPING_BUSY ? 'bg-warning' : c.download ? 'bg-chart-2' : 'bg-chart-1'}
       />
       {!short && (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 @md:grid-cols-4">
-          <Figure fit={1} label="Average delay" value={delayMs(c.avgDelayUs)} />
-          <Figure fit={1} label="Peak delay" value={delayMs(c.peakDelayUs)} />
+          <Figure fit={1} label={tr('Average delay')} value={delayMs(c.avgDelayUs)} />
+          <Figure fit={1} label={tr('Peak delay')} value={delayMs(c.peakDelayUs)} />
           {/* two columns wide: drops and flows too (in one, both directions' delays fit, and the same for each) */}
           {all && (
             <>
-              <Figure fit={2} label="Drops / ECN marks" value={`${formatNumber(c.drops)} / ${formatNumber(c.ecnMarks)}`} />
-              <Figure fit={2} label="Flows" value={formatNumber(c.flows)} />
+              <Figure fit={2} label={tr('Drops / ECN marks')} value={`${formatNumber(c.drops)} / ${formatNumber(c.ecnMarks)}`} />
+              <Figure fit={2} label={tr('Flows')} value={formatNumber(c.flows)} />
             </>
           )}
         </dl>
@@ -56,8 +60,8 @@ export function SqmCard({ d, ap }: { d: Dashboard; ap: boolean }): ReactElement 
   if (ap) {
     return (
       <Widget>
-        <OffNote action={<WidgetLink href={href('mode')}>Operating Mode</WidgetLink>}>
-          In access point mode your main router shapes the internet connection.
+        <OffNote action={<WidgetLink href={href('mode')}>{tr('Operating Mode')}</WidgetLink>}>
+          {tr('In access point mode your main router shapes the internet connection.')}
         </OffNote>
       </Widget>
     );
@@ -67,23 +71,23 @@ export function SqmCard({ d, ap }: { d: Dashboard; ap: boolean }): ReactElement 
       <Widget
         aside={
           <>
-            <StateBadge tone="off">Off</StateBadge>
-            <WidgetLink href={href('sqm')}>Set up</WidgetLink>
+            <StateBadge tone="off">{tr('Off')}</StateBadge>
+            <WidgetLink href={href('sqm')}>{tr('Set up')}</WidgetLink>
           </>
         }
       >
         <div className="flex flex-1 flex-col justify-center px-5 text-sm">
-          <p className="text-muted-foreground">Traffic shaping is off. CAKE keeps latency low under load.</p>
+          <p className="text-muted-foreground">{tr('Traffic shaping is off. CAKE keeps latency low under load.')}</p>
         </div>
       </Widget>
     );
   }
   return (
     <Widget
-      description="CAKE live"
+      description={tr('CAKE live')}
       aside={
         <>
-          <StateBadge tone="success">On</StateBadge>
+          <StateBadge tone="success">{tr('On')}</StateBadge>
           <WidgetLink href={href('sqm')}>Details</WidgetLink>
         </>
       }
@@ -95,7 +99,10 @@ export function SqmCard({ d, ap }: { d: Dashboard; ap: boolean }): ReactElement 
         ))}
         {short && (
           <p data-fit className="truncate text-xs text-muted-foreground tabular">
-            Average delay {d.cake.map((c) => `${delayMs(c.avgDelayUs)} ${c.download ? 'down' : 'up'}`).join(' · ')}
+            {trNodes(
+              'Average delay {0}',
+              d.cake.map((c) => `${delayMs(c.avgDelayUs)} ${c.download ? tr('down') : tr('up')}`).join(' · '),
+            )}
           </p>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Target Wake Time (802.11ax): a device and the router agree the times it wakes,
 // and it sleeps in between. The device asks and chooses; the settings say whether
 // the radio offers it (wireless' he_twt_responder, which restarts the radio) and
@@ -48,13 +49,15 @@ export const TWT_PRESET_LABELS: Record<TwtPreset | 'custom', string> = {
 export function twtPresetHint(preset: TwtPreset | 'custom'): string {
   switch (preset) {
     case 'balanced':
-      return 'Devices choose their own schedule, sleeping up to a minute at a time.';
+      return tr('Devices choose their own schedule, sleeping up to a minute at a time.');
     case 'responsive':
-      return 'Devices wake at least once a second, so nothing waits long for them.';
+      return tr('Devices wake at least once a second, so nothing waits long for them.');
     case 'battery':
-      return 'Devices may sleep up to 4 minutes at a time. Anything sent to them waits that long. A group key change can drop a device that sleeps through it. It joins again by itself.';
+      return tr(
+        'Devices may sleep up to 4 minutes at a time. Anything sent to them waits that long. A group key change can drop a device that sleeps through it. It joins again by itself.',
+      );
     case 'custom':
-      return 'Your own limits. They apply only to new requests. Existing agreements stay until they end.';
+      return tr('Your own limits. They apply only to new requests. Existing agreements stay until they end.');
   }
 }
 
@@ -72,17 +75,19 @@ export const TWT_TRIGGER_LABELS: Record<TwtTrigger, string> = {
 export function twtTriggerHint(trigger: TwtTrigger): string {
   switch (trigger) {
     case 'allow':
-      return 'The device sends when the router asks, during its wake times. Many devices ask for these schedules.';
+      return tr('The device sends when the router asks, during its wake times. Many devices ask for these schedules.');
     case 'never':
-      return 'A device that asks for one is offered a schedule without. Try this if a device has trouble sending on a schedule.';
+      return tr(
+        'A device that asks for one is offered a schedule without. Try this if a device has trouble sending on a schedule.',
+      );
   }
 }
 
 export function twtIntervalLabel(ms: number): string {
-  if (ms === 0) return 'No limit';
+  if (ms === 0) return tr('No limit');
   if (ms < 1_000) return `${String(ms)} ms`;
   if (ms < 60_000) return `${String(ms / 1_000)} s`;
-  return `${String(ms / 60_000)} min`;
+  return tr('{0} min', String(ms / 60_000));
 }
 
 /** The driver's 256 us units, as the page shows them */
@@ -174,6 +179,6 @@ export function twtScheduleLabel(intervalUs: number, wakeUs: number): string {
       ? `${String(Math.round(ms))} ms`
       : ms < 60_000
         ? `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`
-        : `${(ms / 60_000).toFixed(1)} min`;
-  return `Sleeps ${part(sleep)}, awake ${part(wakeUs / 1000)}`;
+        : tr('{0} min', (ms / 60_000).toFixed(1));
+  return tr('Sleeps {0}, awake {1}', part(sleep), part(wakeUs / 1000));
 }

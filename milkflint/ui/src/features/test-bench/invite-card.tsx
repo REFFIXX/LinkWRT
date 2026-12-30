@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { CheckIcon, CopyIcon, RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
@@ -42,11 +43,11 @@ export function InviteCard({
   return (
     <Card>
       <CardHeading
-        title="Add a device"
-        description="Scan the QR code with the device’s camera, or type the code on the router’s sign-in page"
+        title={tr('Add a device')}
+        description={tr('Scan the QR code with the device’s camera, or type the code on the router’s sign-in page')}
       />
       <CardContent className="flex flex-col items-center gap-4">
-        <QrCode text={url} label="QR code to join the bench" className="size-44 rounded-lg border sm:size-52" />
+        <QrCode text={url} label={tr('QR code to join the bench')} className="size-44 rounded-lg border sm:size-52" />
         <div className="flex flex-col items-center gap-1">
           <span className="text-xs text-muted-foreground">Code</span>
           <span
@@ -58,13 +59,13 @@ export function InviteCard({
         </div>
         {codeDisabled && (
           <Note tone="warning" icon={<TriangleAlertIcon />} className="w-full">
-            Too many wrong codes were tried, so this code no longer works. The QR code still does.
+            {tr('Too many wrong codes were tried, so this code no longer works. The QR code still does.')}
           </Note>
         )}
         <div className="flex w-full min-w-0 items-center gap-2">
           <input
             readOnly
-            aria-label="Join link"
+            aria-label={tr('Join link')}
             value={url}
             onFocus={(e) => {
               e.target.select();
@@ -85,7 +86,7 @@ export function InviteCard({
                 });
               }}
             >
-              {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy'}
+              {copied ? <CheckIcon /> : <CopyIcon />} {copied ? tr('Copied') : tr('Copy')}
             </Button>
           )}
         </div>
@@ -98,7 +99,7 @@ export function InviteCard({
             onClick={() => void renew()}
             className="text-muted-foreground"
           >
-            <RefreshCwIcon /> New code
+            <RefreshCwIcon /> {tr('New code')}
           </Button>
         )}
         {error !== undefined && <p className="text-xs text-destructive">{error}</p>}

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The bands' settings as one table: a setting a row, a band a column, so a
 // name and its explanation are there once and the bands read across. In a
 // narrow card each row lists its bands under each other instead.
@@ -142,9 +143,9 @@ export function BandTable<T extends Band>({
 /** A yes or a no that is only read */
 export function Mark({ on }: { on: boolean }): ReactElement {
   return on ? (
-    <CheckIcon role="img" aria-label="Yes" className="size-4 text-success" />
+    <CheckIcon role="img" aria-label={tr('Yes')} className="size-4 text-success" />
   ) : (
-    <MinusIcon role="img" aria-label="No" className="size-4 text-muted-foreground" />
+    <MinusIcon role="img" aria-label={tr('No')} className="size-4 text-muted-foreground" />
   );
 }
 

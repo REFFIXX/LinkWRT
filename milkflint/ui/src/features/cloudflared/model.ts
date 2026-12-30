@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the Cloudflare Tunnel page makes of the text a person pastes, and of
 // the lines cloudflared writes when it cannot connect.
 import { z } from 'zod';
@@ -10,13 +11,13 @@ export function phaseText(state: TunnelState): string {
     case 'off':
       return 'Off';
     case 'starting':
-      return 'Connecting';
+      return tr('Connecting');
     case 'connected':
-      return 'Connected';
+      return tr('Connected');
     case 'failing':
-      return 'Cannot connect';
+      return tr('Cannot connect');
     case 'stopped':
-      return 'Not running';
+      return tr('Not running');
   }
 }
 
@@ -40,9 +41,11 @@ export function errorText(line: string): string {
 /** What to do about an error, for the two causes a person can fix here. */
 export function errorAdvice(line: string): string | undefined {
   if (/failed to get tunnel|unauthorized|invalid tunnel secret|tunnel not found/i.test(line))
-    return 'Cloudflare does not accept this token. The tunnel was deleted, or its token was replaced. Copy the token again from the Cloudflare dashboard.';
+    return tr(
+      'Cloudflare does not accept this token. The tunnel was deleted, or its token was replaced. Copy the token again from the Cloudflare dashboard.',
+    );
   if (/lookup .*argotunnel\.com|network is unreachable|no such host/i.test(line))
-    return 'The router could not find Cloudflare. Check that its internet connection and its DNS work.';
+    return tr('The router could not find Cloudflare. Check that its internet connection and its DNS work.');
   return undefined;
 }
 
@@ -97,22 +100,24 @@ export type Refusal = (typeof refusals)[number];
 export function refusalText(refused: Exclude<Refusal, ''>): string {
   switch (refused) {
     case 'missing':
-      return 'Install cloudflared first.';
+      return tr('Install cloudflared first.');
     case 'no_token':
-      return 'Save a tunnel token first.';
+      return tr('Save a tunnel token first.');
     case 'bad_token':
-      return 'That is not a tunnel token. Copy it again from the Cloudflare dashboard.';
+      return tr('That is not a tunnel token. Copy it again from the Cloudflare dashboard.');
     case 'write':
-      return 'The router could not save the change. Its storage may be full.';
+      return tr('The router could not save the change. Its storage may be full.');
     case 'incomplete':
-      return 'Fill in and save the settings first.';
+      return tr('Fill in and save the settings first.');
     case 'bad_team':
-      return 'That is not a team domain. It looks like your-team.cloudflareaccess.com.';
+      return tr('That is not a team domain. It looks like your-team.cloudflareaccess.com.');
     case 'bad_aud':
-      return 'That is not an AUD tag. It has 64 characters, 0 to 9 and a to f.';
+      return tr('That is not an AUD tag. It has 64 characters, 0 to 9 and a to f.');
     case 'bad_email':
-      return 'Enter one to 32 email addresses, separated by commas.';
+      return tr('Enter one to 32 email addresses, separated by commas.');
     case 'no_keys':
-      return 'Cloudflare has no keys for this team. Check the team domain and the router’s internet connection. Nothing was saved.';
+      return tr(
+        'Cloudflare has no keys for this team. Check the team domain and the router’s internet connection. Nothing was saved.',
+      );
   }
 }

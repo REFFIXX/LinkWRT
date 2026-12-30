@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What a device-to-device connection saw, in words a report can show: the
 // candidates each side offered (by kind, never their addresses, so a
 // report holds no public IPs), how far ICE and DTLS got, and, when no
@@ -128,7 +129,7 @@ export const candidateText = (key: string): string => `${protocolOf(key).toUpper
 /** "UDP, host (LAN) to peer-reflexive": a path in ICE's terms. */
 export function pathText(path: LinkDiag['path']): string {
   if (path === null) return '';
-  return `${protocolOf(path.local).toUpperCase()}, ${endText(path.local)} to ${endText(path.remote)}`;
+  return tr('{0}, {1} to {2}', protocolOf(path.local).toUpperCase(), endText(path.local), endText(path.remote));
 }
 
 /** Whether a path keeps to the home network (no VPN, no public address). */

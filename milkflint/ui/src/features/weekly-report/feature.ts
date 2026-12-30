@@ -1,11 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { CalendarDaysIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'weekly-report',
-  title: 'Weekly Report',
-  description: 'Data used, outages, blocked threats and Wi-Fi health, week by week.',
+  get title(): string {
+    return tr('Weekly Report');
+  },
+  get description(): string {
+    return tr('Data used, outages, blocked threats and Wi-Fi health, week by week.');
+  },
   icon: CalendarDaysIcon,
   group: 'devices',
   order: 40,

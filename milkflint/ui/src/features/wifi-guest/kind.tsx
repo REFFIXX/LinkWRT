@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What a new guest network is for: visitors, or smart-home devices. The
 // choice sets what it starts with; after that, everything is a setting.
 import { HousePlugIcon, type LucideIcon, UsersIcon } from 'lucide-react';
@@ -9,14 +10,22 @@ const choices: { kind: Kind; icon: LucideIcon; title: string; text: string }[] =
   {
     kind: 'visitors',
     icon: UsersIcon,
-    title: 'For visitors',
-    text: 'Their phones and laptops, on both bands, kept apart from each other.',
+    get title(): string {
+      return tr('For visitors');
+    },
+    get text(): string {
+      return tr('Their phones and laptops, on both bands, kept apart from each other.');
+    },
   },
   {
     kind: 'devices',
     icon: HousePlugIcon,
-    title: 'For smart-home devices',
-    text: 'Plugs, bulbs, cameras and speakers: 2.4 GHz and WPA2, which most of them need, away from your computers.',
+    get title(): string {
+      return tr('For smart-home devices');
+    },
+    get text(): string {
+      return tr('Plugs, bulbs, cameras and speakers: 2.4 GHz and WPA2, which most of them need, away from your computers.');
+    },
   },
 ];
 

@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Remote access: a WireGuard server on the router (wg_in) that phones and
 // laptops connect to from anywhere. It opens on the answer (on or off, the
 // devices and when each last connected, and whether the internet can reach
@@ -79,12 +80,12 @@ function peerState(
   now: number,
   running: boolean,
 ): { tone: Tone; text: string; from?: string } {
-  if (!running) return { tone: 'off', text: 'WireGuard is off' };
-  if (!peer.enabled || status === undefined) return { tone: 'paused', text: 'Paused' };
-  if (status.latest_handshake === 0) return { tone: 'never', text: 'Never connected yet' };
+  if (!running) return { tone: 'off', text: tr('WireGuard is off') };
+  if (!peer.enabled || status === undefined) return { tone: 'paused', text: tr('Paused') };
+  if (status.latest_handshake === 0) return { tone: 'never', text: tr('Never connected yet') };
   const from = status.endpoint === null ? undefined : status.endpoint.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
-  if (isConnected(status, now)) return { tone: 'connected', text: 'Connected', ...(from === undefined ? {} : { from }) };
-  return { tone: 'seen', text: `Last connected ${formatDuration(now - status.latest_handshake)} ago` };
+  if (isConnected(status, now)) return { tone: 'connected', text: tr('Connected'), ...(from === undefined ? {} : { from }) };
+  return { tone: 'seen', text: tr('Last connected {0} ago', formatDuration(now - status.latest_handshake)) };
 }
 
 function StateBadge({ tone, text }: { tone: Tone; text: string }): ReactElement {
@@ -114,24 +115,24 @@ function Devices({
   const add = (
     <Button variant="outline" size="sm" onClick={onAdd}>
       <PlusIcon />
-      Add a device
+      {tr('Add a device')}
     </Button>
   );
   return (
     <Card className="pb-0">
       <CardHeading
-        title="Devices"
+        title={tr('Devices')}
         description={
           rows.length === 0
-            ? 'Each phone or laptop that connects has its own keys.'
-            : 'Each device has its own keys. Open one for its QR code and config file.'
+            ? tr('Each phone or laptop that connects has its own keys.')
+            : tr('Each device has its own keys. Open one for its QR code and config file.')
         }
         action={add}
       />
       {rows.length === 0 ? (
         <CardContent className="border-t py-5">
           <p className="text-sm text-muted-foreground">
-            No device is set up. Add one, save, then scan its QR code in the WireGuard app.
+            {tr('No device is set up. Add one, save, then scan its QR code in the WireGuard app.')}
           </p>
         </CardContent>
       ) : (
@@ -141,19 +142,19 @@ function Devices({
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
                   <th scope="col" className="py-2.5 pr-3 pl-5 font-medium">
-                    Device
+                    {tr('Device')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-medium">
-                    Address
+                    {tr('Address')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-medium">
-                    Now
+                    {tr('Now')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-medium">
-                    Carried
+                    {tr('Carried')}
                   </th>
                   <th scope="col" className="py-2.5 pr-5 pl-3">
-                    <span className="sr-only">Open</span>
+                    <span className="sr-only">{tr('Open')}</span>
                   </th>
                 </tr>
               </thead>
@@ -178,7 +179,7 @@ function Devices({
                         <StateBadge tone={state.tone} text={state.text} />
                         {state.from !== undefined && (
                           <span className="text-xs text-muted-foreground">
-                            from <span className="font-mono">{state.from}</span>
+                            {trNodes('from {0}', <span className="font-mono">{state.from}</span>)}
                           </span>
                         )}
                       </span>
@@ -194,7 +195,7 @@ function Devices({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Open ${peerLabel(peer)}`}
+                        aria-label={tr('Open {0}', peerLabel(peer))}
                         onClick={(e) => {
                           e.stopPropagation();
                           onOpen(peer.section);
@@ -259,17 +260,21 @@ function DeviceConfig({ peer, form, data }: { peer: PeerForm; form: ServerForm; 
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         {isDisguised(form.disguise)
-          ? 'In the AmneziaWG app (App Store, Google Play, amnezia.org for computers), not the WireGuard app, add a tunnel, then scan this code or import the file.'
-          : 'In the WireGuard app (App Store, Google Play, wireguard.com for computers), add a tunnel, then scan this code or import the file.'}{' '}
-        It holds the device’s own key, so use it on that device only.
+          ? tr(
+              'In the AmneziaWG app (App Store, Google Play, amnezia.org for computers), not the WireGuard app, add a tunnel, then scan this code or import the file.',
+            )
+          : tr(
+              'In the WireGuard app (App Store, Google Play, wireguard.com for computers), add a tunnel, then scan this code or import the file.',
+            )}{' '}
+        {tr('It holds the device’s own key, so use it on that device only.')}
       </p>
       <Field
         id="conf-everything"
-        label="Send all its traffic through home"
+        label={tr('Send all its traffic through home')}
         hint={
           everything
-            ? 'Everything goes through your connection, so any Wi-Fi is safe.'
-            : 'Only home network traffic goes through. The rest leaves where the device is.'
+            ? tr('Everything goes through your connection, so any Wi-Fi is safe.')
+            : tr('Only home network traffic goes through. The rest leaves where the device is.')
         }
       >
         <Switch id="conf-everything" checked={everything} onCheckedChange={setEverything} />
@@ -277,15 +282,19 @@ function DeviceConfig({ peer, form, data }: { peer: PeerForm; form: ServerForm; 
       {conf === undefined ? (
         <Note tone="warning" icon={<TriangleAlertIcon />}>
           {peer.privateKey === ''
-            ? 'It was set up elsewhere with only its public key, so this page can’t make its config. The device itself has it.'
-            : 'Devices have no address to connect to yet, because the internet port has none. Set one under “Address devices connect to”.'}
+            ? tr(
+                'It was set up elsewhere with only its public key, so this page can’t make its config. The device itself has it.',
+              )
+            : tr(
+                'Devices have no address to connect to yet, because the internet port has none. Set one under “Address devices connect to”.',
+              )}
         </Note>
       ) : (
         <>
           <div className="flex justify-center">
             <QrCode
               text={conf}
-              label={`QR code with the WireGuard config for ${peerLabel(peer)}`}
+              label={tr('QR code with the WireGuard config for {0}', peerLabel(peer))}
               className="size-64 max-w-full rounded-lg border"
             />
           </div>
@@ -331,15 +340,15 @@ function DeviceSheet({
   const connect = (
     <section className={cn('flex flex-col gap-3', !canShow && 'border-t pt-4')} aria-labelledby={`${at}-conf`}>
       <h3 id={`${at}-conf`} className="text-sm font-semibold">
-        Connect it
+        {tr('Connect it')}
       </h3>
       {canShow ? (
         <DeviceConfig peer={peer} form={saved} data={data} />
       ) : (
         <Note tone="info" icon={<QrCodeIcon />}>
           {!saved.enabled && saved.peers.some((p) => p.section === peer.section)
-            ? 'Its QR code and config file show here while WireGuard is on.'
-            : 'Save the settings to see its QR code and config file here.'}
+            ? tr('Its QR code and config file show here while WireGuard is on.')
+            : tr('Save the settings to see its QR code and config file here.')}
         </Note>
       )}
     </section>
@@ -352,9 +361,7 @@ function DeviceSheet({
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             {state.text}
             {state.from !== undefined && (
-              <span className="text-xs">
-                from <span className="font-mono">{state.from}</span>
-              </span>
+              <span className="text-xs">{trNodes('from {0}', <span className="font-mono">{state.from}</span>)}</span>
             )}
             {row?.status !== undefined && row.status.latest_handshake > 0 && (
               <Traffic down={row.status.tx_bytes} up={row.status.rx_bytes} />
@@ -369,16 +376,16 @@ function DeviceSheet({
           onClick={onRemove}
         >
           <Trash2Icon />
-          Remove
+          {tr('Remove')}
         </Button>
       }
-      actions={<Button onClick={onClose}>Done</Button>}
+      actions={<Button onClick={onClose}>{tr('Done')}</Button>}
       onClose={onClose}
     >
       <div className="flex flex-col gap-6 px-6 py-4">
         {canShow && connect}
         <div className={cn('divide-y', canShow && 'border-t')}>
-          <Field id={`${at}-name`} label="Name" hint="The name on this page." error={errors[`${at}-name`]}>
+          <Field id={`${at}-name`} label="Name" hint={tr('The name on this page.')} error={errors[`${at}-name`]}>
             <Input
               id={`${at}-name`}
               value={peer.name}
@@ -392,8 +399,8 @@ function DeviceSheet({
           </Field>
           <Field
             id={`${at}-enabled`}
-            label="May connect"
-            hint="Off pauses the device. Its key stops working until you turn it back on."
+            label={tr('May connect')}
+            hint={tr('Off pauses the device. Its key stops working until you turn it back on.')}
           >
             <Switch
               id={`${at}-enabled`}
@@ -405,13 +412,16 @@ function DeviceSheet({
           </Field>
           <Field
             id={`${at}-ip`}
-            label="Address in the tunnel"
+            label={tr('Address in the tunnel')}
             status={`In ${subnetOf(form.address, form.prefix)}.`}
             why={
               <>
-                Its <span className="font-mono">allowed_ips</span> on peer <span className="font-mono">{peer.section}</span> of{' '}
-                {SERVER}
-                {peer.otherIps.length > 0 ? `, with ${peer.otherIps.join(', ')} retained from the existing configuration` : ''}.
+                {tr('Its')} <span className="font-mono">allowed_ips</span> {tr('on peer')}{' '}
+                <span className="font-mono">{peer.section}</span> {tr('of')} {SERVER}
+                {peer.otherIps.length > 0
+                  ? tr(', with {0} retained from the existing configuration', peer.otherIps.join(', '))
+                  : ''}
+                .
               </>
             }
             error={errors[`${at}-ip`]}
@@ -432,14 +442,14 @@ function DeviceSheet({
           </Field>
           <Field
             id={`${at}-psk`}
-            label="Pre-shared key"
-            hint="Optional. Leave it empty for no pre-shared key. The QR code and config file use the key entered here."
+            label={tr('Pre-shared key')}
+            hint={tr('Optional. Leave it empty for no pre-shared key. The QR code and config file use the key entered here.')}
             error={errors[`${at}-psk`]}
           >
             <Input
               id={`${at}-psk`}
               value={peer.presharedKey}
-              placeholder="None"
+              placeholder={tr('None')}
               spellCheck={false}
               autoComplete="off"
               aria-invalid={errors[`${at}-psk`] !== undefined}
@@ -451,8 +461,8 @@ function DeviceSheet({
           </Field>
           <Field
             id={`${at}-dns`}
-            label="DNS server"
-            hint="Only for this device. Leave it empty for the one under Settings."
+            label={tr('DNS server')}
+            hint={tr('Only for this device. Leave it empty for the one under Settings.')}
             error={errors[`${at}-dns`]}
           >
             <Input
@@ -496,23 +506,25 @@ function AddSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (name: strin
   };
   return (
     <EditorSheet
-      title="Add a device"
-      description="Each phone or laptop gets its own keys, so you can pause or remove one without touching the others. Its QR code shows after you save."
+      title={tr('Add a device')}
+      description={tr(
+        'Each phone or laptop gets its own keys, so you can pause or remove one without touching the others. Its QR code shows after you save.',
+      )}
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </Button>
           <Button disabled={name.trim() === '' || busy} onClick={() => void add()}>
             {busy && <LoaderCircleIcon className="animate-spin" />}
-            Add
+            {tr('Add')}
           </Button>
         </>
       }
       onClose={onClose}
     >
       <div className="px-6 py-2">
-        <Field id="new-peer-name" label="Name" hint="The name on this page, e.g. Sam’s phone." error={error}>
+        <Field id="new-peer-name" label="Name" hint={tr('The name on this page, e.g. Sam’s phone.')} error={error}>
           <Input
             id="new-peer-name"
             value={name}
@@ -537,27 +549,46 @@ function reachText(form: ServerForm, data: ServerData): { badge: ReactElement; t
   switch (reach) {
     case 'public':
       return {
-        badge: <Badge variant="success">Reachable</Badge>,
+        badge: <Badge variant="success">{tr('Reachable')}</Badge>,
         text: (
           <>
-            Devices connect to <span className="font-mono">{host === undefined ? data.wan.ipv4 : `${host}:${form.port}`}</span>,
-            the router’s own public address
-            {form.endpoint.trim() === '' ? '' : ' (by its name)'}. Nothing needs forwarding anywhere else.
+            {tr('Devices connect to')}{' '}
+            <span className="font-mono">{host === undefined ? data.wan.ipv4 : `${host}:${form.port}`}</span>
+            {tr(', the router’s own public address')}
+            {form.endpoint.trim() === '' ? '' : tr(' (by its name)')}
+            {tr('. Nothing needs forwarding anywhere else.')}
           </>
         ),
       };
     case 'private':
       return {
-        badge: <Badge variant="warning">Behind another router</Badge>,
-        text: `On that router${data.wan.gateway === undefined ? '' : ` (${data.wan.gateway})`}, forward UDP port ${form.port} to ${data.wan.ipv4 ?? 'this router'}, or devices can’t connect from outside.`,
+        badge: <Badge variant="warning">{tr('Behind another router')}</Badge>,
+        text: tr(
+          'On that router{0}, forward UDP port {1} to {2}, or devices can’t connect from outside.',
+          data.wan.gateway === undefined ? '' : ` (${data.wan.gateway})`,
+          form.port,
+          data.wan.ipv4 ?? tr('this router'),
+        ),
       };
     case 'shared':
       return {
-        badge: <Badge variant="warning">Not reachable</Badge>,
-        text: `Your provider shares one public address between customers (CGNAT: the internet port has ${data.wan.ipv4 ?? 'a shared address'}), so nothing outside can connect to this router. Ask your provider for a public IPv4 address${data.wan.ipv6 === undefined ? '' : `. For devices with IPv6, you can also enter this router’s IPv6 address (${data.wan.ipv6}) as the address devices connect to`}.`,
+        badge: <Badge variant="warning">{tr('Not reachable')}</Badge>,
+        text: tr(
+          'Your provider shares one public address between customers (CGNAT: the internet port has {0}), so nothing outside can connect to this router. Ask your provider for a public IPv4 address{1}.',
+          data.wan.ipv4 ?? tr('a shared address'),
+          data.wan.ipv6 === undefined
+            ? ''
+            : tr(
+                '. For devices with IPv6, you can also enter this router’s IPv6 address ({0}) as the address devices connect to',
+                data.wan.ipv6,
+              ),
+        ),
       };
     case 'none':
-      return { badge: <Badge variant="warning">No address</Badge>, text: 'The internet port has no IPv4 address right now.' };
+      return {
+        badge: <Badge variant="warning">{tr('No address')}</Badge>,
+        text: tr('The internet port has no IPv4 address right now.'),
+      };
   }
 }
 
@@ -598,28 +629,32 @@ function Answer({
             <h2 className="text-lg font-semibold tracking-tight">
               {!on
                 ? data.exists
-                  ? 'No port is open'
-                  : 'Not set up yet'
+                  ? tr('No port is open')
+                  : tr('Not set up yet')
                 : known.length === 0
-                  ? 'No devices yet'
+                  ? tr('No devices yet')
                   : connected === 0
-                    ? `No device connected now, ${String(known.length)} set up`
-                    : `${String(connected)} of ${String(known.length)} ${known.length === 1 ? 'device' : 'devices'} connected`}
+                    ? tr('No device connected now, {0} set up', String(known.length))
+                    : tr(
+                        known.length === 1 ? '{0} of {1} device connected' : '{0} of {1} devices connected',
+                        String(connected),
+                        String(known.length),
+                      )}
             </h2>
             {/* the heading already says when it isn't set up */}
             {data.exists &&
               (on ? (
                 running !== undefined ? (
-                  <Badge variant="success">Live: up</Badge>
+                  <Badge variant="success">{tr('Live: up')}</Badge>
                 ) : !statusLoaded ? (
-                  <Badge variant="outline">Live: checking</Badge>
+                  <Badge variant="outline">{tr('Live: checking')}</Badge>
                 ) : (
-                  <Badge variant="destructive">Live: down</Badge>
+                  <Badge variant="destructive">{tr('Live: down')}</Badge>
                 )
               ) : running !== undefined ? (
-                <Badge variant="warning">Live: up</Badge>
+                <Badge variant="warning">{tr('Live: up')}</Badge>
               ) : (
-                <Badge variant="secondary">Live: off</Badge>
+                <Badge variant="secondary">{tr('Live: off')}</Badge>
               ))}
           </div>
           <Switch
@@ -627,33 +662,37 @@ function Answer({
             onCheckedChange={(v) => {
               onToggle(v);
             }}
-            aria-label="WireGuard on"
+            aria-label={tr('WireGuard on')}
           />
         </div>
         <p className="max-w-prose text-sm text-muted-foreground">
           {on
-            ? `WireGuard answers at UDP port ${saved.port}${running === undefined ? ', once its interface is up' : ''}.`
+            ? tr(
+                'WireGuard answers at UDP port {0}{1}.',
+                saved.port,
+                running === undefined ? tr(', once its interface is up') : '',
+              )
             : data.exists
-              ? 'No device can connect. Turn it on to open its port again. The devices keep their keys.'
-              : 'Turn it on, add a phone or a laptop, save, then scan its QR code in the WireGuard app.'}
+              ? tr('No device can connect. Turn it on to open its port again. The devices keep their keys.')
+              : tr('Turn it on, add a phone or a laptop, save, then scan its QR code in the WireGuard app.')}
         </p>
       </div>
       {on && (
         <div className="grid divide-y border-t md:grid-cols-2 md:divide-x md:divide-y-0">
-          <Cell title="From outside" status={reach.badge}>
+          <Cell title={tr('From outside')} status={reach.badge}>
             <p>{reach.text}</p>
           </Cell>
           <Cell
-            title="Devices can reach"
+            title={tr('Devices can reach')}
             status={
               <span className="text-sm font-medium">
-                {allowed.length === 0 ? 'Only DNS on the router' : `${String(allowed.length)} of 4`}
+                {allowed.length === 0 ? tr('Only DNS on the router') : tr('{0} of 4', String(allowed.length))}
               </span>
             }
           >
             <p>
               {allowed.length === 0
-                ? 'Nothing else. Each switch under Settings is off.'
+                ? tr('Nothing else. Each switch under Settings is off.')
                 : `${allowed.join(', ').replace(/^./, (c) => c.toUpperCase())}.`}
             </p>
           </Cell>
@@ -751,7 +790,7 @@ export function RemoteAccessPage(): ReactElement {
   const addPeer = async (name: string): Promise<void> => {
     if (data === undefined || form === undefined) return;
     const ip = nextPeerIp(form);
-    if (ip === undefined) throw new Error('The tunnel’s network has no address left.');
+    if (ip === undefined) throw new Error(tr('The tunnel’s network has no address left.'));
     const keys = await newKeys();
     const peer: PeerForm = {
       section: newPeerSection(form, data),
@@ -773,7 +812,7 @@ export function RemoteAccessPage(): ReactElement {
       const st = running?.peers.find((x) => x.public_key === p.publicKey);
       // added here and not saved yet: nothing to say about it
       if (saved?.peers.some((x) => x.section === p.section) !== true)
-        return { peer: p, status: undefined, state: { tone: 'never', text: 'Not saved yet' } };
+        return { peer: p, status: undefined, state: { tone: 'never', text: tr('Not saved yet') } };
       return { peer: p, status: st, state: peerState(p, st, now, running !== undefined) };
     }) ?? [];
   const openPeer = form?.peers.find((p) => p.section === open);
@@ -782,7 +821,7 @@ export function RemoteAccessPage(): ReactElement {
     <>
       <PageHeader
         title="WireGuard"
-        description="Phones and laptops connect to this router with the WireGuard app. This is not OpenVPN."
+        description={tr('Phones and laptops connect to this router with the WireGuard app. This is not OpenVPN.')}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
@@ -790,10 +829,10 @@ export function RemoteAccessPage(): ReactElement {
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
             <AlertTitle className="flex items-center justify-between gap-2">
-              <span>Couldn’t save</span>
+              <span>{tr('Couldn’t save')}</span>
               <button
                 type="button"
-                aria-label="Dismiss"
+                aria-label={tr('Dismiss')}
                 className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   setKeyError(undefined);
@@ -827,22 +866,22 @@ export function RemoteAccessPage(): ReactElement {
             {fix.length > 0 && (
               <Alert variant="warning">
                 <TriangleAlertIcon />
-                <AlertTitle>Changed outside this page</AlertTitle>
+                <AlertTitle>{tr('Changed outside this page')}</AlertTitle>
                 <AlertDescription>
-                  Some parts were changed outside this page or on the Firewall page (
-                  {[...new Set(fix.map((c) => ('section' in c ? c.section : c.config)))].join(', ')}). Saving here restores this
-                  page’s settings.
+                  {tr('Some parts were changed outside this page or on the Firewall page (')}
+                  {[...new Set(fix.map((c) => ('section' in c ? c.section : c.config)))].join(', ')}
+                  {tr('). Saving here restores this page’s settings.')}
                   <Button
                     variant="outline"
                     size="sm"
                     className="mt-2"
                     disabled={state.phase === 'applying'}
                     onClick={() => {
-                      void apply(fix, { note: 'Restore this page’s settings.' });
+                      void apply(fix, { note: tr('Restore this page’s settings.') });
                     }}
                   >
                     <Undo2Icon />
-                    Put back
+                    {tr('Put back')}
                   </Button>
                 </AlertDescription>
               </Alert>
@@ -857,12 +896,15 @@ export function RemoteAccessPage(): ReactElement {
                   }}
                 />
                 <Card>
-                  <CardHeading title="Settings" description="Where devices find the router, and what they may reach." />
+                  <CardHeading
+                    title={tr('Settings')}
+                    description={tr('Where devices find the router, and what they may reach.')}
+                  />
                   <CardContent className="flex flex-col">
                     <div className="divide-y border-t">
                       <Field
                         id="endpoint"
-                        label="Address devices connect to"
+                        label={tr('Address devices connect to')}
                         {...explain(
                           `Each device’s config (its file or QR code) uses this address to find the router. Leave it empty for this router’s internet address${data.wan.ipv4 === undefined ? '' : ` (${data.wan.ipv4})`}. ${fixedAddress ? 'Your provider gives this router a fixed address, so devices can rely on it.' : 'Your provider can change that address, and devices then can’t connect until they get a new config. To avoid this, use a static IP from your provider, or a hostname that is kept up to date (Dynamic DNS, below).'}`,
                           ['milkflint.remote_access.endpoint'],
@@ -881,16 +923,19 @@ export function RemoteAccessPage(): ReactElement {
                       </Field>
                       <div className="@container">
                         <div className="grid gap-2 py-3.5 @min-[40rem]:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)] @min-[40rem]:gap-8">
-                          <p className="flex flex-wrap items-center gap-2 text-sm font-medium @min-[40rem]:pt-2">Dynamic DNS</p>
+                          <p className="flex flex-wrap items-center gap-2 text-sm font-medium @min-[40rem]:pt-2">
+                            {tr('Dynamic DNS')}
+                          </p>
                           <p className="max-w-prose text-sm text-muted-foreground @min-[40rem]:pt-2">
                             {fixedAddress ? (
-                              'Your internet address is fixed, so you don’t need Dynamic DNS.'
+                              tr('Your internet address is fixed, so you don’t need Dynamic DNS.')
                             ) : (
                               <>
-                                Keep a hostname pointing at your internet address, so devices still find home when your provider
-                                changes it. Set it up on the{' '}
+                                {tr(
+                                  'Keep a hostname pointing at your internet address, so devices still find home when your provider changes it. Set it up on the',
+                                )}{' '}
                                 <a href={href('dynamic-dns')} className="font-medium link underline-offset-4">
-                                  Dynamic DNS page
+                                  {tr('Dynamic DNS page')}
                                 </a>
                                 .
                               </>
@@ -926,7 +971,17 @@ export function RemoteAccessPage(): ReactElement {
                           ],
                         ] as const
                       ).map(([key, label, hint, option]) => (
-                        <Field key={key} id={`access-${key}`} label={label} hint={hint} why={<>In the firewall: {option}.</>}>
+                        <Field
+                          key={key}
+                          id={`access-${key}`}
+                          label={label}
+                          hint={hint}
+                          why={
+                            <>
+                              {tr('In the firewall:')} {option}.
+                            </>
+                          }
+                        >
                           <Switch
                             id={`access-${key}`}
                             checked={form[key]}
@@ -938,7 +993,7 @@ export function RemoteAccessPage(): ReactElement {
                       ))}
                       <Field
                         id="dns"
-                        label="DNS server"
+                        label={tr('DNS server')}
                         {...explain(
                           `The server devices ask for names. Empty: ${homeDns}. It goes into each device’s config (its file and QR code), so a device needs its config again after a change. One device can have its own: open it under Devices.`,
                           ['milkflint.remote_access.dns'],
@@ -960,10 +1015,11 @@ export function RemoteAccessPage(): ReactElement {
                           />
                           {data.dnsIntercept && usesOtherDns(form, data) && (
                             <Note tone="warning" icon={<TriangleAlertIcon />}>
-                              The DNS page catches devices with their own DNS, so the router answers instead of this server. Turn
-                              that off on the{' '}
+                              {tr(
+                                'The DNS page catches devices with their own DNS, so the router answers instead of this server. Turn that off on the',
+                              )}{' '}
                               <a href={href('dns')} className="font-medium link underline-offset-4">
-                                DNS page
+                                {tr('DNS page')}
                               </a>
                               .
                             </Note>
@@ -972,7 +1028,7 @@ export function RemoteAccessPage(): ReactElement {
                       </Field>
                       <Field
                         id="disguise"
-                        label="Disguise (AmneziaWG)"
+                        label={tr('Disguise (AmneziaWG)')}
                         {...explain(
                           'Hides that this is a VPN, for networks that block WireGuard: some hotels, workplaces, and countries. Leave it off unless a network blocks you. The AmneziaWG app is free for phones and computers.',
                           [`network.${SERVER}.proto`],
@@ -991,13 +1047,14 @@ export function RemoteAccessPage(): ReactElement {
                           />
                           {!data.amneziawg && !disguised && (
                             <p className="text-sm text-muted-foreground">
-                              This router doesn’t have AmneziaWG. WireGuard works without it.
+                              {tr('This router doesn’t have AmneziaWG. WireGuard works without it.')}
                             </p>
                           )}
                           {disguised && (
                             <Note tone="warning" icon={<TriangleAlertIcon />}>
-                              Devices must use the AmneziaWG app, or a router that has it. The standard WireGuard app can’t
-                              connect while this is on.
+                              {tr(
+                                'Devices must use the AmneziaWG app, or a router that has it. The standard WireGuard app can’t connect while this is on.',
+                              )}
                             </Note>
                           )}
                         </div>
@@ -1006,19 +1063,19 @@ export function RemoteAccessPage(): ReactElement {
                     <MoreSettings
                       summary={
                         errors['port'] !== undefined || errors['address'] !== undefined || errors['disguise'] !== undefined
-                          ? 'Something to fix here'
+                          ? tr('Something to fix here')
                           : `UDP ${form.port}, tunnel ${subnetOf(form.address, form.prefix)}`
                       }
                     >
                       <Field
                         id="port"
                         label="Port"
-                        hint="The UDP port in every device’s config."
+                        hint={tr('The UDP port in every device’s config.')}
                         why={
                           <>
-                            If you change it, each device needs its config again. It’s{' '}
-                            <span className="font-mono">listen_port</span> on interface {SERVER}, and the rule{' '}
-                            <span className="font-mono">{SERVER}_port</span> opens it.
+                            {tr('If you change it, each device needs its config again. It’s')}{' '}
+                            <span className="font-mono">listen_port</span> {tr('on interface')} {SERVER}
+                            {tr(', and the rule')} <span className="font-mono">{SERVER}_port</span> {tr('opens it.')}
                           </>
                         }
                         error={errors['port']}
@@ -1036,12 +1093,15 @@ export function RemoteAccessPage(): ReactElement {
                       </Field>
                       <Field
                         id="address"
-                        label="Tunnel address"
-                        hint={`The router’s address inside the tunnel. Devices get others in ${subnetOf(form.address, form.prefix) === '' ? 'its network' : subnetOf(form.address, form.prefix)}.`}
+                        label={tr('Tunnel address')}
+                        hint={tr(
+                          'The router’s address inside the tunnel. Devices get others in {0}.',
+                          subnetOf(form.address, form.prefix) === '' ? tr('its network') : subnetOf(form.address, form.prefix),
+                        )}
                         why={
                           <>
-                            If you change it, all devices are renumbered and need their config again. It’s{' '}
-                            <span className="font-mono">addresses</span> on interface {SERVER}.
+                            {tr('If you change it, all devices are renumbered and need their config again. It’s')}{' '}
+                            <span className="font-mono">{tr('addresses')}</span> {tr('on interface')} {SERVER}.
                           </>
                         }
                         error={errors['address']}
@@ -1059,14 +1119,14 @@ export function RemoteAccessPage(): ReactElement {
                       {disguised && (
                         <Field
                           id="disguise-Jc"
-                          label="Values of the disguise"
-                          hint="Made for this router. Change them only to match a server or a device that has its own."
+                          label={tr('Values of the disguise')}
+                          hint={tr('Made for this router. Change them only to match a server or a device that has its own.')}
                           why={
                             <>
-                              Jc, Jmin, and Jmax are the empty packets before a connection. S1 and S2 make its first packets
-                              longer. H1 to H4 replace WireGuard’s packet numbers. S and H have to be the same on both sides, so
-                              every device needs its config again after a change. They’re the options{' '}
-                              <span className="font-mono">awg_…</span> on interface {SERVER}.
+                              {tr(
+                                'Jc, Jmin, and Jmax are the empty packets before a connection. S1 and S2 make its first packets longer. H1 to H4 replace WireGuard’s packet numbers. S and H have to be the same on both sides, so every device needs its config again after a change. They’re the options',
+                              )}{' '}
+                              <span className="font-mono">awg_…</span> {tr('on interface')} {SERVER}.
                             </>
                           }
                           error={errors['disguise']}
@@ -1098,7 +1158,7 @@ export function RemoteAccessPage(): ReactElement {
 
               <div className="flex flex-col gap-4">
                 <Card>
-                  <CardHeading title="What this sets up" status={dirty ? 'Once saved.' : 'As saved.'} />
+                  <CardHeading title={tr('What this sets up')} status={dirty ? 'Once saved.' : 'As saved.'} />
                   <CardContent className="flex flex-col gap-4">
                     <ul className="flex flex-col gap-2">
                       {describe(form, data).map((l) => (
@@ -1108,14 +1168,14 @@ export function RemoteAccessPage(): ReactElement {
                       ))}
                     </ul>
                     <p className="border-t pt-3 text-xs text-muted-foreground">
-                      This uses OpenWrt’s standard WireGuard interface ({SERVER}, with a peer per device) and firewall zone. On
-                      the{' '}
+                      {tr('This uses OpenWrt’s standard WireGuard interface (')}
+                      {SERVER}, with a peer per device) and firewall zone. On the{' '}
                       <a href={`${href('firewall')}/zones`} className="font-medium link underline-offset-4">
-                        Firewall page
+                        {tr('Firewall page')}
                       </a>{' '}
-                      it’s zone {SERVER}. DNS follows the{' '}
+                      {tr('it’s zone')} {SERVER}. DNS follows the{' '}
                       <a href={href('dns')} className="font-medium link underline-offset-4">
-                        DNS page
+                        {tr('DNS page')}
                       </a>
                       .
                     </p>
@@ -1131,7 +1191,7 @@ export function RemoteAccessPage(): ReactElement {
                     }}
                   >
                     <Trash2Icon />
-                    Remove remote access
+                    {tr('Remove remote access')}
                   </Button>
                 )}
               </div>
@@ -1189,11 +1249,12 @@ export function RemoteAccessPage(): ReactElement {
       <Dialog open={confirmRemove} onOpenChange={setConfirmRemove}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove remote access?</DialogTitle>
+            <DialogTitle>{tr('Remove remote access?')}</DialogTitle>
             <DialogDescription>
-              This removes the WireGuard interface, every device’s keys, its firewall zone and rules. Every device’s config stops
-              working. To pause remote access instead, turn it off.
-              {dirty ? ' You also lose changes you haven’t saved.' : ''}
+              {tr(
+                'This removes the WireGuard interface, every device’s keys, its firewall zone and rules. Every device’s config stops working. To pause remote access instead, turn it off.',
+              )}
+              {dirty ? tr(' You also lose changes you haven’t saved.') : ''}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1203,7 +1264,7 @@ export function RemoteAccessPage(): ReactElement {
                 setConfirmRemove(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -1212,14 +1273,17 @@ export function RemoteAccessPage(): ReactElement {
                 if (data === undefined) return;
                 removing.current = true;
                 void apply(removal(data), {
-                  note: `${data.form.enabled ? `Closed UDP port ${data.form.port}.` : 'Nothing was open.'} Deleted the WireGuard interface, its devices and its firewall zone and rules.`,
+                  note: tr(
+                    '{0} Deleted the WireGuard interface, its devices and its firewall zone and rules.',
+                    data.form.enabled ? tr('Closed UDP port {0}.', data.form.port) : tr('Nothing was open.'),
+                  ),
                 }).then((ok) => {
                   if (ok && removing.current) setEdit(undefined);
                   removing.current = false;
                 });
               }}
             >
-              Remove
+              {tr('Remove')}
             </Button>
           </DialogFooter>
         </DialogContent>

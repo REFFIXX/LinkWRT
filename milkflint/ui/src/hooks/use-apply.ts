@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The save flow every settings page uses: stage the changes and apply them
 // at once. Before a change that can lock a person out, the router keeps a
 // copy and goes back to it unless a page reaches the router again (lib/undo).
@@ -109,7 +110,7 @@ export function useApply(onApplied?: () => void): {
           await revertAll(plan?.configs ?? []);
           setState({
             phase: 'failed',
-            message: 'The router could not keep a copy of the settings, so it did not try the change.',
+            message: tr('The router could not keep a copy of the settings, so it did not try the change.'),
           });
           return false;
         }
@@ -124,7 +125,7 @@ export function useApply(onApplied?: () => void): {
           if (fault !== undefined) {
             await rollback();
             if (armed) await cancelUndo();
-            setState({ phase: 'failed', message: `The firewall couldn’t load this (${fault}), so it was undone.` });
+            setState({ phase: 'failed', message: tr('The firewall couldn’t load this ({0}), so it was undone.', fault) });
             return false;
           }
           await confirm();
@@ -136,8 +137,8 @@ export function useApply(onApplied?: () => void): {
           } catch (err) {
             setState({
               phase: 'failed',
-              title: 'Saved, but service didn’t update',
-              hint: 'Your settings were saved. Check Logs, or turn the service off and on again.',
+              title: tr('Saved, but service didn’t update'),
+              hint: tr('Your settings were saved. Check Logs, or turn the service off and on again.'),
               tone: 'warning',
               message: errorMessage(err),
             });

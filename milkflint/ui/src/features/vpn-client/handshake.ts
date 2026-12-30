@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Handshake age for the VPN client's peer: WireGuard renews about every two
 // minutes while there's traffic, so three minutes without one means the peer
 // stopped answering (or never did).
@@ -46,10 +47,10 @@ export function deadTunnelCopy(killSwitch: boolean): { headline: string; text: s
   return killSwitch
     ? {
         headline: 'VPN server isn’t answering',
-        text: 'With the kill switch on, its devices have no internet or DNS until the server answers again.',
+        text: tr('With the kill switch on, its devices have no internet or DNS until the server answers again.'),
       }
     : {
         headline: 'VPN server isn’t answering',
-        text: 'With the kill switch off, its devices go out directly until the server answers again.',
+        text: tr('With the kill switch off, its devices go out directly until the server answers again.'),
       };
 }

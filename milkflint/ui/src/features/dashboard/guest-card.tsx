@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Guest Wi-Fi on Home: the guest networks in name order, one at a time at
 // one column wide and two side by side wider, with arrows to the others. Each
 // says whether it's on, its Wi-Fi name and the devices on it now, with its
@@ -43,12 +44,12 @@ export function GuestCard(): ReactElement {
   const page = useWidgetInfo().size.w === 1 ? 1 : 2;
   const [start, setStart] = useState(0);
   const [joining, setJoining] = useState<{ label: string; code: Code }>();
-  const link = <WidgetLink href={href('wifi-guest')}>Guest &amp; IoT</WidgetLink>;
+  const link = <WidgetLink href={href('wifi-guest')}>{tr('Guest & IoT')}</WidgetLink>;
   if (data === undefined) {
     return (
       <Widget aside={error === undefined ? undefined : link}>
         <OffNote action={null}>
-          {error === undefined ? 'Reading the guest networks…' : 'The guest networks’ settings didn’t load.'}
+          {error === undefined ? tr('Reading the guest networks…') : tr('The guest networks’ settings didn’t load.')}
         </OffNote>
       </Widget>
     );
@@ -56,9 +57,9 @@ export function GuestCard(): ReactElement {
   const nets = byName(data.nets);
   if (nets.length === 0) {
     return (
-      <Widget aside={<StateBadge tone="off">None</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('wifi-guest')}>Set one up</WidgetLink>}>
-          A network of its own for visitors, kept apart from your devices.
+      <Widget aside={<StateBadge tone="off">{tr('None')}</StateBadge>}>
+        <OffNote action={<WidgetLink href={href('wifi-guest')}>{tr('Set one up')}</WidgetLink>}>
+          {tr('A network of its own for visitors, kept apart from your devices.')}
         </OffNote>
       </Widget>
     );
@@ -84,7 +85,7 @@ export function GuestCard(): ReactElement {
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label={page === 1 ? 'The guest network before' : 'The guest networks before'}
+              aria-label={page === 1 ? tr('The guest network before') : tr('The guest networks before')}
               disabled={first === 0}
               onClick={() => {
                 setStart(Math.max(0, first - page));
@@ -96,7 +97,7 @@ export function GuestCard(): ReactElement {
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label={page === 1 ? 'The next guest network' : 'The next guest networks'}
+              aria-label={page === 1 ? tr('The next guest network') : tr('The next guest networks')}
               disabled={last >= nets.length}
               onClick={() => {
                 setStart(Math.min(nets.length - page, first + page));
@@ -133,13 +134,15 @@ export function GuestCard(): ReactElement {
           {joining !== undefined && (
             <>
               <DialogHeader>
-                <DialogTitle>Join {joining.label} with a camera</DialogTitle>
-                <DialogDescription>Point a phone’s camera at it to join {joining.code.ssid}.</DialogDescription>
+                <DialogTitle>
+                  {tr('Join')} {joining.label} {tr('with a camera')}
+                </DialogTitle>
+                <DialogDescription>{trNodes('Point a phone’s camera at it to join {0}.', joining.code.ssid)}</DialogDescription>
               </DialogHeader>
               <div className="flex justify-center">
                 <QrCode
                   text={wifiQrText(joining.code.ssid, joining.code.encryption, joining.code.password)}
-                  label={`QR code to join ${joining.code.ssid}`}
+                  label={tr('QR code to join {0}', joining.code.ssid)}
                   className="size-60 rounded-lg border p-1"
                 />
               </div>
@@ -178,24 +181,26 @@ function Network({
         </a>
         <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <Dot tone={f.enabled ? 'success' : 'off'} />
-          {f.enabled ? 'On' : 'Off'}
+          {f.enabled ? tr('On') : tr('Off')}
         </span>
       </div>
       <p className="truncate text-muted-foreground" title={code?.ssid}>
-        {code?.ssid ?? (f.enabled ? 'Not on the air' : 'Off the air')}
+        {code?.ssid ?? (f.enabled ? tr('Not on the air') : tr('Off the air'))}
         {f.enabled && ` · ${devices === undefined ? '…' : `${formatNumber(devices)} device${devices === 1 ? '' : 's'}`}`}
       </p>
       {code !== undefined && (
         <div className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 flex-1 truncate font-mono">{open ? 'No password' : shown ? code.password : '••••••••'}</span>
+          <span className="min-w-0 flex-1 truncate font-mono">
+            {open ? tr('No password') : shown ? code.password : '••••••••'}
+          </span>
           {!open && (
             <Button
               variant="ghost"
               size="icon"
               className="size-7 shrink-0"
-              aria-label={shown ? `Hide ${f.label}’s password` : `Show ${f.label}’s password`}
+              aria-label={shown ? tr('Hide {0}’s password', f.label) : tr('Show {0}’s password', f.label)}
               aria-pressed={shown}
-              title={shown ? 'Hide' : 'Show'}
+              title={shown ? tr('Hide') : tr('Show')}
               onClick={() => {
                 setShown((s) => !s);
               }}
@@ -207,8 +212,8 @@ function Network({
             variant="ghost"
             size="icon"
             className="size-7 shrink-0"
-            aria-label={`QR code to join ${f.label}`}
-            title="Join with a camera"
+            aria-label={tr('QR code to join {0}', f.label)}
+            title={tr('Join with a camera')}
             onClick={() => {
               onJoin(code);
             }}

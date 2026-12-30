@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The IPv6 page: whether IPv6 works now (wan6, the router's address, the
 // prefixes, live every 10 s) and how it's set, then the mode, how devices
 // get their addresses and, under More settings, the local (ULA) prefix.
@@ -29,33 +30,97 @@ import { Note } from '@/components/note';
 import { lanGivesIpv6, syncIpv6 } from './lan';
 
 const modes = {
-  native: { label: 'Native', hint: 'Your provider delegates a prefix, and the router gives each device its own IPv6 address.' },
-  relay: {
-    label: 'Pass-through',
-    hint: "Relays your provider's IPv6 straight to devices. For providers that don't delegate a prefix.",
+  native: {
+    get label(): string {
+      return tr('Native');
+    },
+    get hint(): string {
+      return tr('Your provider delegates a prefix, and the router gives each device its own IPv6 address.');
+    },
   },
-  off: { label: 'Off', hint: 'No IPv6 on the internet port or for devices.' },
+  relay: {
+    get label(): string {
+      return tr('Pass-through');
+    },
+    get hint(): string {
+      return tr("Relays your provider's IPv6 straight to devices. For providers that don't delegate a prefix.");
+    },
+  },
+  off: {
+    get label(): string {
+      return tr('Off');
+    },
+    get hint(): string {
+      return tr('No IPv6 on the internet port or for devices.');
+    },
+  },
 } as const;
 type Mode = keyof typeof modes;
 
 const addressing = {
-  slaac: { label: 'Automatic (SLAAC)', hint: 'Devices make their own addresses. Works with everything, including Android.' },
-  both: { label: 'SLAAC + DHCPv6', hint: 'Devices make their own addresses, and can also ask the router for one.' },
-  dhcpv6: { label: 'DHCPv6 only', hint: 'The router hands out every address. Android devices don’t support this.' },
+  slaac: {
+    get label(): string {
+      return tr('Automatic (SLAAC)');
+    },
+    get hint(): string {
+      return tr('Devices make their own addresses. Works with everything, including Android.');
+    },
+  },
+  both: {
+    label: 'SLAAC + DHCPv6',
+    get hint(): string {
+      return tr('Devices make their own addresses, and can also ask the router for one.');
+    },
+  },
+  dhcpv6: {
+    get label(): string {
+      return tr('DHCPv6 only');
+    },
+    get hint(): string {
+      return tr('The router hands out every address. Android devices don’t support this.');
+    },
+  },
 } as const;
 type Addressing = keyof typeof addressing;
 
 const raDefaults = {
-  '1': { label: 'Always with WAN route', hint: 'Keeps advertising the default gateway during short ISP prefix renewals.' },
-  '0': { label: 'Automatic', hint: 'OpenWrt’s default. Needs a valid public prefix and a default route.' },
-  '2': { label: 'Always (ignore route)', hint: 'Always advertises a default gateway, even with no upstream IPv6 route.' },
+  '1': {
+    get label(): string {
+      return tr('Always with WAN route');
+    },
+    get hint(): string {
+      return tr('Keeps advertising the default gateway during short ISP prefix renewals.');
+    },
+  },
+  '0': {
+    get label(): string {
+      return tr('Automatic');
+    },
+    get hint(): string {
+      return tr('OpenWrt’s default. Needs a valid public prefix and a default route.');
+    },
+  },
+  '2': {
+    get label(): string {
+      return tr('Always (ignore route)');
+    },
+    get hint(): string {
+      return tr('Always advertises a default gateway, even with no upstream IPv6 route.');
+    },
+  },
 } as const;
 type RaDefault = keyof typeof raDefaults;
 
 const raIntervals = {
   fast: { label: 'Fast (20–60 s)', min: '20', max: '60' },
   standard: { label: 'Standard (200–600 s)', min: '200', max: '600' },
-  custom: { label: 'Custom (keep existing)', min: undefined, max: undefined },
+  custom: {
+    get label(): string {
+      return tr('Custom (keep existing)');
+    },
+    min: undefined,
+    max: undefined,
+  },
 } as const;
 type RaInterval = keyof typeof raIntervals;
 
@@ -202,24 +267,24 @@ function Ipv6Answer({ saved }: { saved: Ipv6Form | undefined }): ReactElement {
 
   const state =
     ifaces === undefined ? (
-      <span className="text-sm text-muted-foreground">{error === undefined ? 'Reading…' : 'Couldn’t read it'}</span>
+      <span className="text-sm text-muted-foreground">{error === undefined ? tr('Reading…') : tr('Couldn’t read it')}</span>
     ) : wan6 === undefined ? (
-      <Badge variant="outline">Not set up</Badge>
+      <Badge variant="outline">{tr('Not set up')}</Badge>
     ) : wan6.up ? (
-      <Badge variant="success">Connected</Badge>
+      <Badge variant="success">{tr('Connected')}</Badge>
     ) : off ? (
-      <Badge variant="outline">Off</Badge>
+      <Badge variant="outline">{tr('Off')}</Badge>
     ) : (
-      <Badge variant="destructive">Not connected</Badge>
+      <Badge variant="destructive">{tr('Not connected')}</Badge>
     );
 
   return (
-    <Answer columns={3} label="IPv6 now">
+    <Answer columns={3} label={tr('IPv6 now')}>
       <AnswerCell
-        title="IPv6 from your provider"
+        title={tr('IPv6 from your provider')}
         value={state}
         {...(wan6?.up !== true && !off && ifaces !== undefined
-          ? { action: <GoLink href={href('internet')}>Internet connection</GoLink> }
+          ? { action: <GoLink href={href('internet')}>{tr('Internet connection')}</GoLink> }
           : {})}
       >
         {wan6?.up === true ? (
@@ -232,40 +297,40 @@ function Ipv6Answer({ saved }: { saved: Ipv6Form | undefined }): ReactElement {
             </span>
           </span>
         ) : off || wan6 === undefined ? (
-          'The router doesn’t ask your provider for IPv6. Choose Native or Pass-through below to turn it on.'
+          tr('The router doesn’t ask your provider for IPv6. Choose Native or Pass-through below to turn it on.')
         ) : (
-          'No answer from your provider yet. Check that your plan includes IPv6, and that the internet connection is up.'
+          tr('No answer from your provider yet. Check that your plan includes IPv6, and that the internet connection is up.')
         )}
       </AnswerCell>
       <AnswerCell
-        title="Your network’s prefix"
+        title={tr('Your network’s prefix')}
         value={
           lanPrefix === undefined ? (
-            <Badge variant="outline">None</Badge>
+            <Badge variant="outline">{tr('None')}</Badge>
           ) : prefix === undefined ? (
-            <Badge variant="info">Local only</Badge>
+            <Badge variant="info">{tr('Local only')}</Badge>
           ) : (
-            <Badge variant="success">From your provider</Badge>
+            <Badge variant="success">{tr('From your provider')}</Badge>
           )
         }
       >
         {lanPrefix === undefined ? (
           saved?.mode === 'relay' ? (
-            'None of its own. Devices take addresses from your provider’s network.'
+            tr('None of its own. Devices take addresses from your provider’s network.')
           ) : off ? (
-            'None while IPv6 is off.'
+            tr('None while IPv6 is off.')
           ) : (
-            'None yet.'
+            tr('None yet.')
           )
         ) : (
           <span className="flex flex-col gap-0.5">
             <Addr value={lanPrefix} className="text-xs" />
             <span>
               {prefix === undefined ? (
-                'Your provider delegated none, so devices have local addresses only.'
+                tr('Your provider delegated none, so devices have local addresses only.')
               ) : (
                 <>
-                  Delegated: <Addr value={prefix} className="text-xs" />
+                  {tr('Delegated:')} <Addr value={prefix} className="text-xs" />
                 </>
               )}
             </span>
@@ -273,7 +338,7 @@ function Ipv6Answer({ saved }: { saved: Ipv6Form | undefined }): ReactElement {
         )}
       </AnswerCell>
       <AnswerCell
-        title="Your devices"
+        title={tr('Your devices')}
         value={
           <span className="text-xl font-semibold tracking-tight">
             {saved === undefined ? '—' : saved.mode === 'native' ? addressing[saved.addressing].label : modes[saved.mode].label}
@@ -281,7 +346,7 @@ function Ipv6Answer({ saved }: { saved: Ipv6Form | undefined }): ReactElement {
         }
       >
         {saved === undefined
-          ? 'Reading the settings…'
+          ? tr('Reading the settings…')
           : saved.mode === 'native'
             ? addressing[saved.addressing].hint
             : modes[saved.mode].hint}
@@ -334,7 +399,7 @@ export function Ipv6Page(): ReactElement {
 
   return (
     <>
-      <PageHeader title="IPv6" description="IPv6 from your provider, and how devices get their addresses." />
+      <PageHeader title="IPv6" description={tr('IPv6 from your provider, and how devices get their addresses.')} />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         <Ipv6Answer saved={data?.form} />
@@ -344,11 +409,11 @@ export function Ipv6Page(): ReactElement {
           <FormSkeleton />
         ) : (
           <Card>
-            <CardHeading title="IPv6 settings" />
+            <CardHeading title={tr('IPv6 settings')} />
             <CardContent className="flex flex-col">
               <div className="flex flex-col gap-3 pb-5">
                 <ChoiceCards
-                  label="IPv6 mode"
+                  label={tr('IPv6 mode')}
                   columns={3}
                   value={form.mode}
                   options={(Object.keys(modes) as Mode[]).map((m) => ({ value: m, label: modes[m].label, hint: modes[m].hint }))}
@@ -367,7 +432,7 @@ export function Ipv6Page(): ReactElement {
                 <div className="divide-y border-t">
                   <Field
                     id="v6-addr"
-                    label="Device addresses"
+                    label={tr('Device addresses')}
                     {...explain(
                       `${addressing[form.addressing].hint} With SLAAC, devices make their own addresses. With DHCPv6, they ask the router for one.`,
                       ['dhcp.lan.ra_slaac', 'dhcp.lan.dhcpv6', 'dhcp.lan.ra_flags'],
@@ -399,15 +464,15 @@ export function Ipv6Page(): ReactElement {
                     form.mode === 'native'
                       ? `RA ${raIntervals[form.raInterval].label} · ${form.ula === '' ? 'No ULA' : form.ula}`
                       : form.ula === ''
-                        ? 'Local prefix: none'
-                        : `Local prefix ${form.ula}`
+                        ? tr('Local prefix: none')
+                        : tr('Local prefix {0}', form.ula)
                   }
                 >
                   {form.mode === 'native' && (
                     <>
                       <Field
                         id="v6-ra-default"
-                        label="Default gateway advertisement"
+                        label={tr('Default gateway advertisement')}
                         {...explain(raDefaults[form.raDefault].hint, ['dhcp.lan.ra_default'], {
                           recommended: 'Always with WAN route',
                         })}
@@ -432,7 +497,7 @@ export function Ipv6Page(): ReactElement {
                       </Field>
                       <Field
                         id="v6-ra-interval"
-                        label="Router advertisement interval"
+                        label={tr('Router advertisement interval')}
                         {...explain(
                           'Fast (20–60 s) prevents drops when a provider renews its prefix about every 45 minutes. Standard (200–600 s) sends less multicast to battery-powered Wi-Fi devices.',
                           ['dhcp.lan.ra_mininterval', 'dhcp.lan.ra_maxinterval'],
@@ -463,7 +528,7 @@ export function Ipv6Page(): ReactElement {
                   )}
                   <Field
                     id="v6-ula"
-                    label="Local prefix (ULA)"
+                    label={tr('Local prefix (ULA)')}
                     {...explain(
                       "Private IPv6 addresses that keep working if your provider's prefix changes. They work only inside your network.",
                       ['network.globals.ula_prefix'],

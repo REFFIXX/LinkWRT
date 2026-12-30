@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Every widget Home can show, by id: what the catalogue says of it (title,
 // one line, icon, group), the sizes it offers (columns by rows; the first is
 // its default) and how it draws. WidgetId comes from this record's keys, so
@@ -92,8 +93,12 @@ const size = (w: Width, h: Height): Size => ({ w, h });
 
 export const widgets = {
   responsiveness: {
-    title: 'Responsiveness',
-    description: 'Ping over the last hour, at rest and under load.',
+    get title(): string {
+      return tr('Responsiveness');
+    },
+    get description(): string {
+      return tr('Ping over the last hour, at rest and under load.');
+    },
     icon: ActivityIcon,
     group: 'Internet',
     sizes: [size(2, 2), size(3, 2), size(4, 2), size(1, 1)],
@@ -101,15 +106,21 @@ export const widgets = {
   },
   internet: {
     title: 'Internet',
-    description: 'Whether you are online, the speed now, and the addresses from your provider.',
+    get description(): string {
+      return tr('Whether you are online, the speed now, and the addresses from your provider.');
+    },
     icon: GlobeIcon,
     group: 'Internet',
     sizes: [size(1, 1), size(2, 1)],
     render: ({ d, ap }) => <InternetTile d={d} ap={ap} />,
   },
   throughput: {
-    title: 'Throughput',
-    description: 'Download and upload over the last two minutes, for the internet or Wi-Fi.',
+    get title(): string {
+      return tr('Throughput');
+    },
+    get description(): string {
+      return tr('Download and upload over the last two minutes, for the internet or Wi-Fi.');
+    },
     icon: ArrowDownUpIcon,
     group: 'Internet',
     sizes: [size(4, 1), size(2, 1), size(3, 1), size(2, 2)],
@@ -126,8 +137,12 @@ export const widgets = {
     hidden: ({ ap }) => ap,
   },
   'internet-details': {
-    title: 'Internet connection',
-    description: 'The connection’s protocol, addresses, gateway and DNS servers.',
+    get title(): string {
+      return tr('Internet connection');
+    },
+    get description(): string {
+      return tr('The connection’s protocol, addresses, gateway and DNS servers.');
+    },
     icon: EthernetPortIcon,
     group: 'Internet',
     sizes: [size(1, 2), size(2, 1)],
@@ -135,7 +150,9 @@ export const widgets = {
   },
   'smart-queue': {
     title: 'Smart Queue',
-    description: 'Smart Queue’s limits, its delay, and the packets it dropped or marked.',
+    get description(): string {
+      return tr('Smart Queue’s limits, its delay, and the packets it dropped or marked.');
+    },
     icon: GaugeIcon,
     group: 'Internet',
     sizes: [size(2, 1), size(1, 2), size(1, 1), size(2, 2)],
@@ -143,15 +160,21 @@ export const widgets = {
   },
   path: {
     title: 'Path',
-    description: 'The path from the internet to your devices, with measurements at each step.',
+    get description(): string {
+      return tr('The path from the internet to your devices, with measurements at each step.');
+    },
     icon: WaypointsIcon,
     group: 'Internet',
     sizes: [size(4, 1), size(2, 2), size(4, 2)],
     render: ({ d, ap, live }) => <PathCard d={d} ap={ap} live={live} />,
   },
   wifi: {
-    title: 'Wi-Fi',
-    description: 'Whether each band is on, and how many devices use it.',
+    get title(): string {
+      return tr('Wi-Fi');
+    },
+    get description(): string {
+      return tr('Whether each band is on, and how many devices use it.');
+    },
     icon: WifiIcon,
     group: 'Wi-Fi',
     sizes: [size(1, 1), size(2, 1)],
@@ -160,8 +183,12 @@ export const widgets = {
     hidden: ({ d }) => d.radios.length === 0,
   },
   radios: {
-    title: 'Radios',
-    description: 'Each band’s networks, channel, power and devices.',
+    get title(): string {
+      return tr('Radios');
+    },
+    get description(): string {
+      return tr('Each band’s networks, channel, power and devices.');
+    },
     icon: RadioTowerIcon,
     group: 'Wi-Fi',
     sizes: [size(1, 1), size(2, 1)],
@@ -170,8 +197,12 @@ export const widgets = {
     hidden: ({ d }) => d.radios.length === 0,
   },
   'busiest-devices': {
-    title: 'Busiest Wi-Fi devices',
-    description: 'The Wi-Fi devices moving the most data now, with their signal.',
+    get title(): string {
+      return tr('Busiest Wi-Fi devices');
+    },
+    get description(): string {
+      return tr('The Wi-Fi devices moving the most data now, with their signal.');
+    },
     icon: ChartBarDecreasingIcon,
     group: 'Devices',
     sizes: [size(3, 2), size(2, 2), size(4, 1), size(4, 2), size(1, 1)],
@@ -180,16 +211,24 @@ export const widgets = {
     hidden: ({ d }) => d.radios.length === 0,
   },
   devices: {
-    title: 'Devices',
-    description: 'How many devices are online, on Wi-Fi and wired.',
+    get title(): string {
+      return tr('Devices');
+    },
+    get description(): string {
+      return tr('How many devices are online, on Wi-Fi and wired.');
+    },
     icon: MonitorSmartphoneIcon,
     group: 'Devices',
     sizes: [size(1, 1), size(2, 1)],
     render: ({ d }) => <DevicesTile d={d} />,
   },
   'device-control': {
-    title: 'Device Control',
-    description: 'The internet access of each group and device now, with a Pause button.',
+    get title(): string {
+      return tr('Device Control');
+    },
+    get description(): string {
+      return tr('The internet access of each group and device now, with a Pause button.');
+    },
     icon: ShieldUserIcon,
     group: 'Devices',
     sizes: [size(2, 1), size(1, 1), size(1, 2), size(2, 2)],
@@ -197,16 +236,24 @@ export const widgets = {
     hidden: ({ ap }) => ap,
   },
   usage: {
-    title: 'Data Usage',
-    description: 'Downloads and uploads in this period, and the busiest devices.',
+    get title(): string {
+      return tr('Data Usage');
+    },
+    get description(): string {
+      return tr('Downloads and uploads in this period, and the busiest devices.');
+    },
     icon: ChartColumnIcon,
     group: 'Devices',
     sizes: [size(2, 1), size(1, 1)],
     render: ({ ap }) => <UsageCard ap={ap} />,
   },
   ports: {
-    title: 'Ethernet ports',
-    description: 'Which ports have a cable in, their link speed and their traffic now.',
+    get title(): string {
+      return tr('Ethernet ports');
+    },
+    get description(): string {
+      return tr('Which ports have a cable in, their link speed and their traffic now.');
+    },
     icon: CableIcon,
     group: 'Devices',
     sizes: [size(2, 1), size(4, 1), size(1, 1)],
@@ -214,15 +261,21 @@ export const widgets = {
   },
   cpu: {
     title: 'CPU',
-    description: 'CPU use now and over the last two minutes, each core, and the load.',
+    get description(): string {
+      return tr('CPU use now and over the last two minutes, each core, and the load.');
+    },
     icon: CpuIcon,
     group: 'Router',
     sizes: [size(2, 1), size(1, 2), size(4, 1), size(1, 1)],
     render: ({ d, size: s }) => (s.w === 1 && s.h === 1 ? <CpuTile d={d} /> : <CpuCard d={d} />),
   },
   memory: {
-    title: 'Memory',
-    description: 'Memory in use, with buffers and cache.',
+    get title(): string {
+      return tr('Memory');
+    },
+    get description(): string {
+      return tr('Memory in use, with buffers and cache.');
+    },
     icon: MemoryStickIcon,
     group: 'Router',
     sizes: [size(1, 1), size(2, 1)],
@@ -230,15 +283,21 @@ export const widgets = {
   },
   system: {
     title: 'System',
-    description: 'The router’s uptime, firmware, storage and connections.',
+    get description(): string {
+      return tr('The router’s uptime, firmware, storage and connections.');
+    },
     icon: RouterIcon,
     group: 'Router',
     sizes: [size(1, 1), size(2, 1)],
     render: ({ d }) => <SystemCard d={d} />,
   },
   temperatures: {
-    title: 'Temperatures',
-    description: 'Each sensor’s temperature, with its recent low and high.',
+    get title(): string {
+      return tr('Temperatures');
+    },
+    get description(): string {
+      return tr('Each sensor’s temperature, with its recent low and high.');
+    },
     icon: ThermometerIcon,
     group: 'Router',
     sizes: [size(4, 1), size(2, 1), size(1, 2), size(1, 1)],
@@ -247,16 +306,24 @@ export const widgets = {
     hidden: ({ d }) => d.stats.temperatures.length === 0,
   },
   schedules: {
-    title: 'Scheduled Tasks',
-    description: 'The next restart, Wi-Fi switch or other scheduled task.',
+    get title(): string {
+      return tr('Scheduled Tasks');
+    },
+    get description(): string {
+      return tr('The next restart, Wi-Fi switch or other scheduled task.');
+    },
     icon: CalendarClockIcon,
     group: 'Router',
     sizes: [size(1, 1)],
     render: ({ d }) => <ScheduleCard d={d} />,
   },
   'guest-wifi': {
-    title: 'Guest & IoT',
-    description: 'Your guest & smart-home networks, with their devices, passwords and join codes.',
+    get title(): string {
+      return tr('Guest & IoT');
+    },
+    get description(): string {
+      return tr('Your guest & smart-home networks, with their devices, passwords and join codes.');
+    },
     icon: UsersIcon,
     group: 'Wi-Fi',
     sizes: [size(2, 1), size(1, 1)],
@@ -266,7 +333,9 @@ export const widgets = {
   },
   banip: {
     title: 'banIP',
-    description: 'How many addresses are on the block lists, and what was blocked in the last hour.',
+    get description(): string {
+      return tr('How many addresses are on the block lists, and what was blocked in the last hour.');
+    },
     icon: ShieldXIcon,
     group: 'Security',
     sizes: [size(1, 1), size(2, 1)],
@@ -276,7 +345,9 @@ export const widgets = {
   },
   adguardhome: {
     title: 'AdGuard Home',
-    description: 'The share of lookups it blocked, and how quickly it answers.',
+    get description(): string {
+      return tr('The share of lookups it blocked, and how quickly it answers.');
+    },
     icon: ShieldBanIcon,
     group: 'Security',
     sizes: [size(1, 1)],
@@ -286,7 +357,9 @@ export const widgets = {
   },
   vpn: {
     title: 'VPN',
-    description: 'Whether your devices use a VPN, and how much traffic went through it.',
+    get description(): string {
+      return tr('Whether your devices use a VPN, and how much traffic went through it.');
+    },
     icon: RouteIcon,
     group: 'VPN',
     sizes: [size(1, 1)],
@@ -296,7 +369,9 @@ export const widgets = {
   },
   'remote-access': {
     title: 'WireGuard',
-    description: 'The phones and laptops connected to the WireGuard server.',
+    get description(): string {
+      return tr('The phones and laptops connected to the WireGuard server.');
+    },
     icon: SmartphoneIcon,
     group: 'VPN',
     sizes: [size(1, 1)],

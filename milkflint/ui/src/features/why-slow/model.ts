@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // One answer to "why is it slow?", out of what the router measures anyway.
 // Each check says what it saw, or that it can't know. The answer is the first
 // one that found something, in the order a problem reaches a person: without
@@ -70,7 +71,12 @@ const BUSY_BPS = 1e6;
 const DNS_SLOW_MS = 150;
 const DNS_LOSS = 0.1;
 
-const quality = { page: 'network-quality', label: 'Network Quality' } as const;
+const quality = {
+  page: 'network-quality',
+  get label(): string {
+    return tr('Network Quality');
+  },
+} as const;
 
 function internetCheck(m: Measured): Check {
   const base = { id: 'internet', title: 'Internet line' } as const;
@@ -78,7 +84,7 @@ function internetCheck(m: Measured): Check {
     return {
       ...base,
       state: 'bad',
-      text: 'The router has no internet connection.',
+      text: tr('The router has no internet connection.'),
       advice: 'Check the cable to the modem, and restart the modem. If it stays this way, ask your provider.',
       go: { page: 'internet', label: 'Internet' },
     };
@@ -87,51 +93,68 @@ function internetCheck(m: Measured): Check {
     return {
       ...base,
       state: 'bad',
-      text: 'The internet port can only send or receive, not both at once. A cable or a plug is nearly always the reason.',
+      text: tr('The internet port can only send or receive, not both at once. A cable or a plug is nearly always the reason.'),
       advice: 'Put in another cable between the router and the modem.',
     };
   if (!m.ap && p?.mbit !== undefined && p.mbit <= 100 && (p.maxMbit ?? 0) > 100)
     return {
       ...base,
       state: 'warning',
-      text: `The cable to the modem runs at only ${speedText(p.mbit)}, and this port can do ${speedText(p.maxMbit ?? 0)}.`,
+      text: tr(
+        'The cable to the modem runs at only {0}, and this port can do {1}.',
+        speedText(p.mbit),
+        speedText(p.maxMbit ?? 0),
+      ),
       advice: 'If you pay for more, put in another cable (Cat 5e or better). If the modem has more ports, try another one.',
     };
   if (m.measures === undefined) return { ...base, state: 'unknown', text: 'Asking the router…' };
   if (m.line === undefined)
-    return { ...base, state: 'unknown', stays: true, text: 'Network Quality is off, so the line isn’t measured.', go: quality };
-  const { recent, hour, state } = m.line;
+    return {
+      ...base,
+      state: 'unknown',
+      stays: true,
+      text: tr('Network Quality is off, so the line isn’t measured.'),
+      go: quality,
+    };
+  const { recent, hour, slower } = m.line;
   if (recent.answered === 0 && recent.loss === 0)
-    return { ...base, state: 'unknown', text: 'Still measuring. This takes a few minutes.' };
+    return { ...base, state: 'unknown', text: tr('Still measuring. This takes a few minutes.') };
   if (recent.answered === 0)
     return {
       ...base,
       state: 'bad',
-      text: 'Nothing on the internet has answered in the last five minutes.',
+      text: tr('Nothing on the internet has answered in the last five minutes.'),
       advice: 'Restart the modem. If it stays this way, ask your provider.',
       go: quality,
     };
-  if (rounds(recent) < MIN_ROUNDS) return { ...base, state: 'unknown', text: 'Still measuring. This takes a few minutes.' };
+  if (rounds(recent) < MIN_ROUNDS) return { ...base, state: 'unknown', text: tr('Still measuring. This takes a few minutes.') };
   if (recent.loss > 0.02)
     return {
       ...base,
       state: 'bad',
-      text: `The line loses data: ${String(Math.max(1, Math.round(recent.loss * 100)))}% of the pings got no answer in the last five minutes.`,
+      text: tr(
+        'The line loses data: {0}% of the pings got no answer in the last five minutes.',
+        String(Math.max(1, Math.round(recent.loss * 100))),
+      ),
       advice: isBusy(m)
         ? 'The line is busy too, and a full line can lose data. Look again when it is quiet.'
         : 'No device here fills the line, so the problem is on the way to your provider. Check the cable, then show them this page.',
       go: quality,
     };
-  if (state.label === 'Slower than usual' && !isBusy(m))
+  if (slower === true && !isBusy(m))
     return {
       ...base,
       state: 'warning',
-      text: `The line answers slower than usual: ${ms(recent.typical ?? 0)}, and ${ms(hour.typical ?? 0)} in the last hour.`,
+      text: tr(
+        'The line answers slower than usual: {0}, and {1} in the last hour.',
+        ms(recent.typical ?? 0),
+        ms(hour.typical ?? 0),
+      ),
       advice:
         'No device here fills the line, so the cause is outside your home. It often goes away by itself, as in the evening.',
       go: quality,
     };
-  return { ...base, state: 'ok', text: `Answers in ${ms(recent.typical ?? 0)}, as usual, and loses nothing.` };
+  return { ...base, state: 'ok', text: tr('Answers in {0}, as usual, and loses nothing.', ms(recent.typical ?? 0)) };
 }
 
 function isBusy(m: Measured): boolean {
@@ -139,20 +162,26 @@ function isBusy(m: Measured): boolean {
 }
 
 function busyCheck(m: Measured): Check {
-  const base = { id: 'busy', title: 'Is the line full?' } as const;
-  if (m.down === undefined || m.up === undefined) return { ...base, state: 'unknown', text: 'Counting the traffic…' };
+  const base = { id: 'busy', title: tr('Is the line full?') } as const;
+  if (m.down === undefined || m.up === undefined) return { ...base, state: 'unknown', text: tr('Counting the traffic…') };
   const upload = m.up > m.down;
   const most =
     m.busiest !== undefined && m.busiest.rate >= BUSY_BPS
       ? ` ${m.busiest.name} uses the most Wi-Fi now, ${formatBitrate(m.busiest.rate)}.`
       : '';
   const full = m.queues.find((q) => shapingShare(q) >= SHAPING_BUSY);
-  const slower = m.line?.state.label === 'Slower than usual';
+  const slower = m.line?.slower === true;
   if (full !== undefined)
     return {
       ...base,
       state: 'warning',
-      text: `Your ${full.download ? 'download' : 'upload'} is full: ${formatBitrate(full.rate ?? 0)} of the ${formatBitrate(full.bandwidth ?? 0)} you set in Smart Queue.${most}`,
+      text: tr(
+        'Your {0} is full: {1} of the {2} you set in Smart Queue.{3}',
+        full.download ? tr('download') : tr('upload'),
+        formatBitrate(full.rate ?? 0),
+        formatBitrate(full.bandwidth ?? 0),
+        most,
+      ),
       advice: slower
         ? 'The answers are slow too, so that speed is set too high. Set it a little lower.'
         : 'Smart Queue shares it fairly, so calls and games stay smooth. A download takes longer until the others are done.',
@@ -162,14 +191,19 @@ function busyCheck(m: Measured): Check {
     return {
       ...base,
       state: 'bad',
-      text: `Someone fills the ${upload ? 'upload' : 'download'} (${formatBitrate(upload ? m.up : m.down)}), and everything else waits behind it.${most}`,
+      text: tr(
+        'Someone fills the {0} ({1}), and everything else waits behind it.{2}',
+        upload ? tr('upload') : tr('download'),
+        formatBitrate(upload ? m.up : m.down),
+        most,
+      ),
       advice:
         m.queues.length > 0
           ? 'Smart Queue is on, but its speed is set too high to help. Set it to a little below what your line really does.'
           : 'Smart Queue shares the line fairly, so one big download no longer stops the others.',
       ...(m.ap ? {} : { go: { page: 'sqm', label: 'Smart Queue' } as const }),
     };
-  return { ...base, state: 'ok', text: `No. ${formatBitrate(m.down)} down and ${formatBitrate(m.up)} up now.${most}` };
+  return { ...base, state: 'ok', text: tr('No. {0} down and {1} up now.{2}', formatBitrate(m.down), formatBitrate(m.up), most) };
 }
 
 /** Bits a second to a device: less than the slowest usual link of Wi-Fi 4. */
@@ -185,25 +219,25 @@ function deviceCheck(d: SlowDevice): Check {
     return {
       ...base,
       state: 'warning',
-      text: `It has a speed limit: ${parts.join(' and ')}.`,
+      text: tr('It has a speed limit: {0}.', parts.join(' and ')),
       advice: 'Someone set this on the device’s page. Remove it there if it is too low.',
       go: { page: 'clients', label: 'All Devices' },
     };
   }
   const w = d.wifi;
-  if (w === undefined) return { ...base, state: 'ok', text: 'It is on a cable, so the Wi-Fi is not the reason.' };
+  if (w === undefined) return { ...base, state: 'ok', text: tr('It is on a cable, so the Wi-Fi is not the reason.') };
   const noise = w.signal !== undefined && w.snr !== undefined ? w.signal - w.snr : undefined;
   const { grade } = classifyClientLink(w.signal, noise);
   const seen = `${w.band ?? 'Wi-Fi'}, signal ${w.signal === undefined ? 'unknown' : `${String(w.signal)} dBm`}${w.toDevice === undefined ? '' : `, link ${formatBitrate(w.toDevice)}`}`;
-  if (grade === 'unknown') return { ...base, state: 'unknown', text: 'The router doesn’t know its signal yet.' };
+  if (grade === 'unknown') return { ...base, state: 'unknown', text: tr('The router doesn’t know its signal yet.') };
   const good = grade === 'strong' || grade === 'good';
   // a good signal at a low speed is often a device that saves power, or an old one
   const near = good && w.toDevice !== undefined && w.toDevice < SLOW_LINK;
-  if (good && !near) return { ...base, state: 'ok', text: `Its Wi-Fi is good (${seen}).` };
+  if (good && !near) return { ...base, state: 'ok', text: tr('Its Wi-Fi is good ({0}).', seen) };
   return {
     ...base,
     state: grade === 'poor' ? 'bad' : 'warning',
-    text: near ? `It is close, but its link is slow (${seen}).` : `It hardly hears the router (${seen}).`,
+    text: near ? tr('It is close, but its link is slow ({0}).', seen) : tr('It hardly hears the router ({0}).', seen),
     advice: near
       ? 'An idle device does this to save power. Start a download and look again. If it stays slow, it is an old device, or a neighbor uses the same channel.'
       : 'Move it closer, or move the router to the middle of the home. For a room far away, an access point on a cable helps the most.',
@@ -212,45 +246,51 @@ function deviceCheck(d: SlowDevice): Check {
 }
 
 function dnsCheck(m: Measured): Check {
-  const base = { id: 'dns', title: 'Finding websites (DNS)' } as const;
+  const base = { id: 'dns', title: tr('Finding websites (DNS)') } as const;
   const d = m.dns;
   if (m.measures === false)
-    return { ...base, state: 'unknown', stays: true, text: 'Network Quality is off, so this isn’t measured.', go: quality };
-  if (d === undefined || (d.answered === 0 && d.loss === 0)) return { ...base, state: 'unknown', text: 'Not measured yet.' };
+    return { ...base, state: 'unknown', stays: true, text: tr('Network Quality is off, so this isn’t measured.'), go: quality };
+  if (d === undefined || (d.answered === 0 && d.loss === 0)) return { ...base, state: 'unknown', text: tr('Not measured yet.') };
   const go = { page: 'dns', label: 'DNS' } as const;
   const advice = 'Every new website waits for this first. Try another DNS server.';
   if (d.answered === 0)
-    return { ...base, state: 'bad', text: 'The DNS server doesn’t answer, so names of websites are not found.', advice, go };
-  if (rounds(d) < MIN_ROUNDS) return { ...base, state: 'unknown', text: 'Still measuring. This takes a few minutes.' };
+    return { ...base, state: 'bad', text: tr('The DNS server doesn’t answer, so names of websites are not found.'), advice, go };
+  if (rounds(d) < MIN_ROUNDS) return { ...base, state: 'unknown', text: tr('Still measuring. This takes a few minutes.') };
   if (d.loss > DNS_LOSS)
     return {
       ...base,
       state: 'bad',
-      text: `The DNS server didn’t answer ${String(Math.round(d.loss * 100))}% of the time in the last five minutes.`,
+      text: tr('The DNS server didn’t answer {0}% of the time in the last five minutes.', String(Math.round(d.loss * 100))),
       advice,
       go,
     };
   if ((d.typical ?? 0) > DNS_SLOW_MS)
-    return { ...base, state: 'warning', text: `The DNS server is slow: ${ms(d.typical ?? 0)} for each new name.`, advice, go };
-  return { ...base, state: 'ok', text: `Fast, ${ms(d.typical ?? 0)} for each new name.` };
+    return {
+      ...base,
+      state: 'warning',
+      text: tr('The DNS server is slow: {0} for each new name.', ms(d.typical ?? 0)),
+      advice,
+      go,
+    };
+  return { ...base, state: 'ok', text: tr('Fast, {0} for each new name.', ms(d.typical ?? 0)) };
 }
 
 function routerCheck(m: Measured): Check {
   const base = { id: 'router', title: 'The router itself' } as const;
   const looks = m.cores.slice(-CORE_LOOKS);
-  if (looks.length < CORE_LOOKS) return { ...base, state: 'unknown', text: 'Looking for a few seconds…' };
+  if (looks.length < CORE_LOOKS) return { ...base, state: 'unknown', text: tr('Looking for a few seconds…') };
   if (looks.every((c) => c >= CORE_BUSY))
     return {
       ...base,
       state: 'warning',
-      text: 'One of the router’s processor cores is full, and traffic waits for it.',
+      text: tr('One of the router’s processor cores is full, and traffic waits for it.'),
       advice: 'A VPN, Smart Queue at a very high speed, or a program can do this.',
       go: { page: 'startup', label: 'Startup' },
     };
   return {
     ...base,
     state: 'ok',
-    text: `Not busy. Its busiest core is at ${String(Math.round((looks.at(-1) ?? 0) * 100))}%.`,
+    text: tr('Not busy. Its busiest core is at {0}%.', String(Math.round((looks.at(-1) ?? 0) * 100))),
   };
 }
 

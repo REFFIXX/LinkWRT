@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { noteChange } from '@/lib/history';
 import { call } from '@/lib/ubus';
@@ -28,7 +29,7 @@ export async function loadChanges(id: number): Promise<SectionChange[]> {
     { id },
     z.object({ changes: z.array(changeSchema).optional(), error: z.string().optional() }),
   );
-  if (r.changes === undefined) throw new Error(r.error ?? 'The router cannot read this step.');
+  if (r.changes === undefined) throw new Error(r.error ?? tr('The router cannot read this step.'));
   return r.changes;
 }
 
@@ -45,7 +46,7 @@ export async function goBack(id: number): Promise<boolean> {
       error: z.string().optional(),
     }),
   );
-  if (r.ok !== true) throw new Error(r.error ?? 'The router did not restore the old settings.');
+  if (r.ok !== true) throw new Error(r.error ?? tr('The router did not restore the old settings.'));
   const configs = r.configs ?? [];
   if (configs.length === 0) return false;
   watchUndo(r.seconds ?? 60, configs.includes('wireless'));
@@ -54,5 +55,5 @@ export async function goBack(id: number): Promise<boolean> {
 
 export async function clearHistory(): Promise<void> {
   const { ok } = await call('milkflint.history', 'clear', {}, z.object({ ok: z.boolean() }));
-  if (!ok) throw new Error('The router could not clear the history.');
+  if (!ok) throw new Error(tr('The router could not clear the history.'));
 }

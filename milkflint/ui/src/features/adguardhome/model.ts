@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The AdGuard Home page's model: what its state means in words, the sign-in
 // form's checks, the updates' choices and the networks it can tell apart.
 // AdGuard Home does the filtering, set in its own web interface; LinkWRT
@@ -42,48 +43,59 @@ export function describeState(s: AdGuardStatus): { tone: Tone; label: string; te
       label: 'Your own',
       text:
         s.theirs.dns_port === 53
-          ? 'It was set up without this page and answers lookups on this router. This page can’t change it.'
-          : `It was set up without this page and answers lookups on port ${String(s.theirs.dns_port)}. This page can’t change it.`,
+          ? tr('It was set up without this page and answers lookups on this router. This page can’t change it.')
+          : tr(
+              'It was set up without this page and answers lookups on port {0}. This page can’t change it.',
+              String(s.theirs.dns_port),
+            ),
     };
   const state: State = s.enabled === true ? (s.state ?? 'starting') : 'off';
   if (s.mode === 'ap')
-    return { tone: 'muted', label: 'Not used', text: 'In access point mode the main router answers your devices’ DNS lookups.' };
+    return {
+      tone: 'muted',
+      label: tr('Not used'),
+      text: tr('In access point mode the main router answers your devices’ DNS lookups.'),
+    };
   switch (state) {
     case 'active':
       return {
         tone: 'success',
-        label: 'Filtering',
-        text: 'Your devices’ lookups go through AdGuard Home, then to the servers on the DNS page.',
+        label: tr('Filtering'),
+        text: tr('Your devices’ lookups go through AdGuard Home, then to the servers on the DNS page.'),
       };
     case 'starting':
       return {
         tone: 'info',
-        label: 'Starting',
-        text: 'AdGuard Home is loading its lists. Until it answers, the router answers lookups itself, unfiltered.',
+        label: tr('Starting'),
+        text: tr('AdGuard Home is loading its lists. Until it answers, the router answers lookups itself, unfiltered.'),
       };
     case 'fallback':
       return {
         tone: 'warning',
-        label: s.reason === 'stopped' ? 'Stopped' : 'Not answering',
+        label: s.reason === 'stopped' ? tr('Stopped') : tr('Not answering'),
         text:
           s.reason === 'stopped'
-            ? 'AdGuard Home stopped. The router answers your devices’ lookups itself, unfiltered, and tries to start AdGuard Home every few minutes.'
-            : 'AdGuard Home isn’t answering. Until it does, the router answers your devices’ lookups itself, unfiltered.',
+            ? tr(
+                'AdGuard Home stopped. The router answers your devices’ lookups itself, unfiltered, and tries to start AdGuard Home every few minutes.',
+              )
+            : tr('AdGuard Home isn’t answering. Until it does, the router answers your devices’ lookups itself, unfiltered.'),
       };
     case 'blocking':
       return {
         tone: 'warning',
-        label: s.reason === 'stopped' ? 'Stopped' : 'Not answering',
+        label: s.reason === 'stopped' ? tr('Stopped') : tr('Not answering'),
         text:
           s.reason === 'stopped'
-            ? 'AdGuard Home stopped. Your devices’ lookups fail until it’s back, so nothing gets through unfiltered. The router tries to start it every 30 seconds.'
-            : 'AdGuard Home isn’t answering. Your devices’ lookups fail until it does, so nothing gets through unfiltered.',
+            ? tr(
+                'AdGuard Home stopped. Your devices’ lookups fail until it’s back, so nothing gets through unfiltered. The router tries to start it every 30 seconds.',
+              )
+            : tr('AdGuard Home isn’t answering. Your devices’ lookups fail until it does, so nothing gets through unfiltered.'),
       };
     case 'off':
       return {
         tone: 'muted',
-        label: 'Off',
-        text: 'Your devices’ lookups go straight to the servers on the DNS page, unfiltered.',
+        label: tr('Off'),
+        text: tr('Your devices’ lookups go straight to the servers on the DNS page, unfiltered.'),
       };
   }
 }
@@ -155,7 +167,7 @@ export function networkRows(
   return [...(networks ?? [])]
     .sort((a, b) => (order(a) !== order(b) ? order(a) - order(b) : a.interface.localeCompare(b.interface)))
     .map((n) => ({
-      label: n.zone === 'lan' ? 'Home network' : n.zone === 'wg_in' ? 'WireGuard' : (guestLabel(n.zone) ?? n.interface),
+      label: n.zone === 'lan' ? tr('Home network') : n.zone === 'wg_in' ? 'WireGuard' : (guestLabel(n.zone) ?? n.interface),
       subnets: [...n.ipv4.map(networkOf), ...n.ipv6],
     }))
     .filter((r) => r.subnets.length > 0);
@@ -264,11 +276,11 @@ const REASONS: Readonly<Record<string, string>> = {
 
 /** What happened to it, in a few words. */
 export function lookupOutcome(l: Lookup): string {
-  if (l.service !== '') return `Blocked app: ${l.service}`;
+  if (l.service !== '') return tr('Blocked app: {0}', l.service);
   const known = REASONS[l.reason];
   if (known !== undefined) return known;
   if (l.blocked) return 'Blocked';
   if (l.status === 'NXDOMAIN') return 'No such name';
   if (l.status !== '' && l.status !== 'NOERROR') return `Failed: ${l.status}`;
-  return l.cached ? 'Answered from the cache' : `Answered in ${l.ms < 1 ? 'under 1' : String(Math.round(l.ms))} ms`;
+  return l.cached ? tr('Answered from the cache') : tr('Answered in {0} ms', l.ms < 1 ? tr('under 1') : String(Math.round(l.ms)));
 }

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Home's grid of widgets (layout.ts places them), and its edit mode: a bar
 // along each widget's foot with a drag handle, its size, move earlier and
 // later, and Remove, while its content stays live but inert (and the size it
@@ -89,7 +90,7 @@ function namesOf(layout: Layout<WidgetId>): Map<string, string> {
   return out;
 }
 
-const position = (title: string, i: number, n: number): string => `${title}, position ${String(i + 1)} of ${String(n)}`;
+const position = (title: string, i: number, n: number): string => tr('{0}, position {1} of {2}', title, String(i + 1), String(n));
 
 /** Which of a grid's tracks an offset from its start is in (undefined in a gap between them, or past the last). */
 function track(sizes: readonly number[], gap: number, offset: number): number | undefined {
@@ -479,7 +480,7 @@ export function HomeGrid({
   return (
     <div className={GRID_CONTAINER_CLASS}>
       <p id={hint} className="sr-only">
-        Space or Enter picks the widget up, the arrow keys move it, Space drops it, Escape puts it back.
+        {tr('Space or Enter picks the widget up, the arrow keys move it, Space drops it, Escape puts it back.')}
       </p>
       <div ref={grid} className={cn(GRID_CLASS, 'relative')}>
         {shown.map((w, i) => {
@@ -560,7 +561,7 @@ function Slot({
     <WidgetInfoContext.Provider value={info}>
       {nothing ? (
         <Widget>
-          <p className="px-5 text-sm text-muted-foreground">Nothing to show on this router.</p>
+          <p className="px-5 text-sm text-muted-foreground">{tr('Nothing to show on this router.')}</p>
         </Widget>
       ) : (
         <Render {...data} size={size} />
@@ -607,10 +608,10 @@ function EditBar({
       <button
         type="button"
         data-control="handle"
-        aria-label={`Move ${title}`}
+        aria-label={tr('Move {0}', title)}
         aria-describedby={hint}
         aria-pressed={lifted}
-        title="Drag to move, or press Space and use the arrow keys"
+        title={tr('Drag to move, or press Space and use the arrow keys')}
         className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground active:cursor-grabbing aria-pressed:bg-primary-subtle aria-pressed:text-primary-subtle-foreground"
         {...handle}
       >
@@ -625,8 +626,8 @@ function EditBar({
           }}
         >
           <SelectTrigger
-            aria-label={`${title}’s size, columns by rows`}
-            title="Size: columns by rows"
+            aria-label={tr('{0}’s size, columns by rows', title)}
+            title={tr('Size: columns by rows')}
             className="h-7 w-auto shrink-0 gap-1 px-2 text-xs tabular"
           >
             <SelectValue />
@@ -636,7 +637,11 @@ function EditBar({
               <SelectItem
                 key={sizeLabel(s)}
                 value={sizeLabel(s)}
-                title={`${String(s.w)} column${s.w === 1 ? '' : 's'} wide, ${String(s.h)} row${s.h === 1 ? '' : 's'} tall`}
+                title={
+                  tr(s.w === 1 ? '{0} column wide' : '{0} columns wide', String(s.w)) +
+                  ', ' +
+                  tr(s.h === 1 ? '{0} row tall' : '{0} rows tall', String(s.h))
+                }
                 className="tabular"
               >
                 {sizeLabel(s)}
@@ -645,7 +650,7 @@ function EditBar({
           </SelectContent>
         </Select>
       ) : (
-        <span className="px-2 text-xs text-muted-foreground tabular" title="Its one size: columns by rows">
+        <span className="px-2 text-xs text-muted-foreground tabular" title={tr('Its one size: columns by rows')}>
           {sizeLabel(size)}
         </span>
       )}
@@ -655,8 +660,8 @@ function EditBar({
         size="icon"
         className="size-7"
         data-control="earlier"
-        aria-label={`Move ${title} earlier`}
-        title="Earlier"
+        aria-label={tr('Move {0} earlier', title)}
+        title={tr('Earlier')}
         disabled={first}
         onClick={() => {
           onMove('earlier');
@@ -669,8 +674,8 @@ function EditBar({
         size="icon"
         className="size-7"
         data-control="later"
-        aria-label={`Move ${title} later`}
-        title="Later"
+        aria-label={tr('Move {0} later', title)}
+        title={tr('Later')}
         disabled={last}
         onClick={() => {
           onMove('later');
@@ -678,7 +683,14 @@ function EditBar({
       >
         <ArrowRightIcon />
       </Button>
-      <Button variant="ghost" size="icon" className="size-7" aria-label={`Remove ${title}`} title="Remove" onClick={onRemove}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-7"
+        aria-label={tr('Remove {0}', title)}
+        title={tr('Remove')}
+        onClick={onRemove}
+      >
         <XIcon />
       </Button>
     </div>

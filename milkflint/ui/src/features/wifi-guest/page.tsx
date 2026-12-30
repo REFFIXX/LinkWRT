@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Guest Wi-Fi: networks of their own for visitors and smart-home devices. The
 // page opens on the answer (each guest network, on or off, the devices on it
 // now and the QR code to join it), then the chosen network's settings in
@@ -134,9 +135,9 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
   return (
     <>
       <PageHeader
-        title={isIot ? 'IoT Wi-Fi' : 'Guest Wi-Fi'}
+        title={isIot ? tr('IoT Wi-Fi') : tr('Guest Wi-Fi')}
         description={
-          isIot ? 'Isolated smart-home networks for plugs, bulbs, cameras, and hubs.' : 'Isolated networks for visitors.'
+          isIot ? tr('Isolated smart-home networks for plugs, bulbs, cameras, and hubs.') : tr('Isolated networks for visitors.')
         }
         actions={
           data !== undefined &&
@@ -149,10 +150,12 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
               }}
             >
               <PlusIcon />
-              {isIot ? 'Add IoT network' : 'Add guest network'}
+              {isIot ? tr('Add IoT network') : tr('Add guest network')}
             </Button>
           ) : (
-            <span className="text-xs text-muted-foreground">All {String(GUEST_IDS.length)} guest &amp; IoT slots in use</span>
+            <span className="text-xs text-muted-foreground">
+              {tr('All')} {String(GUEST_IDS.length)} guest &amp; IoT slots in use
+            </span>
           ))
         }
       />
@@ -165,19 +168,25 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
         ) : current === undefined || currentNet === undefined ? (
           <Card>
             <CardHeading
-              title={isIot ? 'No IoT network yet' : 'No guest network yet'}
+              title={isIot ? tr('No IoT network yet') : tr('No guest network yet')}
               description={
                 freeId === undefined
-                  ? `All ${String(GUEST_IDS.length)} guest & IoT slots are in use. Remove one on ${isIot ? 'Guest Wi-Fi' : 'IoT Wi-Fi'} to add another.`
+                  ? tr(
+                      'All {0} guest & IoT slots are in use. Remove one on {1} to add another.',
+                      String(GUEST_IDS.length),
+                      isIot ? tr('Guest Wi-Fi') : tr('IoT Wi-Fi'),
+                    )
                   : isIot
-                    ? 'Starts with 2.4 GHz, WPA2-only, devices allowed to talk to each other, and a 12-hour lease.'
-                    : 'Starts with WPA2/WPA3, devices kept apart, and a 1-hour lease. You can change every setting before you save.'
+                    ? tr('Starts with 2.4 GHz, WPA2-only, devices allowed to talk to each other, and a 12-hour lease.')
+                    : tr(
+                        'Starts with WPA2/WPA3, devices kept apart, and a 1-hour lease. You can change every setting before you save.',
+                      )
               }
             />
             <CardContent>
               {freeId === undefined ? (
                 <Button variant="outline" asChild>
-                  <a href={href(isIot ? 'wifi-guest' : 'wifi-iot')}>{isIot ? 'Open Guest Wi-Fi' : 'Open IoT Wi-Fi'}</a>
+                  <a href={href(isIot ? 'wifi-guest' : 'wifi-iot')}>{isIot ? tr('Open Guest Wi-Fi') : tr('Open IoT Wi-Fi')}</a>
                 </Button>
               ) : (
                 <Button
@@ -186,7 +195,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
                   }}
                 >
                   <PlusIcon />
-                  {isIot ? 'Add IoT network' : 'Add guest network'}
+                  {isIot ? tr('Add IoT network') : tr('Add guest network')}
                 </Button>
               )}
             </CardContent>
@@ -266,16 +275,20 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove {confirmRemove === undefined ? 'this network' : labelOf(confirmRemove.form)}?</DialogTitle>
+            <DialogTitle>
+              {trNodes('Remove {0}?', confirmRemove === undefined ? tr('this network') : labelOf(confirmRemove.form))}
+            </DialogTitle>
             <DialogDescription>
-              This removes its access points, address, DHCP pool, firewall zone and rules, and speed limit. To only pause it, turn
-              it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
+              {tr(
+                'This removes its access points, address, DHCP pool, firewall zone and rules, and speed limit. To only pause it, turn it off instead.',
+              )}
+              {dirty ? tr(' Changes you haven’t saved are dropped too.') : ''}
             </DialogDescription>
           </DialogHeader>
           {confirmRemove !== undefined && Object.keys(confirmRemove.aps).length > 0 && (
             <Alert variant="warning">
               <TriangleAlertIcon />
-              <AlertDescription>Its devices are disconnected; your main network keeps running.</AlertDescription>
+              <AlertDescription>{tr('Its devices are disconnected; your main network keeps running.')}</AlertDescription>
             </Alert>
           )}
           <DialogFooter>
@@ -285,7 +298,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
                 setConfirmRemove(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -298,7 +311,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
                 }
               }}
             >
-              Remove
+              {tr('Remove')}
             </Button>
           </DialogFooter>
         </DialogContent>

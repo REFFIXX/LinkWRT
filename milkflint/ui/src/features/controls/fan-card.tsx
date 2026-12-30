@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The fan: at which CPU temperature it goes to each of its three speeds. The
 // kernel runs it (features/tuning/bin/fan.uc). A router without a fan has no card.
 import { type ReactElement, useState } from 'react';
@@ -37,18 +38,18 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
   return (
     <Card>
       <CardHeading
-        title="Fan"
+        title={tr('Fan')}
         action={
           <Badge variant={(fan.level ?? 0) > 0 ? 'info' : 'outline'} className="tabular">
-            {(fan.level ?? 0) > 0 ? (FAN_SPEEDS[(fan.level ?? 1) - 1] ?? 'On') : 'Off now'}
-            {(fan.level ?? 0) > 0 && (fan.rpm ?? 0) > 0 && ` · ${formatNumber(fan.rpm ?? 0)} rpm`}
+            {(fan.level ?? 0) > 0 ? (FAN_SPEEDS[(fan.level ?? 1) - 1] ?? tr('On')) : tr('Off now')}
+            {(fan.level ?? 0) > 0 && (fan.rpm ?? 0) > 0 && tr(' · {0} rpm', formatNumber(fan.rpm ?? 0))}
           </Badge>
         }
       />
       <CardContent className="flex flex-col gap-4">
         <Field
           id="fan-mode"
-          label="Cooling"
+          label={tr('Cooling')}
           {...explain(
             'The fan follows the CPU temperature. Cooler starts it earlier, so you hear it more often. It can’t start later than on a new router.',
             ['milkflint.tuning.fan'],
@@ -72,14 +73,14 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
                   {m.label}
                 </SelectItem>
               ))}
-              <SelectItem value="own">My own temperatures</SelectItem>
+              <SelectItem value="own">{tr('My own temperatures')}</SelectItem>
             </SelectContent>
           </Select>
         </Field>
         {form.mode === 'own' ? (
           <div className="grid gap-4 sm:grid-cols-3">
             {FAN_SPEEDS.map((speed, i) => (
-              <Field key={speed} id={`fan-${String(i)}`} label={`${speed} speed from`}>
+              <Field key={speed} id={`fan-${String(i)}`} label={tr('{0} speed from', speed)}>
                 <div className="flex items-center gap-2">
                   <Input
                     id={`fan-${String(i)}`}
@@ -113,7 +114,7 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
                 void save();
               }}
             >
-              Save fan
+              {tr('Save fan')}
             </Button>
             <Button
               size="sm"
@@ -124,7 +125,7 @@ export function FanCard({ fan, onSaved }: { fan: Fan; onSaved: (fan: Fan) => voi
                 setFailed(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
           </div>
         )}

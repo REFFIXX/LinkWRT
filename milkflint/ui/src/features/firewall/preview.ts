@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { isGuestNetwork } from '../wifi-guest/guest';
 import { type Family, type FirewallConfig, isInternetZone, portError, portsOverlap, type Rule, zonePhrase } from './model';
 
@@ -56,7 +57,12 @@ const SENSITIVE_PORTS: readonly { port: string; label: string }[] = [
   { port: '445', label: 'SMB (445)' },
   { port: '3389', label: 'RDP (3389)' },
   { port: '8080', label: 'HTTP alt (8080)' },
-  { port: '8443', label: 'HTTPS alt (8443)' },
+  {
+    port: '8443',
+    get label(): string {
+      return tr('HTTPS alt (8443)');
+    },
+  },
 ];
 
 function portSpan(token: string): number {
@@ -66,40 +72,40 @@ function portSpan(token: string): number {
 }
 
 function zoneText(name: string, dir: 'src' | 'dest', cfg: FirewallConfig): string {
-  if (name === '@router') return 'the router itself';
-  if (name === '*') return 'any zone (including the internet)';
+  if (name === '@router') return tr('the router itself');
+  if (name === '*') return tr('any zone (including the internet)');
   return zonePhrase(name, dir, cfg);
 }
 
 function protoText(proto: readonly string[]): string {
-  if (proto.length === 0) return 'TCP and UDP';
-  if (proto.includes('all')) return 'all protocols';
+  if (proto.length === 0) return tr('TCP and UDP');
+  if (proto.includes('all')) return tr('all protocols');
   return proto.map((p) => p.toUpperCase()).join(', ');
 }
 
 function familyText(family: Family): string {
-  if (family === 'ipv4') return 'IPv4 only';
-  if (family === 'ipv6') return 'IPv6 only';
+  if (family === 'ipv4') return tr('IPv4 only');
+  if (family === 'ipv6') return tr('IPv6 only');
   return 'IPv4 & IPv6';
 }
 
 function listText(include: readonly string[], exclude: readonly string[], emptyText: string): string {
   const parts: string[] = [];
   if (include.length > 0) parts.push(include.join(', '));
-  if (exclude.length > 0) parts.push(`except ${exclude.join(', ')}`);
+  if (exclude.length > 0) parts.push(tr('except {0}', exclude.join(', ')));
   return parts.length > 0 ? parts.join(' ') : emptyText;
 }
 
 function actionVerb(target: string): { label: string; tone: 'allow' | 'block' | 'neutral' } {
   switch (target.toUpperCase()) {
     case 'ACCEPT':
-      return { label: 'Allows', tone: 'allow' };
+      return { label: tr('Allows'), tone: 'allow' };
     case 'DROP':
-      return { label: 'Silently drops', tone: 'block' };
+      return { label: tr('Silently drops'), tone: 'block' };
     case 'REJECT':
-      return { label: 'Rejects', tone: 'block' };
+      return { label: tr('Rejects'), tone: 'block' };
     default:
-      return { label: `Applies ${target}`, tone: 'neutral' };
+      return { label: tr('Applies {0}', target), tone: 'neutral' };
   }
 }
 
@@ -119,14 +125,14 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
     input.icmpType.length > 0
       ? `ICMP: ${input.icmpType.join(', ')}`
       : portsApply
-        ? listText(input.destPort, input.destPortExclude, 'All ports')
+        ? listText(input.destPort, input.destPortExclude, tr('All ports'))
         : 'N/A for protocol';
   const sourceFilterLabel =
     input.srcIp.length > 0 || input.srcIpExclude.length > 0
-      ? listText(input.srcIp, input.srcIpExclude, 'Any address')
+      ? listText(input.srcIp, input.srcIpExclude, tr('Any address'))
       : input.srcMac.length > 0
         ? `MAC: ${input.srcMac.join(', ')}`
-        : 'Any address';
+        : tr('Any address');
 
   const warnings: PreviewWarning[] = [];
   const totalSpan = input.destPort.reduce((sum, p) => sum + portSpan(p), 0);
@@ -142,38 +148,43 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
   if (isAllowFromUntrusted && portsApply && input.destPort.length === 0 && input.srcIp.length === 0) {
     warnings.push({
       severity: 'destructive',
-      title: 'Exposes every port without source limits',
+      title: tr('Exposes every port without source limits'),
       detail: `Allows ${fromInternet ? 'the internet' : 'guest devices'} to reach every port on ${destinationLabel}. Add destination ports or limit the source addresses.`,
     });
   } else if (isAllowFromUntrusted && hitsSensitive) {
     warnings.push({
       severity: 'destructive',
-      title: `Exposes sensitive ${sensitiveNames.length === 1 ? 'port' : 'ports'}: ${sensitiveNames.join(', ')}`,
-      detail: `${fromInternet ? 'The internet' : 'Guests'} can reach ${sensitiveNames.join(', ')} on ${destinationLabel}. Use a VPN for remote access, or limit the source addresses.`,
+      title: tr('Exposes sensitive {0}: {1}', sensitiveNames.length === 1 ? 'port' : 'ports', sensitiveNames.join(', ')),
+      detail: tr(
+        '{0} can reach {1} on {2}. Use a VPN for remote access, or limit the source addresses.',
+        fromInternet ? tr('The internet') : tr('Guests'),
+        sensitiveNames.join(', '),
+        destinationLabel,
+      ),
     });
   }
 
   if (isAllowFromUntrusted && totalSpan > 100) {
     warnings.push({
       severity: 'warning',
-      title: `Wide port range (${String(totalSpan)} ports)`,
-      detail: 'With more than 100 ports open to an untrusted network, you can easily expose a service by accident.',
+      title: tr('Wide port range ({0} ports)', String(totalSpan)),
+      detail: tr('With more than 100 ports open to an untrusted network, you can easily expose a service by accident.'),
     });
   }
 
   if (input.enabled && input.target === 'ACCEPT' && input.src === '*') {
     warnings.push({
       severity: 'warning',
-      title: 'Source is set to any zone (*)',
-      detail: 'Matches traffic arriving from every zone, including WAN and guest networks.',
+      title: tr('Source is set to any zone (*)'),
+      detail: tr('Matches traffic arriving from every zone, including WAN and guest networks.'),
     });
   }
 
   if (input.enabled && input.target === 'ACCEPT' && fromInternet && input.dest === '*') {
     warnings.push({
       severity: 'destructive',
-      title: 'Destination is set to any zone (*)',
-      detail: 'Internet traffic matching this rule can reach every internal zone.',
+      title: tr('Destination is set to any zone (*)'),
+      detail: tr('Internet traffic matching this rule can reach every internal zone.'),
     });
   }
 
@@ -196,24 +207,41 @@ export function buildRulePreview(input: RulePreviewInput, cfg: FirewallConfig, o
 
   const portPhrase =
     input.icmpType.length > 0
-      ? ` for ICMP (${input.icmpType.join(', ')})`
+      ? tr(' for ICMP ({0})', input.icmpType.join(', '))
       : portsApply && input.destPort.length > 0
-        ? ` on port ${input.destPort.join(', ')}`
+        ? tr(' on port {0}', input.destPort.join(', '))
         : portsApply
-          ? ' on all ports'
+          ? tr(' on all ports')
           : '';
   const srcFilterPhrase =
     input.srcIp.length > 0
-      ? ` from ${input.srcIp.join(', ')}`
+      ? tr(' from {0}', input.srcIp.join(', '))
       : input.srcMac.length > 0
-        ? ` from MAC ${input.srcMac.join(', ')}`
+        ? tr(' from MAC {0}', input.srcMac.join(', '))
         : '';
-  const schedPhrase = input.scheduled ? ' during its active schedule' : '';
-  const limitPhrase = input.limit.trim() !== '' ? ` (up to ${input.limit.trim()})` : '';
+  const schedPhrase = input.scheduled ? tr(' during its active schedule') : '';
+  const limitPhrase = input.limit.trim() !== '' ? tr(' (up to {0})', input.limit.trim()) : '';
 
   const sentence = input.enabled
-    ? `${verb.label} ${protocolLabel} traffic from ${sourceLabel}${srcFilterPhrase} to ${destinationLabel}${portPhrase}${schedPhrase}${limitPhrase}.`
-    : `This rule is off. When on, it ${verb.label.toLowerCase()} ${protocolLabel} traffic from ${sourceLabel} to ${destinationLabel}${portPhrase}.`;
+    ? tr(
+        '{0} {1} traffic from {2}{3} to {4}{5}{6}{7}.',
+        verb.label,
+        protocolLabel,
+        sourceLabel,
+        srcFilterPhrase,
+        destinationLabel,
+        portPhrase,
+        schedPhrase,
+        limitPhrase,
+      )
+    : tr(
+        'This rule is off. When on, it {0} {1} traffic from {2} to {3}{4}.',
+        verb.label.toLowerCase(),
+        protocolLabel,
+        sourceLabel,
+        destinationLabel,
+        portPhrase,
+      );
 
   const headline = input.enabled
     ? `${verb.label} ${protocolLabel} → ${input.dest === '@router' ? 'Router' : input.dest}`
@@ -290,8 +318,8 @@ export function buildForwardPreview(input: ForwardPreviewInput, cfg: FirewallCon
   if (input.dmz) {
     warnings.push({
       severity: 'destructive',
-      title: 'Full DMZ exposure',
-      detail: `Every incoming port from ${srcLabel} that nothing else handles goes to ${targetLabel}.`,
+      title: tr('Full DMZ exposure'),
+      detail: tr('Every incoming port from {0} that nothing else handles goes to {1}.', srcLabel, targetLabel),
     });
   } else if (portError(ext) === undefined) {
     const hit = SENSITIVE_PORTS.filter(
@@ -300,18 +328,18 @@ export function buildForwardPreview(input: ForwardPreviewInput, cfg: FirewallCon
     if (hit.length > 0) {
       warnings.push({
         severity: input.ip === '@router' ? 'destructive' : 'warning',
-        title: `Exposes ${hit.map((h) => h.label).join(', ')}`,
+        title: tr('Exposes {0}', hit.map((h) => h.label).join(', ')),
         detail:
           input.ip === '@router'
-            ? 'Forwards to a sensitive service on the router itself.'
-            : 'Make sure the device has strong sign-in and current updates.',
+            ? tr('Forwards to a sensitive service on the router itself.')
+            : tr('Make sure the device has strong sign-in and current updates.'),
       });
     }
     if (portSpan(ext) > 100) {
       warnings.push({
         severity: 'warning',
-        title: `Wide port range (${String(portSpan(ext))} ports)`,
-        detail: 'A large range exposes many ports on the device.',
+        title: tr('Wide port range ({0} ports)', String(portSpan(ext))),
+        detail: tr('A large range exposes many ports on the device.'),
       });
     }
   }

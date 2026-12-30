@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The banIP page's model: what banIP's state means in words, a feed's
 // direction and port limit as banIP works them out, the presets, the memory
 // a selection needs (the router's own estimate, bin/banip.uc, done here too
@@ -26,12 +27,12 @@ const ERRORS: Record<string, string> = {
 
 /** banIP's error line in words (they're its own log lines) */
 export function errorWords(reason: string | null | undefined): string {
-  if (reason === null || reason === undefined || reason === '') return 'banIP stopped with an error.';
+  if (reason === null || reason === undefined || reason === '') return tr('banIP stopped with an error.');
   const known = ERRORS[reason] ?? Object.entries(ERRORS).find(([k]) => reason.includes(k))?.[1];
   if (known !== undefined) return known;
-  if (reason.includes('download utility')) return 'banIP found no download tool.';
-  if (reason.includes('terminated unexpectedly')) return 'banIP stopped unexpectedly.';
-  return `banIP stopped: “${reason}”.`;
+  if (reason.includes('download utility')) return tr('banIP found no download tool.');
+  if (reason.includes('terminated unexpectedly')) return tr('banIP stopped unexpectedly.');
+  return tr('banIP stopped: “{0}”.', reason);
 }
 
 export interface StateWords {
@@ -43,12 +44,16 @@ export interface StateWords {
 export function describeState(s: BanipStatus): StateWords {
   switch (s.state ?? 'off') {
     case 'off':
-      return { tone: 'muted', label: 'Off', text: 'Nothing is blocked. Choose how much to block below, then turn it on.' };
+      return {
+        tone: 'muted',
+        label: tr('Off'),
+        text: tr('Nothing is blocked. Choose how much to block below, then turn it on.'),
+      };
     case 'ap':
       return {
         tone: 'muted',
-        label: 'Not used',
-        text: 'In access point mode the main router faces the internet, so banIP stays off here.',
+        label: tr('Not used'),
+        text: tr('In access point mode the main router faces the internet, so banIP stays off here.'),
       };
     case 'updating': {
       const r = s.run;
@@ -57,21 +62,21 @@ export function describeState(s: BanipStatus): StateWords {
         r?.expected !== null && r?.expected !== undefined && r.expected > 0
           ? ` (${String(r.done ?? 0)} of ${String(r.expected)})`
           : '';
-      return { tone: 'info', label: 'Updating lists', text: `banIP is ${stage}${r?.stage === 'lists' ? n : ''}.` };
+      return { tone: 'info', label: tr('Updating lists'), text: tr('banIP is {0}{1}.', stage, r?.stage === 'lists' ? n : '') };
     }
     case 'protecting':
       return {
         tone: 'success',
-        label: 'Protecting',
-        text: 'Blocks connections from the listed addresses, and to them where a list says so.',
+        label: tr('Protecting'),
+        text: tr('Blocks connections from the listed addresses, and to them where a list says so.'),
       };
     case 'error':
-      return { tone: 'destructive', label: 'Error', text: errorWords(s.reason) };
+      return { tone: 'destructive', label: tr('Error'), text: errorWords(s.reason) };
     case 'stopped':
       return {
         tone: 'warning',
-        label: 'Stopped',
-        text: 'banIP is on, but its service isn’t running. Nothing is blocked until it starts.',
+        label: tr('Stopped'),
+        text: tr('banIP is on, but its service isn’t running. Nothing is blocked until it starts.'),
       };
   }
 }
@@ -82,8 +87,8 @@ export function describeState(s: BanipStatus): StateWords {
  */
 export function turnOnText(nothingChosen: boolean): string {
   return nothingChosen
-    ? 'Turning it on loads the Recommended lists. They use some memory and update early each morning.'
-    : 'Turning it on loads the lists chosen under Protection. They use some memory and update on the schedule under Updates.';
+    ? tr('Turning it on loads the Recommended lists. They use some memory and update early each morning.')
+    : tr('Turning it on loads the lists chosen under Protection. They use some memory and update on the schedule under Updates.');
 }
 
 // ---- a feed's direction and port limit ---------------------------------------------------
@@ -582,7 +587,9 @@ export const RESULTS: Record<string, string> = {
   download: 'its download failed (the backup was used, if there is one)',
   partial: 'is loaded, without a part that couldn’t be downloaded',
   failed: 'couldn’t be processed',
-  empty: 'was empty',
+  get empty(): string {
+    return tr('was empty');
+  },
   load: 'couldn’t be loaded into the firewall',
   incomplete: 'has no address or rule',
   unknown: 'isn’t in the catalog anymore',
@@ -598,11 +605,36 @@ export function needsKey(f: { url_4?: string | null | undefined; url_6?: string 
 // ---- countries ------------------------------------------------------------------------------
 
 export const REGIONS: readonly { id: string; title: string }[] = [
-  { id: 'RIPE', title: 'Europe, the Middle East and Central Asia' },
-  { id: 'ARIN', title: 'North America' },
-  { id: 'LACNIC', title: 'Latin America and the Caribbean' },
-  { id: 'APNIC', title: 'Asia and the Pacific' },
-  { id: 'AFRINIC', title: 'Africa' },
+  {
+    id: 'RIPE',
+    get title(): string {
+      return tr('Europe, the Middle East and Central Asia');
+    },
+  },
+  {
+    id: 'ARIN',
+    get title(): string {
+      return tr('North America');
+    },
+  },
+  {
+    id: 'LACNIC',
+    get title(): string {
+      return tr('Latin America and the Caribbean');
+    },
+  },
+  {
+    id: 'APNIC',
+    get title(): string {
+      return tr('Asia and the Pacific');
+    },
+  },
+  {
+    id: 'AFRINIC',
+    get title(): string {
+      return tr('Africa');
+    },
+  },
 ];
 
 export type CountryMode = 'block' | 'allow';
@@ -654,14 +686,14 @@ export function scheduleText(schedule: string, time: string, day: number): strin
   const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   switch (schedule) {
     case 'off':
-      return 'Not updated on a schedule';
+      return tr('Not updated on a schedule');
     case '6h':
-      return `Every 6 hours, from ${time}`;
+      return tr('Every 6 hours, from {0}', time);
     case '12h':
-      return `Twice a day, at ${time} and 12 hours later`;
+      return tr('Twice a day, at {0} and 12 hours later', time);
     case 'weekly':
-      return `${days[day] ?? 'Sunday'}s at ${time}`;
+      return tr('{0}s at {1}', days[day] ?? 'Sunday', time);
     default:
-      return `Every day at ${time}`;
+      return tr('Every day at {0}', time);
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The guest networks' settings as the page edits them, and the UCI changes
 // that make them. Each network is its own interface (guest, guest2, guest3)
 // with a bridge, a DHCP pool, a firewall zone out to the internet only, an
@@ -37,7 +38,14 @@ export const kinds: Record<
   { label: string; suffix: string; encryption: string; isolate: boolean; leasetime: string; only2g: boolean }
 > = {
   // phones and laptops: WPA3 where they can, kept from each other
-  visitors: { label: 'Guests', suffix: 'Guest', encryption: 'sae-mixed', isolate: true, leasetime: '1h', only2g: false },
+  visitors: {
+    label: 'Guests',
+    suffix: 'Guest',
+    encryption: 'sae-mixed',
+    isolate: true,
+    leasetime: '1h',
+    only2g: false,
+  },
   // plugs, bulbs, cameras: mostly 2.4 GHz only and WPA2 only (some won't join a WPA2/WPA3 network), and
   // they stay for good; they may talk to each other (a hub and its bulbs, a phone casting to a speaker)
   devices: { label: 'Smart home', suffix: 'IoT', encryption: 'psk2', isolate: false, leasetime: '12h', only2g: true },
@@ -167,11 +175,36 @@ export interface GuestData {
  * time, OpenWrt's dhcp `leasetime`). A pool without one gets OpenWrt's 12h.
  */
 export const LEASE_TIMES = [
-  { value: '1h', label: '1 hour' },
-  { value: '4h', label: '4 hours' },
-  { value: '12h', label: '12 hours' },
-  { value: '1d', label: '1 day' },
-  { value: '7d', label: '1 week' },
+  {
+    value: '1h',
+    get label(): string {
+      return tr('1 hour');
+    },
+  },
+  {
+    value: '4h',
+    get label(): string {
+      return tr('4 hours');
+    },
+  },
+  {
+    value: '12h',
+    get label(): string {
+      return tr('12 hours');
+    },
+  },
+  {
+    value: '1d',
+    get label(): string {
+      return tr('1 day');
+    },
+  },
+  {
+    value: '7d',
+    get label(): string {
+      return tr('1 week');
+    },
+  },
 ] as const;
 
 export function leaseLabel(value: string): string {
@@ -605,8 +638,8 @@ export function networkSummary(f: NetForm, radios: readonly Radio[]): string {
   const on = bandCreds(f, radios);
   if (on.length === 0) return 'On no band';
   const names = [...new Set(on.map((b) => b.creds.ssid))];
-  if (names.length === 1) return `${names[0] ?? ''} on ${on.map((b) => radioLabel(b.radio)).join(' and ')}`;
-  return on.map((b) => `${b.creds.ssid} on ${radioLabel(b.radio)}`).join(', ');
+  if (names.length === 1) return tr('{0} on {1}', names[0] ?? '', on.map((b) => radioLabel(b.radio)).join(tr(' and ')));
+  return on.map((b) => tr('{0} on {1}', b.creds.ssid, radioLabel(b.radio))).join(', ');
 }
 
 /** What "More settings" holds now, in a line, so nothing there goes unseen while it's folded. */
@@ -673,7 +706,7 @@ export function saveWarnings(forms: readonly NetForm[], saved: readonly NetForm[
     if (before?.enabled !== true) continue;
     const label = labelOf(f);
     if (!f.enabled) {
-      out.push(`${label} goes off the air, and its devices lose it.`);
+      out.push(tr('{0} goes off the air, and its devices lose it.', label));
       continue;
     }
     const was = new Map(bandCreds(before, radios).map((b) => [b.radio.name, b.creds]));

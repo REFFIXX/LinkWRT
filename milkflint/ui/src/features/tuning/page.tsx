@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Flow offload, OpenWrt packet steering, CPU governor, TCP congestion control,
 // and conntrack limit with live kernel readback so enabled settings are verified.
 // Wireless Ethernet Dispatch is not offered: it is not a Flint 4 default.
@@ -104,12 +105,12 @@ export function TuningPage(): ReactElement {
         setToast({
           phase: 'failed',
           tone: 'warning',
-          title: 'Saved with warnings',
-          hint: 'Some live values differ from what was saved.',
+          title: tr('Saved with warnings'),
+          hint: tr('Some live values differ from what was saved.'),
           message: msgs.join(' '),
         });
       } else {
-        setToast({ phase: 'done', nothingChanged: false, note: 'Applied and checked on the running router.' });
+        setToast({ phase: 'done', nothingChanged: false, note: tr('Applied and checked on the running router.') });
       }
     } catch (err) {
       setToast({
@@ -148,7 +149,7 @@ export function TuningPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Performance Tuning" description="How the router moves packets and its kernel settings." />
+      <PageHeader title={tr('Performance Tuning')} description={tr('How the router moves packets and its kernel settings.')} />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={toast} />
         {error !== undefined && live === undefined ? (
@@ -160,7 +161,7 @@ export function TuningPage(): ReactElement {
             <CardContent className="flex flex-col gap-2">
               <Field
                 id="tune-flow"
-                label="Software flow offloading"
+                label={tr('Software flow offloading')}
                 {...explain(
                   'Established connections take a shortcut through the router. This uses less CPU at high speed, and Smart Queue still works.',
                   ['firewall.@defaults[0].flow_offloading'],
@@ -170,7 +171,7 @@ export function TuningPage(): ReactElement {
                 <div className="flex items-center gap-3">
                   {live?.flowActive !== undefined && (
                     <Badge variant={live.flowActive !== live.flow ? 'warning' : live.flowActive ? 'success' : 'outline'}>
-                      Live: {live.flowActive ? 'flowtable active' : 'off'}
+                      {tr('Live:')} {live.flowActive ? tr('flowtable active') : tr('off')}
                     </Badge>
                   )}
                   <Switch
@@ -186,7 +187,7 @@ export function TuningPage(): ReactElement {
               </Field>
               <Field
                 id="tune-hw"
-                label="Hardware flow offloading"
+                label={tr('Hardware flow offloading')}
                 {...explain(
                   'The Ethernet chip forwards established connections itself. Needs Software flow offloading. Wireless Ethernet Dispatch is not used on this image.',
                   ['firewall.@defaults[0].flow_offloading_hw'],
@@ -205,7 +206,7 @@ export function TuningPage(): ReactElement {
               </Field>
               {form.sqmOn && (
                 <Alert>
-                  <AlertTitle>Smart Queue is on</AlertTitle>
+                  <AlertTitle>{tr('Smart Queue is on')}</AlertTitle>
                   <AlertDescription>
                     Hardware flow offloading stays off, because CAKE must see the traffic. To use it, turn Smart Queue off first.
                   </AlertDescription>
@@ -213,7 +214,7 @@ export function TuningPage(): ReactElement {
               )}
               <Field
                 id="tune-steer"
-                label="Packet steering"
+                label={tr('Packet steering')}
                 {...explain(
                   'Spreads incoming packets across the cores of the processor (OpenWrt’s packet_steering).',
                   ['network.@globals[0].packet_steering'],
@@ -231,21 +232,21 @@ export function TuningPage(): ReactElement {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0">Off</SelectItem>
+                    <SelectItem value="0">{tr('Off')}</SelectItem>
                     <SelectItem value="1">Standard</SelectItem>
-                    <SelectItem value="2">All CPUs</SelectItem>
+                    <SelectItem value="2">{tr('All CPUs')}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
               <Field
                 id="tune-gov"
-                label="CPU speed policy"
+                label={tr('CPU speed policy')}
                 {...explain('The kernel’s CPU governor.', ['milkflint.tuning.governor'], { recommended: 'schedutil' })}
               >
                 <div className="flex flex-wrap items-center gap-3">
                   {live?.governor !== undefined && live.governor !== '' && (
                     <Badge variant="outline" className="font-mono">
-                      Live: {live.governor}
+                      {tr('Live:')} {live.governor}
                     </Badge>
                   )}
                   <Select
@@ -271,7 +272,7 @@ export function TuningPage(): ReactElement {
               {(form.tcpCcs.length > 0 || (form.tcpCc ?? '') !== '') && (
                 <Field
                   id="tune-cc"
-                  label="TCP congestion control"
+                  label={tr('TCP congestion control')}
                   {...explain(
                     'How the router’s own TCP connections ramp up speed, such as downloads, VPN, and proxies like Tachyon/sing-box.',
                     ['net.ipv4.tcp_congestion_control'],
@@ -281,7 +282,7 @@ export function TuningPage(): ReactElement {
                   <div className="flex flex-wrap items-center gap-3">
                     {live?.tcpCc !== undefined && live.tcpCc !== '' && (
                       <Badge variant="outline" className="font-mono">
-                        Live: {live.tcpCc}
+                        {tr('Live:')} {live.tcpCc}
                       </Badge>
                     )}
                     <Select
@@ -307,7 +308,7 @@ export function TuningPage(): ReactElement {
               )}
               <Field
                 id="tune-conntrack"
-                label="Connection tracking limit"
+                label={tr('Connection tracking limit')}
                 {...explain(
                   'Most connections tracked at once (nf_conntrack_max). Raise it only if heavy torrenting or homelab traffic comes close to the limit.',
                   ['net.netfilter.nf_conntrack_max'],
@@ -317,7 +318,7 @@ export function TuningPage(): ReactElement {
                 <div className="flex flex-wrap items-center gap-3">
                   {live?.conntrackMax !== undefined && live.conntrackMax > 0 && (
                     <Badge variant="outline" className="font-mono tabular">
-                      Live: {formatNumber(live.conntrackCount ?? 0)} / {formatNumber(live.conntrackMax)}
+                      {tr('Live:')} {formatNumber(live.conntrackCount ?? 0)} / {formatNumber(live.conntrackMax)}
                     </Badge>
                   )}
                   <Select
@@ -337,7 +338,9 @@ export function TuningPage(): ReactElement {
                         </SelectItem>
                       ))}
                       {ctHasCustom && (
-                        <SelectItem value={ctValue}>{formatNumber(Number(ctValue))} connections (custom)</SelectItem>
+                        <SelectItem value={ctValue}>
+                          {trNodes('{0} connections (custom)', formatNumber(Number(ctValue)))}
+                        </SelectItem>
                       )}
                     </SelectContent>
                   </Select>
@@ -345,7 +348,7 @@ export function TuningPage(): ReactElement {
               </Field>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <span className="text-xs text-muted-foreground">
-                  {dirty ? 'Unsaved changes. Click Save & apply below.' : 'All values match the running router.'}
+                  {dirty ? tr('Unsaved changes. Click Save & apply below.') : tr('All values match the running router.')}
                 </span>
               </div>
             </CardContent>

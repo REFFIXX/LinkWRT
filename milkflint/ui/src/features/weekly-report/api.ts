@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { call } from '@/lib/ubus';
 
@@ -33,10 +34,10 @@ const done = z.object({ ok: z.boolean().optional(), error: z.string().optional()
 
 export async function setWeeklyReport(enabled: boolean): Promise<void> {
   const r = await call('milkflint.watch', 'set', { enabled }, done);
-  if (r.ok !== true) throw new Error(r.error ?? 'The router could not save this.');
+  if (r.ok !== true) throw new Error(r.error ?? tr('The router could not save this.'));
 }
 
 export async function clearWeeklyReport(): Promise<void> {
   const r = await call('milkflint.watch', 'clear', {}, done);
-  if (r.ok !== true) throw new Error('The router could not delete the reports.');
+  if (r.ok !== true) throw new Error(tr('The router could not delete the reports.'));
 }

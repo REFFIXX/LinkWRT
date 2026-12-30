@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Small parts that the cards and dialogs of the USB sharing page have in common.
 import { CheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ComponentProps, type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -89,7 +90,7 @@ export function TechnicalDetails({ lines }: { lines: readonly string[] }): React
   return (
     <details className="text-xs">
       <summary className="w-fit cursor-pointer py-1.5 font-medium text-muted-foreground hover:text-foreground">
-        Technical details
+        {tr('Technical details')}
       </summary>
       <pre className="mt-1 rounded-lg bg-muted px-3.5 py-3 font-mono text-xs/4.5 [overflow-wrap:anywhere] whitespace-pre-wrap">
         {lines.join('\n')}
@@ -223,7 +224,7 @@ export function PasswordField({
 }): ReactElement {
   const [shown, setShown] = useState(false);
   return (
-    <FieldBox hint="At least 8 characters. Do not use the router’s admin password." {...field}>
+    <FieldBox hint={tr('At least 8 characters. Do not use the router’s admin password.')} {...field}>
       <div className="flex flex-wrap gap-2">
         <input
           {...described({ hint: '', ...field })}
@@ -239,24 +240,24 @@ export function PasswordField({
           type="button"
           variant="outline"
           className="px-[13px]"
-          aria-label={`${shown ? 'Hide' : 'Show'} the password${whose}`}
+          aria-label={tr('{0} the password{1}', shown ? tr('Hide') : tr('Show'), whose)}
           onClick={() => {
             setShown(!shown);
           }}
         >
-          {shown ? 'Hide' : 'Show'}
+          {shown ? tr('Hide') : tr('Show')}
         </Button>
         <Button
           type="button"
           variant="outline"
           className="px-[13px]"
-          aria-label={`Make up a password${whose}`}
+          aria-label={tr('Make up a password{0}', whose)}
           onClick={() => {
             onValue(madeUpPassword());
             setShown(true);
           }}
         >
-          Make one up
+          {tr('Make one up')}
         </Button>
       </div>
     </FieldBox>

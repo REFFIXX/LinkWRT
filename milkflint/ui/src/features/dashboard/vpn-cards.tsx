@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The VPN pages on Home: Send through a VPN (its tunnel, wg_out) and Remote
 // access (wg_in, a peer per device). Both read WireGuard's live state, only
 // while they're on Home, every 10 s; Remote access reads its devices' names
@@ -39,7 +40,7 @@ function useTunnel(name: string): {
   };
 }
 
-const ago = (now: number, t: number): string => (t <= 0 ? 'never' : `${formatDurationShort(Math.max(0, now - t))} ago`);
+const ago = (now: number, t: number): string => (t <= 0 ? 'never' : tr('{0} ago', formatDurationShort(Math.max(0, now - t))));
 
 function Row({ label, children }: { label: string; children: ReactElement | string }): ReactElement {
   return (
@@ -56,16 +57,16 @@ export function VpnCard(): ReactElement {
   if (!ready) {
     return (
       <Widget aside={failed ? link : undefined}>
-        <OffNote action={null}>{failed ? 'The router didn’t say how its VPN is.' : 'Reading the VPN’s state…'}</OffNote>
+        <OffNote action={null}>{failed ? tr('The router didn’t say how its VPN is.') : tr('Reading the VPN’s state…')}</OffNote>
       </Widget>
     );
   }
   const peer = iface?.peers[0];
   if (iface === undefined || peer === undefined) {
     return (
-      <Widget aside={<StateBadge tone="off">Off</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('vpn-client')}>Send Through a VPN</WidgetLink>}>
-          Sends your devices’ traffic through a VPN provider’s server.
+      <Widget aside={<StateBadge tone="off">{tr('Off')}</StateBadge>}>
+        <OffNote action={<WidgetLink href={href('vpn-client')}>{tr('Send Through a VPN')}</WidgetLink>}>
+          {tr('Sends your devices’ traffic through a VPN provider’s server.')}
         </OffNote>
       </Widget>
     );
@@ -79,15 +80,15 @@ export function VpnCard(): ReactElement {
     <Widget
       aside={
         <>
-          <StateBadge tone={up ? 'success' : 'warning'}>{up ? 'Connected' : 'Not answering'}</StateBadge>
+          <StateBadge tone={up ? 'success' : 'warning'}>{up ? tr('Connected') : tr('Not answering')}</StateBadge>
           {link}
         </>
       }
     >
       <dl className="flex flex-1 flex-col gap-1.5 px-5 text-sm">
-        {profile !== undefined && profile !== null && profile !== '' && <Row label="Profile">{profile}</Row>}
-        <Row label="Server">{peer.endpoint === null ? 'Not known yet' : splitEndpoint(peer.endpoint).host}</Row>
-        <Row label="Last answer">{ago(now, peer.latest_handshake)}</Row>
+        {profile !== undefined && profile !== null && profile !== '' && <Row label={tr('Profile')}>{profile}</Row>}
+        <Row label="Server">{peer.endpoint === null ? tr('Not known yet') : splitEndpoint(peer.endpoint).host}</Row>
+        <Row label={tr('Last answer')}>{ago(now, peer.latest_handshake)}</Row>
         {dead !== undefined && (
           <p data-fit className="text-xs text-muted-foreground">
             {dead.text}
@@ -95,7 +96,7 @@ export function VpnCard(): ReactElement {
         )}
         {/* what went through it since it came up, at the widget's foot */}
         <div data-fit className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 border-t pt-2">
-          <dt className="text-muted-foreground">Through it</dt>
+          <dt className="text-muted-foreground">{tr('Through it')}</dt>
           <dd className="ml-auto flex gap-3 font-medium whitespace-nowrap tabular">
             <span>
               <Way dir="down" /> {formatBytes(peer.rx_bytes)}
@@ -134,15 +135,17 @@ export function RemoteAccessCard(): ReactElement {
   if (!ready) {
     return (
       <Widget aside={failed ? link : undefined}>
-        <OffNote action={null}>{failed ? 'The router didn’t say how WireGuard is.' : 'Reading WireGuard’s state…'}</OffNote>
+        <OffNote action={null}>
+          {failed ? tr('The router didn’t say how WireGuard is.') : tr('Reading WireGuard’s state…')}
+        </OffNote>
       </Widget>
     );
   }
   if (iface === undefined) {
     return (
-      <Widget aside={<StateBadge tone="off">Off</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('remote-access')}>Set up WireGuard</WidgetLink>}>
-          Reach your home network from your phone or laptop, wherever you are.
+      <Widget aside={<StateBadge tone="off">{tr('Off')}</StateBadge>}>
+        <OffNote action={<WidgetLink href={href('remote-access')}>{tr('Set up WireGuard')}</WidgetLink>}>
+          {tr('Reach your home network from your phone or laptop, wherever you are.')}
         </OffNote>
       </Widget>
     );
@@ -155,20 +158,22 @@ export function RemoteAccessCard(): ReactElement {
     <Widget
       aside={
         <>
-          <StateBadge tone="success">On</StateBadge>
+          <StateBadge tone="success">{tr('On')}</StateBadge>
           {link}
         </>
       }
     >
       <div className="flex flex-col px-5">
-        <span className="text-xs text-muted-foreground">Connected now</span>
+        <span className="text-xs text-muted-foreground">{tr('Connected now')}</span>
         <span className="text-3xl font-semibold tracking-tight tabular">
           {formatNumber(connected.length)}
-          <span className="ml-1 text-base font-normal text-muted-foreground">of {formatNumber(peers.length)}</span>
+          <span className="ml-1 text-base font-normal text-muted-foreground">
+            {trNodes('of {0}', formatNumber(peers.length))}
+          </span>
         </span>
       </div>
       {shown.length > 0 && (
-        <ul className={cn('mt-auto flex flex-col gap-1 px-5 text-sm', EMPTY_GOES)} aria-label="Its devices">
+        <ul className={cn('mt-auto flex flex-col gap-1 px-5 text-sm', EMPTY_GOES)} aria-label={tr('Its devices')}>
           {shown.slice(0, 3).map(({ p, up, name }) => (
             <li key={p.public_key} data-fit className="flex items-center justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2">
@@ -176,7 +181,7 @@ export function RemoteAccessCard(): ReactElement {
                 <span className="truncate">{name}</span>
               </span>
               <span className="shrink-0 text-xs text-muted-foreground tabular">
-                {up ? 'connected' : ago(now, p.latest_handshake)}
+                {up ? tr('connected') : ago(now, p.latest_handshake)}
               </span>
             </li>
           ))}

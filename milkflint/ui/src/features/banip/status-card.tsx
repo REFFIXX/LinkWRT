@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The top of the banIP page, the answer: its state in words (Off, Updating
 // lists with banIP's own progress, Protecting, Error with what to do), how
 // many connections it blocked, the numbers behind that, the switch and
@@ -33,9 +34,9 @@ function when(t: number | null | undefined, now: number): string {
   const tomorrow = new Date((now + 86400) * 1000).toDateString() === d.toDateString();
   const hm = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return today
-    ? `today ${hm}`
+    ? tr('today {0}', hm)
     : tomorrow
-      ? `tomorrow ${hm}`
+      ? tr('tomorrow {0}', hm)
       : d.toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
@@ -94,7 +95,11 @@ export function StatusCard({
     run?.expected !== null && run?.expected !== undefined && run.expected > 0
       ? Math.round(((run.done ?? 0) / run.expected) * 100)
       : null;
-  const summary = `Drops over the last 24 hours: ${formatNumber(drops?.day ?? 0)}, ${formatNumber(drops?.hour ?? 0)} in the last hour.`;
+  const summary = tr(
+    'Drops over the last 24 hours: {0}, {1} in the last hour.',
+    formatNumber(drops?.day ?? 0),
+    formatNumber(drops?.hour ?? 0),
+  );
   return (
     <Card className="gap-0 overflow-hidden py-0">
       <div className="flex flex-col gap-5 p-5 sm:px-6">
@@ -114,20 +119,26 @@ export function StatusCard({
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{words.text}</p>
             {state === 'error' && (
               <Button size="sm" variant="outline" className="mt-3" disabled={busy !== undefined} onClick={onRestart}>
-                {busy === 'restart' ? <LoaderCircleIcon className="animate-spin" /> : <RotateCcwIcon />} Start it again
+                {trNodes(
+                  '{0} Start it again',
+                  busy === 'restart' ? <LoaderCircleIcon className="animate-spin" /> : <RotateCcwIcon />,
+                )}
               </Button>
             )}
           </div>
           <div className="flex items-center gap-4">
             {on && !ap && (
               <Button size="sm" variant="outline" disabled={busy !== undefined || state === 'updating'} onClick={onUpdate}>
-                {busy === 'update' ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />} Update lists now
+                {trNodes(
+                  '{0} Update lists now',
+                  busy === 'update' ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />,
+                )}
               </Button>
             )}
             {!ap && (
               <span className="flex items-center gap-2">
                 <Switch
-                  aria-label={on ? 'Turn banIP off' : 'Turn banIP on'}
+                  aria-label={on ? tr('Turn banIP off') : tr('Turn banIP on')}
                   checked={on}
                   disabled={busy !== undefined}
                   onCheckedChange={(v) => {
@@ -135,7 +146,7 @@ export function StatusCard({
                   }}
                 />
                 <span className="w-6 text-sm font-medium" aria-hidden="true">
-                  {on ? 'On' : 'Off'}
+                  {on ? tr('On') : tr('Off')}
                 </span>
               </span>
             )}
@@ -144,30 +155,34 @@ export function StatusCard({
 
         {/* always laid out, so the card doesn't jump as a run starts and ends */}
         <div className={cn('flex flex-col gap-1.5', state !== 'updating' && 'hidden')} aria-live="polite">
-          <Progress value={pct ?? 8} className={cn(pct === null && 'opacity-60')} aria-label="Updating the lists" />
+          <Progress value={pct ?? 8} className={cn(pct === null && 'opacity-60')} aria-label={tr('Updating the lists')} />
           <p className="text-xs text-muted-foreground tabular">
-            {run?.stage === 'lists' && pct !== null ? `${String(run.done ?? 0)} of ${String(run.expected)} lists` : 'Preparing'}
+            {run?.stage === 'lists' && pct !== null
+              ? tr('{0} of {1} lists', String(run.done ?? 0), String(run.expected))
+              : tr('Preparing')}
             {s.last_run?.duration !== null && s.last_run?.duration !== undefined
-              ? `. The last update took ${String(s.last_run.duration)} s.`
+              ? tr('. The last update took {0} s.', String(s.last_run.duration))
               : ''}
           </p>
         </div>
 
         {on && !ap && (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 sm:grid-cols-3 lg:grid-cols-5">
-            <Stat label="Blocked, last 24 hours" sub={`${formatNumber(drops?.hour ?? 0)} in the last hour`}>
+            <Stat label={tr('Blocked, last 24 hours')} sub={`${formatNumber(drops?.hour ?? 0)} in the last hour`}>
               {formatNumber(drops?.day ?? 0)}
             </Stat>
-            <Stat label="Addresses on the lists">
+            <Stat label={tr('Addresses on the lists')}>
               {s.elements !== null && s.elements !== undefined ? formatNumber(s.elements) : '–'}
             </Stat>
-            <Stat label="Lists">
+            <Stat label={tr('Lists')}>
               {String(lists)}
               {countries > 0 ? `, ${String(countries)} ${countries === 1 ? 'country' : 'countries'}` : ''}
             </Stat>
-            <Stat label="Last update">{lastUpdate(s)}</Stat>
-            <Stat label="Next update">
-              {s.schedule?.next !== null && s.schedule?.next !== undefined ? when(s.schedule.next, s.now ?? 0) : 'not scheduled'}
+            <Stat label={tr('Last update')}>{lastUpdate(s)}</Stat>
+            <Stat label={tr('Next update')}>
+              {s.schedule?.next !== null && s.schedule?.next !== undefined
+                ? when(s.schedule.next, s.now ?? 0)
+                : tr('not scheduled')}
             </Stat>
           </dl>
         )}
@@ -179,17 +194,18 @@ export function StatusCard({
 
         {on && !ap && state !== 'updating' && s.countries_ready === false && (
           <Note tone="warning" icon={<TriangleAlertIcon />}>
-            The country lists are not downloaded yet, so no country is blocked. The router tries again every five minutes.
+            {tr('The country lists are not downloaded yet, so no country is blocked. The router tries again every five minutes.')}
           </Note>
         )}
         {failed.length > 0 && state !== 'updating' && (
           <Note tone="warning" icon={<TriangleAlertIcon />}>
-            In the last update,{' '}
+            {tr('In the last update,')}{' '}
             {failed
               .slice(0, 4)
               .map(([set, what]) => `${set} ${RESULTS[what] ?? what}`)
               .join('; ')}
-            {failed.length > 4 ? `; and ${String(failed.length - 4)} more` : ''}. The other lists are working.
+            {failed.length > 4 ? tr('; and {0} more', String(failed.length - 4)) : ''}
+            {tr('. The other lists are working.')}
           </Note>
         )}
 
@@ -205,8 +221,11 @@ export function StatusCard({
       >
         <span>
           {on && !ap
-            ? `Blocked connections per five minutes, over the last day${drops?.source === 'log' ? '. Only logged ones are shown. To see all, turn on counting in Advanced' : ''}.`
-            : 'Blocked connections per five minutes show here while banIP is on.'}
+            ? tr(
+                'Blocked connections per five minutes, over the last day{0}.',
+                drops?.source === 'log' ? tr('. Only logged ones are shown. To see all, turn on counting in Advanced') : '',
+              )
+            : tr('Blocked connections per five minutes show here while banIP is on.')}
         </span>
         {/* as apk, LuCI's Software page and banIP's own status give it: the -rN is banIP's update number */}
         {s.version !== null && s.version !== undefined && <span>banIP {s.version}</span>}

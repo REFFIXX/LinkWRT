@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The test plans: a preset and the bench's members in, the run's schedule
 // out (phases one after another, each with who does what). Members not
 // named in a phase still probe: latency to the router, the internet and
@@ -25,21 +26,42 @@ export type PresetId = 'quick' | 'full' | 'wifi-wired' | 'custom';
 export const presets: readonly { id: PresetId; title: string; description: string }[] = [
   {
     id: 'quick',
-    title: 'Quick check',
-    description: 'Idle latency, one download and one upload under load, DNS. About a minute.',
+    get title(): string {
+      return tr('Quick check');
+    },
+    get description(): string {
+      return tr('Idle latency, one download and one upload under load, DNS. About a minute.');
+    },
   },
   {
     id: 'full',
-    title: 'Full',
-    description:
-      'Everything: single and shared downloads, uploads, both ways, device to device, DNS and pages, a busy household.',
+    get title(): string {
+      return tr('Full');
+    },
+    get description(): string {
+      return tr(
+        'Everything: single and shared downloads, uploads, both ways, device to device, DNS and pages, a busy household.',
+      );
+    },
   },
   {
     id: 'wifi-wired',
-    title: 'Wi-Fi vs wired',
-    description: 'The same loads on a wired device and a Wi-Fi one, then between them.',
+    get title(): string {
+      return tr('Wi-Fi vs wired');
+    },
+    get description(): string {
+      return tr('The same loads on a wired device and a Wi-Fi one, then between them.');
+    },
   },
-  { id: 'custom', title: 'Custom', description: 'Pick the tests and how long each load runs.' },
+  {
+    id: 'custom',
+    get title(): string {
+      return tr('Custom');
+    },
+    get description(): string {
+      return tr('Pick the tests and how long each load runs.');
+    },
+  },
 ];
 
 /** What a custom plan runs; times in seconds. */

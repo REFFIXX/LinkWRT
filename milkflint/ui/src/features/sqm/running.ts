@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Whether CAKE runs as the Smart Queue page saved it: tc's qdiscs
 // (milkflint.sqm_status) against the internet's queue. sqm-scripts reports a
 // start as done even when tc refused a CAKE (downloads then pass unshaped),
@@ -19,7 +20,7 @@ function rootCake(qdiscs: readonly CakeQdisc[], device: string): CakeQdisc | und
   return qdiscs.find((q) => q.dev === device && (q.kind === 'cake_mq' || q.parent === undefined));
 }
 
-const kindName = (kind: CakeQdisc['kind']): string => (kind === 'cake_mq' ? 'multi-queue CAKE' : 'one CAKE');
+const kindName = (kind: CakeQdisc['kind']): string => (kind === 'cake_mq' ? tr('multi-queue CAKE') : tr('one CAKE'));
 
 /**
  * What's not as saved, as sentences; none when it all is. A queue without
@@ -56,14 +57,14 @@ export function shapingProblems(queue: Section | undefined, qdiscs: readonly Cak
     const want = on && Number.isFinite(d.kbit) && d.kbit > 0;
     const cake = rootCake(qdiscs, d.dev);
     if (want && cake === undefined) {
-      problems.push(`${d.name} aren’t shaped: there’s no CAKE on ${d.dev}.`);
+      problems.push(tr('{0} aren’t shaped: there’s no CAKE on {1}.', d.name, d.dev));
     } else if (!want && cake !== undefined) {
       problems.push(
         `CAKE still shapes ${d.name.toLowerCase()} on ${d.dev}, though ${on ? 'their speed is 0' : 'Smart Queue is off'}.`,
       );
     } else if (cake !== undefined) {
       if (d.kind !== undefined && cake.kind !== d.kind)
-        problems.push(`${d.name} run ${kindName(cake.kind)}, not ${kindName(d.kind)} as saved.`);
+        problems.push(tr('{0} run {1}, not {2} as saved.', d.name, kindName(cake.kind), kindName(d.kind)));
       const bandwidth = cake.options?.bandwidth;
       const bits = typeof bandwidth === 'number' ? bandwidth * 8 : 0;
       if (!d.autorate && Math.round(bits / 1000) !== d.kbit) {

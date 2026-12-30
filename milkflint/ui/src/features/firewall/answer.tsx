@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Firewall page's opening answer, in plain words from the live config:
 // whether the internet can start connections to the router and to your
 // devices, and whose rules there are.
@@ -41,12 +42,12 @@ function Cell({
 }
 
 const reachBadge: Record<Reach, ReactElement> = {
-  closed: <Badge variant="success">Closed</Badge>,
-  some: <Badge variant="info">Partly open</Badge>,
-  open: <Badge variant="destructive">Open</Badge>,
+  closed: <Badge variant="success">{tr('Closed')}</Badge>,
+  some: <Badge variant="info">{tr('Partly open')}</Badge>,
+  open: <Badge variant="destructive">{tr('Open')}</Badge>,
 };
 
-const openwrtTail = (n: number): string => (n === 0 ? '.' : `, apart from ${plural(n, 'standard rule')} from OpenWrt.`);
+const openwrtTail = (n: number): string => (n === 0 ? '.' : tr(', apart from {0} from OpenWrt.', plural(n, 'standard rule')));
 
 export function FirewallAnswer({ data, upnp }: { data: FirewallData; upnp: number }): ReactElement {
   const s = firewallSummary(data.cfg, data.upnp === true ? upnp : 0);
@@ -87,38 +88,39 @@ export function FirewallAnswer({ data, upnp }: { data: FirewallData; upnp: numbe
     <Card className="gap-0 py-0">
       <div className="grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
         <Cell
-          title="The router, from the internet"
+          title={tr('The router, from the internet')}
           status={reachBadge[router.reach]}
-          {...(router.reach === 'open' ? { link: { href: zones, label: 'Zones' } } : {})}
+          {...(router.reach === 'open' ? { link: { href: zones, label: tr('Zones') } } : {})}
         >
           {routerText}
         </Cell>
         <Cell
-          title="Your devices, from the internet"
+          title={tr('Your devices, from the internet')}
           status={
             devices.dmz && devices.reach !== 'open' ? (
-              <Badge variant="warning">Every port to one device</Badge>
+              <Badge variant="warning">{tr('Every port to one device')}</Badge>
             ) : (
               reachBadge[devices.reach]
             )
           }
-          {...(devices.reach === 'open' ? { link: { href: zones, label: 'Zones' } } : {})}
+          {...(devices.reach === 'open' ? { link: { href: zones, label: tr('Zones') } } : {})}
         >
           {devicesText}
         </Cell>
         <Cell
-          title="Rules"
+          title={tr('Rules')}
           status={
             <span className="text-sm font-medium tabular">
-              {rules.own === 0 ? 'None of yours' : `${String(rules.own)} of yours`} · {String(rules.openwrt)} from OpenWrt
+              {rules.own === 0 ? tr('None of yours') : tr('{0} of yours', String(rules.own))} · {String(rules.openwrt)}{' '}
+              {tr('from OpenWrt')}
             </span>
           }
         >
           {extra.length > 0
             ? `${extra.join(' · ')}.`
             : rules.own === 0
-              ? 'Add one below, or block a device from the internet.'
-              : 'Each chain checks its rules in order. The first match decides.'}
+              ? tr('Add one below, or block a device from the internet.')
+              : tr('Each chain checks its rules in order. The first match decides.')}
         </Cell>
       </div>
     </Card>

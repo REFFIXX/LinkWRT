@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Smart Queue page's settings, read from sqm's queue for the internet
 // port, and the UCI changes a save makes. Only what changed is written: a
 // setting left as it was keeps what the router has, set in LuCI or not.
@@ -31,9 +32,31 @@ export interface LinkPresetDef {
   ptm?: boolean;
 }
 export const linkPresets = {
-  none: { label: 'No compensation', linklayer: 'none', overhead: '0' },
-  ethernet: { label: 'Fiber / Ethernet', linklayer: 'ethernet', overhead: '44', pppoe: '52', mpu: '84' },
-  docsis: { label: 'Cable (DOCSIS)', linklayer: 'ethernet', overhead: '18', pppoe: '26', mpu: '64' },
+  none: {
+    get label(): string {
+      return tr('No compensation');
+    },
+    linklayer: 'none',
+    overhead: '0',
+  },
+  ethernet: {
+    get label(): string {
+      return tr('Fiber / Ethernet');
+    },
+    linklayer: 'ethernet',
+    overhead: '44',
+    pppoe: '52',
+    mpu: '84',
+  },
+  docsis: {
+    get label(): string {
+      return tr('Cable (DOCSIS)');
+    },
+    linklayer: 'ethernet',
+    overhead: '18',
+    pppoe: '26',
+    mpu: '64',
+  },
   vdsl: { label: 'VDSL2 (PTM)', linklayer: 'ethernet', overhead: '34', mpu: '68', ptm: true },
   adsl: { label: 'ADSL (ATM)', linklayer: 'atm', overhead: '44' },
 } satisfies Record<string, LinkPresetDef>;
@@ -80,7 +103,12 @@ export interface LinkMatch {
 // opts.
 export const latencyTargets = {
   standard: { label: 'Standard (100 ms)', rtt: undefined },
-  low: { label: 'Low (50 ms)', rtt: '50ms' },
+  low: {
+    get label(): string {
+      return tr('Low (50 ms)');
+    },
+    rtt: '50ms',
+  },
 } as const;
 export type LatencyTarget = keyof typeof latencyTargets;
 // rtt, and CAKE's named rtt presets

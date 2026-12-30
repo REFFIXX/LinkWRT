@@ -1,11 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { CalendarClockIcon } from 'lucide-react';
 import { lazyPage } from '../lazy-page';
 import type { Feature } from '../types';
 
 export const feature = {
   id: 'schedules',
-  title: 'Scheduled Tasks',
-  description: 'Restart the router, turn Wi-Fi or the LCD off and on, or run your own commands, at set times (root’s crontab).',
+  get title(): string {
+    return tr('Scheduled Tasks');
+  },
+  get description(): string {
+    return tr('Restart the router, turn Wi-Fi or the LCD off and on, or run your own commands, at set times (root’s crontab).');
+  },
   icon: CalendarClockIcon,
   group: 'advanced',
   order: 28,

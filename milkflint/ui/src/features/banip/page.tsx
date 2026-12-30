@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Security → banIP: blocking addresses known for attacks (banIP's feeds),
 // countries and networks, and your own allowlist and blocklist, at the
 // router's firewall. The status at the top (with its lookup and the day of
@@ -33,9 +34,24 @@ import { LicenseCard } from './license-card';
 
 type TabId = 'protection' | 'lists' | 'activity';
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'protection', label: 'Protection' },
-  { id: 'lists', label: 'Your Lists' },
-  { id: 'activity', label: 'Activity' },
+  {
+    id: 'protection',
+    get label(): string {
+      return tr('Protection');
+    },
+  },
+  {
+    id: 'lists',
+    get label(): string {
+      return tr('Your Lists');
+    },
+  },
+  {
+    id: 'activity',
+    get label(): string {
+      return tr('Activity');
+    },
+  },
 ];
 
 export function BanipPage(): ReactElement {
@@ -78,7 +94,7 @@ export function BanipPage(): ReactElement {
   const header = (
     <PageHeader
       title="banIP"
-      description="Blocks connections from addresses known for attacks, and to addresses your devices should never reach."
+      description={tr('Blocks connections from addresses known for attacks, and to addresses your devices should never reach.')}
       actions={
         c?.installed === true && c.mode !== 'ap' ? (
           <Button
@@ -88,7 +104,7 @@ export function BanipPage(): ReactElement {
               setAdvanced(true);
             }}
           >
-            <SlidersHorizontalIcon /> Advanced
+            <SlidersHorizontalIcon /> {tr('Advanced')}
           </Button>
         ) : undefined
       }
@@ -125,12 +141,16 @@ export function BanipPage(): ReactElement {
         >
           <Alert>
             <PackageXIcon />
-            <AlertTitle>Not in this firmware</AlertTitle>
+            <AlertTitle>{tr('Not in this firmware')}</AlertTitle>
             <AlertDescription>
-              <p>banIP isn’t installed on this router. LinkWRT’s images include it, so install the newest release to get it.</p>
+              <p>
+                {tr(
+                  'banIP isn’t installed on this router. LinkWRT’s images include it, so install the newest release to get it.',
+                )}
+              </p>
               <Button size="sm" variant="outline" className="mt-2" asChild>
                 <a href={href('upgrade')}>
-                  <ArrowUpCircleIcon /> Upgrade
+                  <ArrowUpCircleIcon /> {tr('Upgrade')}
                 </a>
               </Button>
             </AlertDescription>
@@ -181,11 +201,11 @@ export function BanipPage(): ReactElement {
         {c.mode === 'ap' && (
           <Alert variant="info">
             <InfoIcon />
-            <AlertTitle>Not used in access point mode</AlertTitle>
+            <AlertTitle>{tr('Not used in access point mode')}</AlertTitle>
             <AlertDescription>
-              <p>The main router faces the internet and filters what reaches your network. Run banIP there.</p>
+              <p>{tr('The main router faces the internet and filters what reaches your network. Run banIP there.')}</p>
               <a href={href('mode')} className="mt-1 inline-flex w-fit items-center gap-0.5 font-medium link underline-offset-4">
-                Operating Mode
+                {tr('Operating Mode')}
                 <ChevronRightIcon className="size-4" />
               </a>
             </AlertDescription>

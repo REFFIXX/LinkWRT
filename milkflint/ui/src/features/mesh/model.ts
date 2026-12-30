@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { type Change, sectionChanges, type Section, str } from '@/lib/api/uci';
 
 /** portal_detect codes we expose in v1. */
@@ -92,9 +93,9 @@ export function readForm(mesh: Section[], milkflint: Section[] = []): MeshForm {
 
 export function validateForm(form: MeshForm, hasMeshInterface = false): string | undefined {
   if (form.enabled && !form.autoConfig && !hasMeshInterface) {
-    return 'Add a wireless interface in mesh mode or turn on Auto-config before you turn on mesh11sd.';
+    return tr('Add a wireless interface in mesh mode or turn on Auto-config before you turn on mesh11sd.');
   }
-  if (form.autoMeshId.trim() === '') return 'Mesh ID is required on every node.';
+  if (form.autoMeshId.trim() === '') return tr('Mesh ID is required on every node.');
   const cleanGateSsid = form.gateSsid.replace(/\s+/g, '');
   if (cleanGateSsid === '') return 'Gate SSID is required.';
   const maxSsid = form.ssidSuffix ? 22 : 30;
@@ -102,7 +103,7 @@ export function validateForm(form: MeshForm, hasMeshInterface = false): string |
     return `Gate SSID can have at most ${maxSsid} characters${form.ssidSuffix ? ' when the suffix is on' : ''}.`;
   }
   if (form.gateEncryption !== '0' && form.gateEncryption !== '4') {
-    if (form.gateKey.trim() === '') return 'Gate key is required for this encryption mode.';
+    if (form.gateKey.trim() === '') return tr('Gate key is required for this encryption mode.');
     if (form.gateKey.trim().length < 8) return 'Gate key must be at least 8 characters.';
     if (form.gateKey.trim().length > 63) return 'Gate key must be 63 characters or fewer.';
   }

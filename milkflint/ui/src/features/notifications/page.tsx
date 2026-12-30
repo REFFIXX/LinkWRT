@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { BellRingIcon, CheckCircle2Icon, LoaderCircleIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
@@ -46,43 +47,57 @@ const empty: Form = {
 const EVENTS: readonly { alert: Alert; label: string; why: string; recommended: string }[] = [
   {
     alert: 'new_device',
-    label: 'A new device connects',
+    get label(): string {
+      return tr('A new device connects');
+    },
     why: 'You get a message the first time the router sees a device, with its name, address and MAC. The router learns your devices during its first day and reports new ones after that. A phone with a private Wi-Fi address can count as new when the address changes.',
     recommended: 'On',
   },
   {
     alert: 'internet_down',
-    label: 'The internet goes down',
+    get label(): string {
+      return tr('The internet goes down');
+    },
     why: 'When the line is back, you get a message with how long it was down. With a second line or your own server at home, you also get one when it goes down.',
     recommended: 'On',
   },
   {
     alert: 'public_address',
-    label: 'The public address changes',
+    get label(): string {
+      return tr('The public address changes');
+    },
     why: 'When your provider gives a line another IPv4 address, also after an outage or a restart. The message has the new address and the old one. Useful with a VPN or a server at home. This does not work if the router is behind another router, or if your provider shares one address among many homes.',
     recommended: 'On, if you reach your home from outside',
   },
   {
     alert: 'attack',
-    label: 'An attack is blocked',
+    get label(): string {
+      return tr('An attack is blocked');
+    },
     why: 'When banIP blocks an address that repeatedly tried to sign in or break in. The router checks every half hour and sends one message for all of them. Addresses on the blocklists are only counted in the Weekly Report.',
     recommended: 'On, with banIP on',
   },
   {
     alert: 'firmware',
-    label: 'New LinkWRT firmware is out',
+    get label(): string {
+      return tr('New LinkWRT firmware is out');
+    },
     why: 'The router asks GitHub once a day for the newest version. It installs nothing by itself.',
     recommended: 'On',
   },
   {
     alert: 'weekly',
-    label: 'The weekly report',
+    get label(): string {
+      return tr('The weekly report');
+    },
     why: 'Every Monday: data used, outages, blocked threats, new devices, and the weakest Wi-Fi. It needs Weekly Report on.',
     recommended: 'On',
   },
   {
     alert: 'interface_down',
-    label: 'A network interface goes down',
+    get label(): string {
+      return tr('A network interface goes down');
+    },
     why: 'Every interface, also VPNs and guest networks, and also when a save restarts one. Useful while you look for a fault.',
     recommended: 'Off',
   },
@@ -136,7 +151,7 @@ export function NotificationsPage(): ReactElement {
       });
       setEdit(undefined);
       loadedSettings.reload();
-      setResult({ ok: true, text: 'Notification settings saved.' });
+      setResult({ ok: true, text: tr('Notification settings saved.') });
     } catch (error) {
       setResult({ ok: false, text: errorMessage(error) });
     } finally {
@@ -155,7 +170,7 @@ export function NotificationsPage(): ReactElement {
         token: form.clear_token ? '' : form.token.trim(),
         token_set: replaceToken,
       });
-      setResult({ ok: true, text: 'Test notification sent.' });
+      setResult({ ok: true, text: tr('Test notification sent.') });
     } catch (error) {
       setResult({ ok: false, text: errorMessage(error) });
     } finally {
@@ -170,8 +185,8 @@ export function NotificationsPage(): ReactElement {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Notifications"
-        description="Send selected router events to an ntfy server you control or trust."
+        title={tr('Notifications')}
+        description={tr('Send selected router events to an ntfy server you control or trust.')}
         actions={
           <Button
             variant="outline"
@@ -181,16 +196,19 @@ export function NotificationsPage(): ReactElement {
             }}
           >
             {testing ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
-            {testing ? 'Sending…' : 'Send test'}
+            {testing ? tr('Sending…') : tr('Send test')}
           </Button>
         }
       />
       <Card>
-        <CardHeading title="ntfy connection" status="Credentials stay on the router and are never returned to the browser." />
+        <CardHeading
+          title={tr('ntfy connection')}
+          status="Credentials stay on the router and are never returned to the browser."
+        />
         <CardContent className="flex flex-col gap-5 pt-4">
           <Field
             id="notifications-enabled"
-            label="Send event notifications"
+            label={tr('Send event notifications')}
             {...explain(
               'Sends alerts to your ntfy topic. Send test also works while this is off.',
               ['milkflint.notifications.enabled'],
@@ -207,7 +225,7 @@ export function NotificationsPage(): ReactElement {
           </Field>
           <Field
             id="notifications-server"
-            label="ntfy server URL"
+            label={tr('ntfy server URL')}
             {...explain('The address of your ntfy server, without the topic.', ['milkflint.notifications.server'], {
               recommended: 'https://ntfy.sh or your self-hosted HTTPS URL',
             })}
@@ -225,7 +243,7 @@ export function NotificationsPage(): ReactElement {
           </Field>
           <Field
             id="notifications-topic"
-            label="Topic"
+            label={tr('Topic')}
             {...explain(
               'Choose a name that is hard to guess. Anyone who knows the name of a public ntfy topic can subscribe to its messages.',
               ['milkflint.notifications.topic'],
@@ -246,11 +264,11 @@ export function NotificationsPage(): ReactElement {
           </Field>
           <Field
             id="notifications-token"
-            label="Access token"
+            label={tr('Access token')}
             hint={
               form.token_set
-                ? 'A token is saved. Leave this blank to keep it, or enter a new token to replace it.'
-                : 'Not needed for public topics. Many private servers require one.'
+                ? tr('A token is saved. Leave this blank to keep it, or enter a new token to replace it.')
+                : tr('Not needed for public topics. Many private servers require one.')
             }
           >
             <Input
@@ -258,7 +276,7 @@ export function NotificationsPage(): ReactElement {
               type="password"
               value={form.token}
               autoComplete="new-password"
-              placeholder={form.token_set ? 'Saved on router' : 'Optional bearer token'}
+              placeholder={form.token_set ? tr('Saved on router') : tr('Optional bearer token')}
               onChange={(event) => {
                 const value = event.target.value;
                 setEdit((current) => ({
@@ -273,8 +291,8 @@ export function NotificationsPage(): ReactElement {
           {form.token_set && (
             <Field
               id="notifications-clear-token"
-              label="Remove the saved token"
-              hint="For a topic that is now public, or a token you revoked."
+              label={tr('Remove the saved token')}
+              hint={tr('For a topic that is now public, or a token you revoked.')}
             >
               <Switch
                 id="notifications-clear-token"
@@ -289,7 +307,10 @@ export function NotificationsPage(): ReactElement {
       </Card>
 
       <Card>
-        <CardHeading title="Events" status="Choose what to hear about. A message can have a device’s name and address in it." />
+        <CardHeading
+          title={tr('Events')}
+          status="Choose what to hear about. A message can have a device’s name and address in it."
+        />
         <CardContent className="flex flex-col gap-5 pt-4">
           {EVENTS.map((event) => (
             <Field
@@ -308,7 +329,7 @@ export function NotificationsPage(): ReactElement {
             </Field>
           ))}
           <Note tone="info" icon={<BellRingIcon />}>
-            Send a test before you turn on events. Keep the token private, and use HTTPS whenever the server supports it.
+            {tr('Send a test before you turn on events. Keep the token private, and use HTTPS whenever the server supports it.')}
           </Note>
           {result !== undefined &&
             (result.ok ? (
@@ -318,7 +339,7 @@ export function NotificationsPage(): ReactElement {
             ) : (
               <AlertBox variant="destructive" role="alert">
                 <TriangleAlertIcon />
-                <AlertTitle>Notification error</AlertTitle>
+                <AlertTitle>{tr('Notification error')}</AlertTitle>
                 <AlertDescription>{result.text}</AlertDescription>
               </AlertBox>
             ))}
@@ -330,7 +351,7 @@ export function NotificationsPage(): ReactElement {
               }}
             >
               {saving && <LoaderCircleIcon className="animate-spin" />}
-              {saving ? 'Saving…' : 'Save notifications'}
+              {saving ? tr('Saving…') : tr('Save notifications')}
             </Button>
           </div>
         </CardContent>

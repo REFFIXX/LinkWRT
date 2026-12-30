@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { withTwin } from '@/lib/twins';
 import type { ReactElement } from 'react';
 import { formatBitrate, formatNumber } from '@/lib/format';
@@ -19,14 +20,14 @@ export function RadiosCard({ d }: { d: Dashboard }): ReactElement {
   const on = radios.filter((r) => !r.off).length;
   // one column: each band's channel and devices on a line; wider: the bands side by side, in full
   const narrow = useWidgetInfo().size.w === 1;
-  const link = <WidgetLink href={href('wifi')}>Wi-Fi settings</WidgetLink>;
+  const link = <WidgetLink href={href('wifi')}>{tr('Wi-Fi settings')}</WidgetLink>;
   return (
     <Widget
       status={on === radios.length ? `${String(on)} turned on` : `${String(on)} of ${String(radios.length)} turned on`}
       aside={radios.length === 0 ? undefined : link}
     >
       {radios.length === 0 ? (
-        <OffNote action={link}>No Wi-Fi band is turned on.</OffNote>
+        <OffNote action={link}>{tr('No Wi-Fi band is turned on.')}</OffNote>
       ) : (
         // each band an equal share of the widget's height (or width), however big its cell
         <ul
@@ -59,7 +60,7 @@ export function RadiosCard({ d }: { d: Dashboard }): ReactElement {
                   <Dot tone={r.off ? 'off' : r.up ? 'success' : 'warning'} />
                   {/* its dot says it when the names need the room */}
                   <span className={cn(!r.off && r.up && 'group-has-[[data-names][hidden]]/radios:sr-only')}>
-                    {r.off ? 'Off' : r.up ? 'On' : 'Down'}
+                    {r.off ? tr('Off') : r.up ? tr('On') : tr('Down')}
                   </span>
                 </span>
               </div>
@@ -75,14 +76,15 @@ export function RadiosCard({ d }: { d: Dashboard }): ReactElement {
               )}
               {r.off ? null : narrow ? (
                 <p data-fit="2" className="truncate text-xs text-muted-foreground tabular">
-                  {r.channel === undefined ? '' : `Channel ${String(r.channel)} · `}
-                  {formatNumber(r.clients)} device{r.clients === 1 ? '' : 's'}
+                  {r.channel === undefined ? '' : tr('Channel {0} · ', String(r.channel))}
+                  {formatNumber(r.clients)} {tr('device')}
+                  {r.clients === 1 ? '' : 's'}
                 </p>
               ) : (
                 <dl data-fit="2" className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-xs">
                   {r.channel !== undefined && (
                     <>
-                      <dt className="text-muted-foreground">Channel</dt>
+                      <dt className="text-muted-foreground">{tr('Channel')}</dt>
                       <dd className="tabular">
                         {r.channel}
                         {r.htmode !== undefined && ` · ${r.htmode}`}
@@ -91,13 +93,13 @@ export function RadiosCard({ d }: { d: Dashboard }): ReactElement {
                   )}
                   {r.txpower !== undefined && (
                     <>
-                      <dt className="text-muted-foreground">Power</dt>
+                      <dt className="text-muted-foreground">{tr('Power')}</dt>
                       <dd className="tabular">
-                        {r.txpower} dBm{r.noise !== undefined && r.noise !== 0 && ` · noise ${String(r.noise)} dBm`}
+                        {r.txpower} dBm{r.noise !== undefined && r.noise !== 0 && tr(' · noise {0} dBm', String(r.noise))}
                       </dd>
                     </>
                   )}
-                  <dt className="text-muted-foreground">Devices</dt>
+                  <dt className="text-muted-foreground">{tr('Devices')}</dt>
                   <dd className="tabular">
                     {formatNumber(r.clients)}
                     {r.rateDown !== undefined && (

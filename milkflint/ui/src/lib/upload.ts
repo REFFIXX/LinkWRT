@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { getSessionId } from '@/lib/ubus';
 
 /** Upload a file to `path` on the router through cgi-io (as LuCI does), reporting progress 0..1. The ACL has to allow the path. */
@@ -24,12 +25,12 @@ export function uploadFile(path: string, file: File, onProgress: (fraction: numb
           const reply: unknown = JSON.parse(xhr.responseText);
           if (typeof reply === 'object' && reply !== null && 'failure' in reply) {
             const message =
-              'message' in reply && typeof reply.message === 'string' ? reply.message : 'The router rejected the upload.';
+              'message' in reply && typeof reply.message === 'string' ? reply.message : tr('The router rejected the upload.');
             reject(new Error(message));
             return;
           }
         } catch {
-          reject(new Error('The router returned an invalid response to the upload.'));
+          reject(new Error(tr('The router returned an invalid response to the upload.')));
           return;
         }
       }
@@ -39,10 +40,10 @@ export function uploadFile(path: string, file: File, onProgress: (fraction: numb
       reject(new Error('Upload failed: the router stopped responding.'));
     };
     xhr.ontimeout = () => {
-      reject(new Error('Upload timed out before the router finished receiving the file.'));
+      reject(new Error(tr('Upload timed out before the router finished receiving the file.')));
     };
     xhr.onabort = () => {
-      reject(new Error('Upload was canceled.'));
+      reject(new Error(tr('Upload was canceled.')));
     };
     xhr.send(form);
   });

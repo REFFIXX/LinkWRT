@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // "Add a share", step by step.
 import { type ReactElement, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -178,7 +179,7 @@ export function AddShare({
       keepFocus={running === 'save'}
     >
       <p className="-order-1 text-sm/4.5 text-muted-foreground">
-        Add a share on {name} · Step {stepAt + 1} of {steps.length}
+        Add a share on {name} {tr('· Step')} {stepAt + 1} {tr('of')} {steps.length}
       </p>
       <form
         ref={form}
@@ -235,12 +236,14 @@ export function AddShare({
             {draft.type === 'media' ? (
               <>
                 <p>
-                  TVs and players on your home network can play these files. No password is needed, and nobody can change the
-                  files.
+                  {tr(
+                    'TVs and players on your home network can play these files. No password is needed, and nobody can change the files.',
+                  )}
                 </p>
                 <p className="text-sm/4.5 text-muted-foreground">
-                  To add or change files from a computer, also share this folder as a Shared folder. You can do this in the next
-                  window.
+                  {tr(
+                    'To add or change files from a computer, also share this folder as a Shared folder. You can do this in the next window.',
+                  )}
                 </p>
                 {isChosen(folders.choice) && (
                   <TechnicalDetails
@@ -257,8 +260,8 @@ export function AddShare({
             ) : (
               <TextField
                 id={`${id}-name`}
-                label="Name on the network"
-                hint="Other devices see this name."
+                label={tr('Name on the network')}
+                hint={tr('Other devices see this name.')}
                 error={errors.name}
                 value={draft.name}
                 onValue={(value) => {
@@ -269,7 +272,7 @@ export function AddShare({
             )}
             {draft.type === 'tm' && ((part?.used ?? 0) > 1e9 || shares.length > 0) && (
               <p className="text-sm/4.5 text-muted-foreground">
-                Backups can fill this disk. Time Machine deletes its oldest backups when the disk is full.
+                {tr('Backups can fill this disk. Time Machine deletes its oldest backups when the disk is full.')}
               </p>
             )}
           </>
@@ -301,7 +304,7 @@ export function AddShare({
         )}
         <Actions>
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </Button>
           {stepAt > 0 && (
             <Button
@@ -311,11 +314,11 @@ export function AddShare({
                 goTo(stepAt - 1);
               }}
             >
-              Back
+              {tr('Back')}
             </Button>
           )}
           <Button type="submit" className="border border-transparent" disabled={running !== undefined || (isLast && !connected)}>
-            {isLast ? 'Start sharing' : 'Next'}
+            {isLast ? tr('Start sharing') : tr('Next')}
           </Button>
         </Actions>
       </form>

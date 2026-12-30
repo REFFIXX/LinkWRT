@@ -1,3 +1,4 @@
+import { trNodes, tr } from '@/lib/i18n';
 // About this router: the full read-out Home's System card links to. It opens
 // on the router's name, model, firmware and how long it's been up, then
 // every figure it reports about itself: hardware and firmware in full, each
@@ -73,7 +74,7 @@ function Meter({
       <div className="flex items-baseline justify-between gap-4 text-sm">
         <span className="min-w-0 text-muted-foreground">{label}</span>
         <span className="shrink-0 font-medium whitespace-nowrap tabular">
-          {format(used)} <span className="font-normal text-muted-foreground">of {format(total)}</span>
+          {format(used)} <span className="font-normal text-muted-foreground">{trNodes('of {0}', format(total))}</span>
         </span>
       </div>
       <Progress
@@ -107,7 +108,7 @@ function sensorLabel(t: Stats['temperatures'][number], wan: NetworkInterface | u
 }
 
 function tempBadge(c: number): ReactElement | null {
-  if (c >= 85) return <Badge variant="destructive">Hot</Badge>;
+  if (c >= 85) return <Badge variant="destructive">{tr('Hot')}</Badge>;
   if (c >= 70) return <Badge variant="warning">Warm</Badge>;
   return null;
 }
@@ -126,7 +127,7 @@ function InstalledPackagesCard(): ReactElement {
   return (
     <Card id="packages">
       <CardHeading
-        title="Installed packages"
+        title={tr('Installed packages')}
         status={
           packages === undefined
             ? undefined
@@ -136,9 +137,9 @@ function InstalledPackagesCard(): ReactElement {
       <CardContent className="flex flex-col gap-3">
         {error !== undefined && packages === undefined ? (
           <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <span>Couldn’t read installed packages: {errorMessage(error)}</span>
+            <span>{trNodes('Couldn’t read installed packages: {0}', errorMessage(error))}</span>
             <button type="button" onClick={reload} className="cursor-pointer font-medium link">
-              Retry
+              {tr('Retry')}
             </button>
           </div>
         ) : (
@@ -152,8 +153,8 @@ function InstalledPackagesCard(): ReactElement {
                 type="search"
                 value={query}
                 disabled={loading}
-                placeholder="Filter installed packages"
-                aria-label="Filter installed packages by name or description"
+                placeholder={tr('Filter installed packages')}
+                aria-label={tr('Filter installed packages by name or description')}
                 className="pl-9"
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -162,14 +163,14 @@ function InstalledPackagesCard(): ReactElement {
             </div>
             <div className="max-h-96 overflow-auto rounded-md border">
               <table className="w-full border-separate border-spacing-0 text-sm">
-                <caption className="sr-only">Installed firmware packages</caption>
+                <caption className="sr-only">{tr('Installed firmware packages')}</caption>
                 <thead>
                   <tr>
                     <th
                       scope="col"
                       className="sticky top-0 z-10 border-b bg-popover px-3 py-2 text-left text-xs font-medium text-muted-foreground"
                     >
-                      Package
+                      {tr('Package')}
                     </th>
                     <th
                       scope="col"
@@ -181,13 +182,13 @@ function InstalledPackagesCard(): ReactElement {
                       scope="col"
                       className="sticky top-0 z-10 hidden border-b bg-popover px-3 py-2 text-right text-xs font-medium text-muted-foreground sm:table-cell"
                     >
-                      Size
+                      {tr('Size')}
                     </th>
                     <th
                       scope="col"
                       className="sticky top-0 z-10 hidden border-b bg-popover px-3 py-2 text-left text-xs font-medium text-muted-foreground md:table-cell"
                     >
-                      Description
+                      {tr('Description')}
                     </th>
                   </tr>
                 </thead>
@@ -195,13 +196,13 @@ function InstalledPackagesCard(): ReactElement {
                   {loading && packages === undefined ? (
                     <tr>
                       <td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">
-                        Loading packages…
+                        {tr('Loading packages…')}
                       </td>
                     </tr>
                   ) : filtered.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">
-                        {packages?.length === 0 ? 'No package database found.' : 'No matching packages.'}
+                        {packages?.length === 0 ? tr('No package database found.') : tr('No matching packages.')}
                       </td>
                     </tr>
                   ) : (
@@ -291,8 +292,8 @@ export function SystemOverviewPage(): ReactElement {
               </dd>
             </div>
             <Cell label="Firmware">{firmwareName(board.release) ?? '—'}</Cell>
-            <Cell label="Up for">{formatDuration(info.uptime)}</Cell>
-            <Cell label="Router time">
+            <Cell label={tr('Up for')}>{formatDuration(info.uptime)}</Cell>
+            <Cell label={tr('Router time')}>
               {time.toLocaleString(LOCALE, { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })}
             </Cell>
           </dl>
@@ -302,12 +303,12 @@ export function SystemOverviewPage(): ReactElement {
           <div className="flex min-w-0 flex-col gap-4">
             <Card>
               <CardHeading
-                title="Hardware and firmware"
+                title={tr('Hardware and firmware')}
                 status={
                   <>
-                    To install another firmware, see{' '}
+                    {tr('To install another firmware, see')}{' '}
                     <a href={href('upgrade')} className="font-medium link">
-                      Upgrade
+                      {tr('Upgrade')}
                     </a>
                     .
                   </>
@@ -315,52 +316,52 @@ export function SystemOverviewPage(): ReactElement {
               />
               <CardContent>
                 <dl className="divide-y">
-                  <Row label="Model" wrap>
+                  <Row label={tr('Model')} wrap>
                     {board.model ?? '—'}
                   </Row>
-                  <Row label="Board" wrap>
+                  <Row label={tr('Board')} wrap>
                     {board.board_name ?? '—'}
                   </Row>
-                  <Row label="Processor" wrap>
+                  <Row label={tr('Processor')} wrap>
                     {board.system ?? '—'}
                   </Row>
                   <Row label="Firmware" wrap>
                     {firmwareName(board.release) ?? '—'}
                   </Row>
                   {board.release?.description !== undefined && board.release.description !== firmwareName(board.release) && (
-                    <Row label="OpenWrt release" wrap>
+                    <Row label={tr('OpenWrt release')} wrap>
                       {board.release.description}
                     </Row>
                   )}
                   <Row label="Kernel">{board.kernel ?? '—'}</Row>
-                  {board.rootfs_type !== undefined && <Row label="Root file system">{board.rootfs_type}</Row>}
+                  {board.rootfs_type !== undefined && <Row label={tr('Root file system')}>{board.rootfs_type}</Row>}
                 </dl>
               </CardContent>
             </Card>
             <Card>
-              <CardHeading title="Memory" status={`${formatBytes(mem.total)} in all`} />
+              <CardHeading title={tr('Memory')} status={`${formatBytes(mem.total)} in all`} />
               <CardContent>
-                <Meter label="In use" used={used} total={mem.total} format={formatBytes} />
+                <Meter label={tr('In use')} used={used} total={mem.total} format={formatBytes} />
                 <dl className="divide-y border-t">
-                  <Row label="Cached (freed when needed)">{formatBytes(mem.cached ?? 0)}</Row>
-                  <Row label="Buffered (freed when needed)">{formatBytes(mem.buffered)}</Row>
-                  {mem.available !== undefined && <Row label="Available">{formatBytes(mem.available)}</Row>}
-                  <Row label="Free">{formatBytes(mem.free)}</Row>
-                  <Row label="Shared">{formatBytes(mem.shared)}</Row>
+                  <Row label={tr('Cached (freed when needed)')}>{formatBytes(mem.cached ?? 0)}</Row>
+                  <Row label={tr('Buffered (freed when needed)')}>{formatBytes(mem.buffered)}</Row>
+                  {mem.available !== undefined && <Row label={tr('Available')}>{formatBytes(mem.available)}</Row>}
+                  <Row label={tr('Free')}>{formatBytes(mem.free)}</Row>
+                  <Row label={tr('Shared')}>{formatBytes(mem.shared)}</Row>
                   {info.swap !== undefined && info.swap.total > 0 && (
-                    <Row label="Swap used">{formatBytes(info.swap.total - info.swap.free)}</Row>
+                    <Row label={tr('Swap used')}>{formatBytes(info.swap.total - info.swap.free)}</Row>
                   )}
                 </dl>
               </CardContent>
             </Card>
             <Card>
               <CardHeading
-                title="Temperatures"
-                description={stats.temperatures.length === 0 ? undefined : 'Each sensor the router has, now.'}
+                title={tr('Temperatures')}
+                description={stats.temperatures.length === 0 ? undefined : tr('Each sensor the router has, now.')}
               />
               <CardContent>
                 {stats.temperatures.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">This router reports no temperature sensors.</p>
+                  <p className="text-sm text-muted-foreground">{tr('This router reports no temperature sensors.')}</p>
                 ) : (
                   <dl className="divide-y">
                     {stats.temperatures.map((t) => (
@@ -383,7 +384,7 @@ export function SystemOverviewPage(): ReactElement {
           <div className="flex min-w-0 flex-col gap-4">
             <Card>
               <CardHeading
-                title="Processor"
+                title={tr('Processor')}
                 status={`${String(coreRows.length)} cores, over the last 3 s`}
                 action={<ProcessesButton look="card" />}
               />
@@ -391,10 +392,10 @@ export function SystemOverviewPage(): ReactElement {
                 <ul className="flex flex-col gap-2.5">
                   {coreRows.map((c, i) => (
                     <li key={i} className="grid grid-cols-[4rem_minmax(0,1fr)_3rem] items-center gap-3 text-sm">
-                      <span className="text-muted-foreground">Core {i}</span>
+                      <span className="text-muted-foreground">{trNodes('Core {0}', i)}</span>
                       <Progress
                         value={(c ?? 0) * 100}
-                        aria-label={`Core ${String(i)}: ${c === undefined ? 'reading' : formatPercent(c)}`}
+                        aria-label={tr('Core {0}: {1}', String(i), c === undefined ? tr('reading') : formatPercent(c))}
                         indicatorClassName="bg-chart-1"
                       />
                       <span className="text-right font-medium tabular">{c === undefined ? '—' : formatPercent(c)}</span>
@@ -402,19 +403,22 @@ export function SystemOverviewPage(): ReactElement {
                   ))}
                 </ul>
                 <dl className="divide-y border-t">
-                  <Row label="Load, 1 · 5 · 15 min">{info.load.map((l) => (l / 65536).toFixed(2)).join(' · ')}</Row>
+                  <Row label={tr('Load, 1 · 5 · 15 min')}>{info.load.map((l) => (l / 65536).toFixed(2)).join(' · ')}</Row>
                 </dl>
               </CardContent>
             </Card>
             <Card>
-              <CardHeading title="Storage and connections" description="Settings and installed packages live on the overlay." />
+              <CardHeading
+                title={tr('Storage and connections')}
+                description={tr('Settings and installed packages live on the overlay.')}
+              />
               <CardContent className="divide-y">
                 {info.root !== undefined && (
                   <Meter label="Overlay (/)" used={info.root.used * 1024} total={info.root.total * 1024} format={formatBytes} />
                 )}
                 {info.tmp !== undefined && (
                   <Meter
-                    label="Temporary (/tmp, in memory)"
+                    label={tr('Temporary (/tmp, in memory)')}
                     used={info.tmp.used * 1024}
                     total={info.tmp.total * 1024}
                     format={formatBytes}
@@ -422,7 +426,7 @@ export function SystemOverviewPage(): ReactElement {
                 )}
                 {stats.conntrack.count !== null && stats.conntrack.max !== null && (
                   <Meter
-                    label="Tracked connections"
+                    label={tr('Tracked connections')}
                     used={stats.conntrack.count}
                     total={stats.conntrack.max}
                     format={(n) => formatNumber(n)}
@@ -432,14 +436,14 @@ export function SystemOverviewPage(): ReactElement {
             </Card>
             <Card>
               <CardHeading
-                title="Addresses"
+                title={tr('Addresses')}
                 status={
                   <>
-                    Set on{' '}
+                    {tr('Set on')}{' '}
                     <a href={href('internet')} className="font-medium link">
                       Internet
                     </a>{' '}
-                    and{' '}
+                    {tr('and')}{' '}
                     <a href={href('lan')} className="font-medium link">
                       LAN
                     </a>
@@ -450,16 +454,16 @@ export function SystemOverviewPage(): ReactElement {
               <CardContent>
                 <dl className="divide-y">
                   <Row label="LAN">{ipv4(lan) ?? '—'}</Row>
-                  <Row label="WAN IPv4">{ipv4(wan) ?? (wan?.up === true ? 'none' : 'not connected')}</Row>
-                  <Row label="WAN IPv6" wrap>
-                    {v6.address ?? (v6.range === undefined ? '—' : 'none of its own')}
+                  <Row label={tr('WAN IPv4')}>{ipv4(wan) ?? (wan?.up === true ? tr('none') : tr('not connected'))}</Row>
+                  <Row label={tr('WAN IPv6')} wrap>
+                    {v6.address ?? (v6.range === undefined ? '—' : tr('none of its own'))}
                   </Row>
                   {v6.range !== undefined && (
-                    <Row label="IPv6 range" wrap>
+                    <Row label={tr('IPv6 range')} wrap>
                       {v6.range}
                     </Row>
                   )}
-                  <Row label="DNS servers" wrap>
+                  <Row label={tr('DNS servers')} wrap>
                     {wan?.['dns-server']?.join(', ') ?? '—'}
                   </Row>
                 </dl>

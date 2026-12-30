@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // LinkUI itself: its version, and a newer one from its signed source.
 import { CheckCircle2Icon, LoaderCircleIcon, SparklesIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
@@ -77,7 +78,7 @@ export function AddonCard({
         return;
       }
       if ((s !== undefined && !s.busy && s.error !== '') || Date.now() > end) {
-        setError(s?.error === undefined || s.error === '' ? 'The update did not finish. Check the router’s log.' : s.error);
+        setError(s?.error === undefined || s.error === '' ? tr('The update did not finish. Check the router’s log.') : s.error);
         setBusy(undefined);
         return;
       }
@@ -88,22 +89,25 @@ export function AddonCard({
 
   return (
     <Card>
-      <CardHeading title="LinkWRT" description="This interface comes from its own signed source. Updates keep your settings." />
+      <CardHeading
+        title="LinkWRT"
+        description={tr('This interface comes from its own signed source. Updates keep your settings.')}
+      />
       <CardContent className="flex flex-col gap-4">
         {status?.newer === true && status.available !== null && (
-          <Note tone="info" icon={<SparklesIcon />} title={`LinkWRT ${addonVersion(status.available)} is out`}>
+          <Note tone="info" icon={<SparklesIcon />} title={tr('LinkWRT {0} is out', addonVersion(status.available))}>
             <a href="https://github.com/REFFIXX/LinkUI/releases" target="_blank" rel="noreferrer" className="font-medium link">
-              What is new
+              {tr('What is new')}
             </a>
           </Note>
         )}
         {asked && error === '' && status?.newer === false && (
-          <Note tone="success" icon={<CheckCircle2Icon />} title="You have the newest version">
-            There is nothing to install.
+          <Note tone="success" icon={<CheckCircle2Icon />} title={tr('You have the newest version')}>
+            {tr('There is nothing to install.')}
           </Note>
         )}
         {error !== '' && (
-          <Note tone="destructive" icon={<TriangleAlertIcon />} title="That did not work">
+          <Note tone="destructive" icon={<TriangleAlertIcon />} title={tr('That did not work')}>
             {error}
           </Note>
         )}
@@ -115,7 +119,7 @@ export function AddonCard({
           {status?.newer === true ? (
             <Button disabled={busy !== undefined} onClick={() => void update()}>
               {busy === 'update' && <LoaderCircleIcon className="animate-spin" />}
-              {busy === 'update' ? 'Updating… The page reloads by itself' : 'Update'}
+              {busy === 'update' ? tr('Updating… The page reloads by itself') : tr('Update')}
             </Button>
           ) : (
             <Button variant="outline" disabled={busy !== undefined} onClick={() => void check()}>

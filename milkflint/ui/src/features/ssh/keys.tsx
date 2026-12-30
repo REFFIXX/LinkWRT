@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // SSH keys on Router access: table of Dropbear authorized_keys, paste to
 // add, remove with a lockout guard, and a “Make a key” help card.
 import { InfoIcon, LoaderCircleIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react';
@@ -21,9 +22,9 @@ import { canRemoveKey, fingerprintOf, keyBits, looksLikePrivateKey, parsePublicK
 
 function keyFromPaste(raw: string): { key?: SshKey; error?: string } {
   if (looksLikePrivateKey(raw))
-    return { error: 'That looks like a private key. Paste the matching .pub line (it starts with ssh-ed25519 or ssh-rsa).' };
+    return { error: tr('That looks like a private key. Paste the matching .pub line (it starts with ssh-ed25519 or ssh-rsa).') };
   const parsed = parsePublicKeyLine(raw);
-  if (parsed === undefined) return { error: 'Paste one OpenSSH public key line, starting with ssh-ed25519 or ssh-rsa.' };
+  if (parsed === undefined) return { error: tr('Paste one OpenSSH public key line, starting with ssh-ed25519 or ssh-rsa.') };
   const fingerprint = fingerprintOf(parsed.blob) ?? '';
   return {
     key: {
@@ -40,15 +41,18 @@ function keyFromPaste(raw: string): { key?: SshKey; error?: string } {
 function MakeAKeyCard(): ReactElement {
   return (
     <Card>
-      <CardHeading title="Make a key" description="A public key on the router lets your computer sign in without the password." />
+      <CardHeading
+        title={tr('Make a key')}
+        description={tr('A public key on the router lets your computer sign in without the password.')}
+      />
       <CardContent className="flex flex-col gap-3 text-sm text-foreground">
         <Field
           id="ssh-tip-mac"
-          label="Mac or Linux"
+          label={tr('Mac or Linux')}
           {...explain(
             'Run this in Terminal and press Enter for the defaults. Then open ~/.ssh/id_ed25519.pub and paste its one line here.',
             [],
-            <p>Keep id_ed25519 private. Only the .pub file goes on the router.</p>,
+            <p>{tr('Keep id_ed25519 private. Only the .pub file goes on the router.')}</p>,
           )}
         >
           <code className="block rounded-md bg-muted px-3 py-2 font-mono text-xs break-all">
@@ -68,7 +72,9 @@ function MakeAKeyCard(): ReactElement {
           </code>
         </Field>
         <Note tone="info" icon={<InfoIcon />}>
-          After you add a key, try a new SSH session. When that works, you can turn off password authentication on the SSH tab.
+          {tr(
+            'After you add a key, try a new SSH session. When that works, you can turn off password authentication on the SSH tab.',
+          )}
         </Note>
       </CardContent>
     </Card>
@@ -97,7 +103,7 @@ export function SshKeysPanel(): ReactElement {
         setState({
           phase: 'done',
           nothingChanged: false,
-          note: 'New sessions use these keys. Open sessions don’t change.',
+          note: tr('New sessions use these keys. Open sessions don’t change.'),
         });
         reload();
       } catch (err) {
@@ -131,7 +137,7 @@ export function SshKeysPanel(): ReactElement {
     if (!canRemoveKey(shown.length, passwordAuth)) {
       setState({
         phase: 'failed',
-        message: 'Turn password authentication back on before you remove the last SSH key, or you could lock yourself out.',
+        message: tr('Turn password authentication back on before you remove the last SSH key, or you could lock yourself out.'),
       });
       return;
     }
@@ -157,30 +163,30 @@ export function SshKeysPanel(): ReactElement {
           {!passwordAuth && shown.length === 0 && (
             <Alert variant="destructive">
               <TriangleAlertIcon />
-              <AlertTitle>No keys, and password sign-in is off</AlertTitle>
+              <AlertTitle>{tr('No keys, and password sign-in is off')}</AlertTitle>
               <AlertDescription>
-                Add a public key before you lose this session, or turn password authentication back on under SSH.
+                {tr('Add a public key before you lose this session, or turn password authentication back on under SSH.')}
               </AlertDescription>
             </Alert>
           )}
           <Card>
             <CardHeading
-              title="SSH keys"
-              description="The public keys Dropbear accepts for root (/etc/dropbear/authorized_keys)."
+              title={tr('SSH keys')}
+              description={tr('The public keys Dropbear accepts for root (/etc/dropbear/authorized_keys).')}
             />
             <CardContent className="px-0">
               {shown.length === 0 ? (
-                <p className="px-5 py-6 text-sm text-muted-foreground">No keys yet. Paste a public key below.</p>
+                <p className="px-5 py-6 text-sm text-muted-foreground">{tr('No keys yet. Paste a public key below.')}</p>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Size</TableHead>
-                      <TableHead>Fingerprint</TableHead>
-                      <TableHead>Comment</TableHead>
+                      <TableHead>{tr('Type')}</TableHead>
+                      <TableHead>{tr('Size')}</TableHead>
+                      <TableHead>{tr('Fingerprint')}</TableHead>
+                      <TableHead>{tr('Comment')}</TableHead>
                       <TableHead className="w-12">
-                        <span className="sr-only">Remove</span>
+                        <span className="sr-only">{tr('Remove')}</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -203,7 +209,7 @@ export function SshKeysPanel(): ReactElement {
                             variant="ghost"
                             size="icon"
                             disabled={busy || !canRemoveKey(shown.length, passwordAuth)}
-                            aria-label={`Remove ${k.comment === '' ? k.type : k.comment}`}
+                            aria-label={tr('Remove {0}', k.comment === '' ? k.type : k.comment)}
                             onClick={() => {
                               void remove(k.id);
                             }}
@@ -227,16 +233,16 @@ export function SshKeysPanel(): ReactElement {
               <CardContent className="pt-4">
                 <Field
                   id="ssh-paste"
-                  label="Add a public key"
+                  label={tr('Add a public key')}
                   error={pasteErr}
-                  hint="One line from a .pub file. Private keys are rejected."
+                  hint={tr('One line from a .pub file. Private keys are rejected.')}
                 >
                   <textarea
                     id="ssh-paste"
                     rows={3}
                     spellCheck={false}
                     className={cn(inputClass, 'h-auto py-2 font-mono text-xs')}
-                    placeholder="ssh-ed25519 AAAA… comment"
+                    placeholder={tr('ssh-ed25519 AAAA… comment')}
                     value={paste}
                     aria-invalid={pasteErr !== undefined}
                     onChange={(e) => {
@@ -251,7 +257,7 @@ export function SshKeysPanel(): ReactElement {
                 <Button type="submit" disabled={busy || paste.trim() === ''}>
                   {busy && <LoaderCircleIcon className="animate-spin" />}
                   <PlusIcon />
-                  Add key
+                  {tr('Add key')}
                 </Button>
               </CardFooter>
             </form>

@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // The router's processor and memory: each core's use now, the load average
 // and the last two minutes, with the process list a click away; memory in
 // use with its buffers and cache beside it.
@@ -29,14 +30,14 @@ export function CpuCard({ d }: { d: Dashboard }): ReactElement {
       <div className="flex flex-1 flex-col gap-4 px-5">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground">In use now</span>
+            <span className="text-xs text-muted-foreground">{tr('In use now')}</span>
             <span className="text-3xl font-semibold tracking-tight tabular">
               {d.cpu === undefined ? '—' : formatPercent(d.cpu)}
             </span>
           </div>
           {tall || d.cores.length < 2 ? (
             <dl className="flex flex-col @xs:items-end @xs:text-right">
-              <dt className="text-xs text-muted-foreground">Load, 1 · 5 · 15 min</dt>
+              <dt className="text-xs text-muted-foreground">{tr('Load, 1 · 5 · 15 min')}</dt>
               <dd className="text-sm font-medium tabular">{load.join(' · ')}</dd>
             </dl>
           ) : (
@@ -46,11 +47,11 @@ export function CpuCard({ d }: { d: Dashboard }): ReactElement {
         </div>
         {!tall && d.cores.length > 1 && (
           <p data-fit className="-mt-2 text-xs text-muted-foreground tabular">
-            Load {load.join(' · ')} (1, 5 and 15 min)
+            {trNodes('Load {0} (1, 5 and 15 min)', load.join(' · '))}
           </p>
         )}
         {tall && d.cores.length > 1 && (
-          <ul className="flex flex-col gap-1.5" aria-label="Each core">
+          <ul className="flex flex-col gap-1.5" aria-label={tr('Each core')}>
             {d.cores.map((c, i) => {
               const name = `Core ${String(i + 1)}`;
               return (
@@ -75,7 +76,7 @@ export function CpuCard({ d }: { d: Dashboard }): ReactElement {
           max={1}
           step={POLL_MS / 1000}
           format={formatPercent}
-          label={`CPU use over the last ${String(SPAN_S / 60)} minutes`}
+          label={tr('CPU use over the last {0} minutes', String(SPAN_S / 60))}
           xLabels={agoLabels(from, to, `${String(SPAN_S / 60)} min`)}
           className={tall ? 'min-h-20' : 'min-h-12'}
         />
@@ -86,9 +87,27 @@ export function CpuCard({ d }: { d: Dashboard }): ReactElement {
 
 /** The memory widget's parts, in the track's order: each one's share, its swatch and its words. */
 const MEMORY_PARTS = [
-  { key: 'used', label: 'In use', swatch: 'bg-chart-1' },
-  { key: 'buffered', label: 'Buffered', swatch: 'bg-chart-1/60' },
-  { key: 'cached', label: 'Cached', swatch: 'bg-chart-1/30' },
+  {
+    key: 'used',
+    get label(): string {
+      return tr('In use');
+    },
+    swatch: 'bg-chart-1',
+  },
+  {
+    key: 'buffered',
+    get label(): string {
+      return tr('Buffered');
+    },
+    swatch: 'bg-chart-1/60',
+  },
+  {
+    key: 'cached',
+    get label(): string {
+      return tr('Cached');
+    },
+    swatch: 'bg-chart-1/30',
+  },
 ] as const;
 
 export function MemoryCard({ d }: { d: Dashboard }): ReactElement {
@@ -100,18 +119,27 @@ export function MemoryCard({ d }: { d: Dashboard }): ReactElement {
     <Widget>
       <div className="flex flex-1 flex-col gap-3 px-5">
         <div className="flex flex-col">
-          <span className="text-xs text-muted-foreground">In use</span>
+          <span className="text-xs text-muted-foreground">{tr('In use')}</span>
           <span className="text-3xl font-semibold tracking-tight tabular">{formatPercent(amounts.used / mem.total)}</span>
           <span className="text-sm text-muted-foreground tabular">
-            <span className="whitespace-nowrap">{formatBytes(amounts.used)}</span> of{' '}
-            <span className="whitespace-nowrap">{formatBytes(mem.total)}</span>
+            {trNodes(
+              '{0} of {1}',
+              <span className="whitespace-nowrap">{formatBytes(amounts.used)}</span>,
+              <span className="whitespace-nowrap">{formatBytes(mem.total)}</span>,
+            )}
           </span>
         </div>
         {/* in use, then buffers and cache, on one track (the rest is free), at the widget's foot however tall its cell */}
         <div className="mt-auto flex flex-col gap-3">
           <div
             role="img"
-            aria-label={`${formatBytes(amounts.used)} in use, ${formatBytes(amounts.buffered)} buffered and ${formatBytes(amounts.cached)} cached, of ${formatBytes(mem.total)}`}
+            aria-label={tr(
+              '{0} in use, {1} buffered and {2} cached, of {3}',
+              formatBytes(amounts.used),
+              formatBytes(amounts.buffered),
+              formatBytes(amounts.cached),
+              formatBytes(mem.total),
+            )}
             className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted forced-colors:border"
           >
             {MEMORY_PARTS.map((p) => (
@@ -131,13 +159,13 @@ export function MemoryCard({ d }: { d: Dashboard }): ReactElement {
             <div data-fit className="flex items-baseline justify-between gap-3">
               <dt className="flex items-center gap-2 text-muted-foreground">
                 <span className="size-2 shrink-0 rounded-full border border-muted-foreground" aria-hidden="true" />
-                Free
+                {tr('Free')}
               </dt>
               <dd className="font-medium tabular">{formatBytes(mem.free)}</dd>
             </div>
           </dl>
           <p data-fit className="text-xs text-muted-foreground">
-            Buffers and cache aren’t counted as in use. Linux frees them when they’re needed.
+            {tr('Buffers and cache aren’t counted as in use. Linux frees them when they’re needed.')}
           </p>
         </div>
       </div>

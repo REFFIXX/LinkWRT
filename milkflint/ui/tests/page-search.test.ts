@@ -145,3 +145,11 @@ test('the real menu: radar opens the radar scan and the radar log, wifi finds th
       `${s.page} is in the menu`,
     );
 });
+
+test('page search recognises Unicode letters in prefixes and hyphenated titles', () => {
+  const menu = [fake('wifi', 'Öffentliches WLAN'), fake('sqm', '設定画面'), fake('logs', 'Über-sicht')];
+  assert.equal(search('Ö', menu)[0], '#/wifi');
+  assert.equal(search('wlan', menu)[0], '#/wifi');
+  assert.equal(search('設定', menu)[0], '#/sqm');
+  assert.equal(search('übersicht', menu)[0], '#/logs');
+});

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The router's Ethernet ports, for Home's widget: which have a link and at
 // what speed, the networks each carries, and its traffic now. The ports are
 // the board's own list (as LuCI's port status reads it), else the switch's
@@ -64,7 +65,7 @@ export function portLabel(p: BuiltinPort): string {
 
 /** "Port 02, WAN/LAN 1" where the case has numbers, else the label. */
 export function portName(p: BuiltinPort): string {
-  return p.case === undefined ? portLabel(p) : `Port ${String(p.case).padStart(2, '0')}, ${portLabel(p)}`;
+  return p.case === undefined ? portLabel(p) : tr('Port {0}, {1}', String(p.case).padStart(2, '0'), portLabel(p));
 }
 
 /** By the numbers on the case, where it has them. */

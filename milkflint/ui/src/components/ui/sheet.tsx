@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A panel that slides over the page from the right (full width on a phone),
 // for editors with more to them than a dialog holds. The same Radix dialog
 // underneath: focus stays inside, Escape and the overlay close it.
@@ -35,7 +36,7 @@ export function SheetContent({
         {children}
         <DialogPrimitive.Close className="absolute top-3.5 right-3.5 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground">
           <XIcon className="size-4" />
-          <span className="sr-only">Close</span>
+          <span className="sr-only">{tr('Close')}</span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

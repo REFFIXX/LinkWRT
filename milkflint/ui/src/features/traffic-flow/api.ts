@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { z } from 'zod';
 import { call } from '@/lib/ubus';
 
@@ -161,7 +162,7 @@ export function getTrafficSnapshot(filter: TrafficFilter = {}): Promise<TrafficS
 /** Gets the free country list of DB-IP. The next snapshots say how it goes. */
 export async function getCountryList(): Promise<void> {
   const { ok } = await call('milkflint.trafficflow', 'get_geo', {}, z.object({ ok: z.boolean() }));
-  if (!ok) throw new Error('The router could not start the download.');
+  if (!ok) throw new Error(tr('The router could not start the download.'));
 }
 
 const geoStatusSchema = z.object({
@@ -183,7 +184,7 @@ export function loadGeoStatus(): Promise<GeoStatus> {
 
 export async function saveGeoSettings(auto: boolean, networks: boolean): Promise<void> {
   const { ok } = await call('milkflint.trafficflow', 'geo_settings', { auto, networks }, z.object({ ok: z.boolean() }));
-  if (!ok) throw new Error('The router could not save it.');
+  if (!ok) throw new Error(tr('The router could not save it.'));
 }
 
 /** Whether a connection is one the filter asks for: for what was read before the filter changed, and for a replay. */

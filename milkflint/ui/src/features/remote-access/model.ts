@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Remote access as the page edits it, and the sections that make it. The
 // server is OpenWrt's own WireGuard interface (wg_in) with a peer for each
 // device, in a firewall zone of its own; everything is read back from those
@@ -232,14 +233,14 @@ export function usesOtherDns(f: ServerForm, d: ServerData): boolean {
 function dnsError(typed: string, f: ServerForm, d: ServerData): string | undefined {
   const servers = splitAddresses(typed);
   if (servers.length === 0) return undefined;
-  if (servers.some((s) => ipToInt(s) === undefined && !isIpv6(s))) return 'IP addresses, separated by commas.';
+  if (servers.some((s) => ipToInt(s) === undefined && !isIpv6(s))) return tr('IP addresses, separated by commas.');
   // the config gives a device an IPv4 address in the tunnel, and no IPv6 one
-  if (servers.every((s) => ipToInt(s) === undefined)) return 'Add an IPv4 address too: devices have no IPv6 in the tunnel.';
+  if (servers.every((s) => ipToInt(s) === undefined)) return tr('Add an IPv4 address too: devices have no IPv6 in the tunnel.');
   const atHome = servers.find((s) => {
     const ip = ipToInt(s);
     return ip !== undefined && ip !== d.lan?.ip && inRange(ip, d.lan);
   });
-  if (atHome !== undefined && !f.lan) return `${atHome} is in your home network, which devices can’t reach: turn that on.`;
+  if (atHome !== undefined && !f.lan) return tr('{0} is in your home network, which devices can’t reach: turn that on.', atHome);
   return undefined;
 }
 
@@ -268,14 +269,14 @@ export function newDisguise(): Disguise {
 /** Why the disguise can't be used, in plain words. */
 function serverDisguiseError(f: ServerForm, d: ServerData): string | undefined {
   if (!isDisguised(f.disguise)) return undefined;
-  if (!d.amneziawg) return 'This firmware doesn’t have AmneziaWG: turn the disguise off.';
+  if (!d.amneziawg) return tr('This firmware doesn’t have AmneziaWG: turn the disguise off.');
   const wrong = disguiseError(f.disguise);
   if (wrong !== undefined) return wrong.replace(/^Its /, '');
   const n = (option: string): number => Number(f.disguise[`awg_${option}`] ?? 0);
   // a packet stays under the 1280 bytes that every network takes
-  if (n('jmax') > 1280) return 'Jmax is 1280 at most.';
-  if (n('s1') > 1132 || n('s2') > 1132) return 'S1 and S2 are 1132 at most.';
-  if (n('s1') + 56 === n('s2')) return 'S2 can’t be S1 + 56: two kinds of packet would have one length.';
+  if (n('jmax') > 1280) return tr('Jmax is 1280 at most.');
+  if (n('s1') > 1132 || n('s2') > 1132) return tr('S1 and S2 are 1132 at most.');
+  if (n('s1') + 56 === n('s2')) return tr('S2 can’t be S1 + 56: two kinds of packet would have one length.');
   return undefined;
 }
 
@@ -298,7 +299,7 @@ function covers(spec: string, port: number): boolean {
 /** A device's name, or its address for one set up in LuCI without a name. */
 export function peerLabel(p: PeerForm): string {
   const name = p.name.trim();
-  return name !== '' ? name : `Device ${p.ip}`;
+  return name !== '' ? name : tr('Device {0}', p.ip);
 }
 
 export function validate(f: ServerForm, d: ServerData): Errors {
@@ -317,7 +318,11 @@ export function validate(f: ServerForm, d: ServerData): Errors {
     e['address'] = `Not the first or last address of its /${String(f.prefix)}.`;
   else {
     const c = clashes(ip, f.prefix, d);
-    if (c !== undefined) e['address'] = `It overlaps ${c === 'your home network' ? c : `the ${c} network`}. Pick another.`;
+    if (c !== undefined)
+      e['address'] =
+        c === 'your home network'
+          ? tr('It overlaps your home network. Pick another.')
+          : tr('It overlaps the {0} network. Pick another.', c);
   }
   const endpoint = f.endpoint.trim();
   if (endpoint !== '' && ipToInt(endpoint) === undefined && !isIpv6(endpoint) && !HOSTNAME.test(endpoint))
@@ -512,35 +517,40 @@ export interface Line {
 
 /** What the settings set up, one line per part, for "What this sets up". */
 export function describe(f: ServerForm, d: ServerData): Line[] {
-  if (!f.enabled) return [{ ok: false, text: 'Off. No port is open on the internet side, and no device can connect.' }];
+  if (!f.enabled) return [{ ok: false, text: tr('Off. No port is open on the internet side, and no device can connect.') }];
   const dns = dnsOf(f, d);
   return [
     {
       ok: true,
-      text: `Opens UDP port ${f.port} on the internet side, to the router only. WireGuard answers only devices with a key, so the router still looks closed to scans.`,
+      text: tr(
+        'Opens UDP port {0} on the internet side, to the router only. WireGuard answers only devices with a key, so the router still looks closed to scans.',
+        f.port,
+      ),
     },
     {
       ok: f.internet,
       text: f.internet
-        ? 'Devices that send all their traffic home use the internet through your connection.'
-        : 'Devices can’t use the internet through home.',
+        ? tr('Devices that send all their traffic home use the internet through your connection.')
+        : tr('Devices can’t use the internet through home.'),
     },
     ...(isDisguised(f.disguise)
-      ? [{ ok: true, text: 'Its packets are disguised, for networks that block VPNs. Devices need the AmneziaWG app.' }]
+      ? [{ ok: true, text: tr('Its packets are disguised, for networks that block VPNs. Devices need the AmneziaWG app.') }]
       : []),
-    { ok: f.lan, text: f.lan ? 'Devices can reach your home network.' : 'Devices can’t reach your home network.' },
+    { ok: f.lan, text: f.lan ? tr('Devices can reach your home network.') : tr('Devices can’t reach your home network.') },
     {
       ok: f.admin,
-      text: f.admin ? 'Devices can open this router’s settings and SSH.' : 'Devices can’t open this router’s settings or SSH.',
+      text: f.admin
+        ? tr('Devices can open this router’s settings and SSH.')
+        : tr('Devices can’t open this router’s settings or SSH.'),
     },
-    { ok: f.between, text: f.between ? 'Devices can reach each other.' : 'Devices can’t reach each other.' },
+    { ok: f.between, text: f.between ? tr('Devices can reach each other.') : tr('Devices can’t reach each other.') },
     {
       ok: true,
       text: !dns.includes(f.address)
-        ? `Devices ask ${dns.join(' and ')} for names (DNS).`
+        ? tr('Devices ask {0} for names (DNS).', dns.join(' and '))
         : d.dnsIntercept
-          ? 'Devices ask this router for names (DNS), even ones set to use their own DNS. The DNS page’s settings cover them.'
-          : 'Devices ask this router for names (DNS). The DNS page’s settings cover them.',
+          ? tr('Devices ask this router for names (DNS), even ones set to use their own DNS. The DNS page’s settings cover them.')
+          : tr('Devices ask this router for names (DNS). The DNS page’s settings cover them.'),
     },
   ];
 }
@@ -637,7 +647,7 @@ export function peerConfig(p: PeerForm, f: ServerForm, d: ServerData, everything
 
 /** A file name for the config: its device's name, as the apps show it. */
 export function confFileName(p: PeerForm): string {
-  const base = peerLabel(p)
+  const base = (p.name.trim() !== '' ? p.name.trim() : `Device ${p.ip}`)
     .replace(/[^A-Za-z0-9_=+.-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 15);

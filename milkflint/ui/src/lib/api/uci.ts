@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // OpenWrt's configuration (UCI) through rpcd. Changes are staged in this
 // session's own change set, then applied together: unchecked, or with
 // rollback armed (the router undoes them unless the browser confirms).
@@ -107,7 +108,7 @@ function stagedConfigs(): Promise<string[]> {
 export async function stage(changes: readonly Change[]): Promise<void> {
   const [full, staged] = await Promise.all([storageFull(), stagedConfigs()]);
   if (full) {
-    throw new Error('The router’s storage is full. Clear the saved logs or remove a package, then save again.');
+    throw new Error(tr('The router’s storage is full. Clear the saved logs or remove a package, then save again.'));
   }
   const configs = [...new Set([...staged, ...changes.map((c) => c.config)])];
   await Promise.all(configs.map((config) => exec('uci', 'revert', { config }).catch(() => undefined)));
@@ -186,7 +187,7 @@ export async function firewallError(): Promise<string | undefined> {
   if (res.code === 0) return undefined;
   const lines = `${res.stderr ?? ''}\n${res.stdout ?? ''}`.split('\n').map((l) => l.trim());
   const error = lines.find((l) => l.includes('Error:'))?.replace(/^.*?Error:\s*/, '');
-  return error ?? lines.filter((l) => l !== '').at(-1) ?? 'no details';
+  return error ?? lines.filter((l) => l !== '').at(-1) ?? tr('no details');
 }
 
 /** Drop everything this session has staged. */

@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Every network the scan heard: a table on wide screens and a card per
 // network on a phone, filtered by band, by "only on your channels" and by
 // name, and sorted. Hover and selection are shared with the radar; a row
@@ -24,9 +25,27 @@ interface Sort {
 }
 
 const sorts: readonly { value: string; label: string; sort: Sort }[] = [
-  { value: 'signal', label: 'Strongest first', sort: { key: 'signal', desc: true } },
-  { value: 'name', label: 'By name', sort: { key: 'name', desc: false } },
-  { value: 'channel', label: 'By channel', sort: { key: 'channel', desc: false } },
+  {
+    value: 'signal',
+    get label(): string {
+      return tr('Strongest first');
+    },
+    sort: { key: 'signal', desc: true },
+  },
+  {
+    value: 'name',
+    get label(): string {
+      return tr('By name');
+    },
+    sort: { key: 'name', desc: false },
+  },
+  {
+    value: 'channel',
+    get label(): string {
+      return tr('By channel');
+    },
+    sort: { key: 'channel', desc: false },
+  },
 ];
 
 function SortHead({
@@ -70,7 +89,7 @@ function Name({ n, shares, sameName }: { n: ScannedNetwork; shares: boolean; sam
       <span className="flex min-w-0 flex-col">
         <span className={cn('flex min-w-0 items-center gap-1.5 font-medium', n.ssid === null && 'text-muted-foreground italic')}>
           {n.ssid === null && <EyeOffIcon className="size-3.5 shrink-0" aria-hidden />}
-          <span className="truncate">{n.ssid ?? 'Hidden network'}</span>
+          <span className="truncate">{n.ssid ?? tr('Hidden network')}</span>
           {sameName && yourName}
         </span>
         <span className="truncate text-xs text-muted-foreground">
@@ -102,8 +121,8 @@ function SecurityText({ n }: { n: ScannedNetwork }): ReactElement {
   );
 }
 
-const yourChannel = <Badge>Your channel</Badge>;
-const yourName = <Badge variant="info">Your Wi-Fi name</Badge>;
+const yourChannel = <Badge>{tr('Your channel')}</Badge>;
+const yourName = <Badge variant="info">{tr('Your Wi-Fi name')}</Badge>;
 
 export function NetworkList({
   stale,
@@ -158,10 +177,10 @@ export function NetworkList({
     setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key === 'signal' }));
   };
   const empty = !scanned
-    ? 'Nothing yet: scan to see the networks around the router.'
+    ? tr('Nothing yet: scan to see the networks around the router.')
     : blips.length === 0
-      ? 'The scan heard no other network.'
-      : 'No network matches.';
+      ? tr('The scan heard no other network.')
+      : tr('No network matches.');
   const rowProps = (bssid: string): { onPointerEnter: () => void; onPointerLeave: () => void; onClick: () => void } => ({
     onPointerEnter: () => {
       onFocus(bssid);
@@ -192,7 +211,7 @@ export function NetworkList({
                   setBand(b);
                 }}
               >
-                {b === 'all' ? 'All bands' : bandLabel(b)}
+                {b === 'all' ? tr('All bands') : bandLabel(b)}
               </Button>
             ))}
           </div>
@@ -200,7 +219,7 @@ export function NetworkList({
         <span className="flex items-center gap-2">
           <Switch id={`${id}-mine`} checked={mineOnly} onCheckedChange={setMineOnly} />
           <label htmlFor={`${id}-mine`} className="text-sm">
-            Only on your channels
+            {tr('Only on your channels')}
           </label>
         </span>
         <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
@@ -212,8 +231,8 @@ export function NetworkList({
             <Input
               type="search"
               value={query}
-              placeholder="Find a network"
-              aria-label="Find a network by name or address"
+              placeholder={tr('Find a network')}
+              aria-label={tr('Find a network by name or address')}
               className="pl-9"
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -227,8 +246,8 @@ export function NetworkList({
               if (s !== undefined) setSort(s.sort);
             }}
           >
-            <SelectTrigger className="w-40 lg:hidden" aria-label="Sort">
-              <SelectValue placeholder="Sorted" />
+            <SelectTrigger className="w-40 lg:hidden" aria-label={tr('Sort')}>
+              <SelectValue placeholder={tr('Sorted')} />
             </SelectTrigger>
             <SelectContent>
               {sorts.map((s) => (
@@ -246,11 +265,11 @@ export function NetworkList({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <SortHead label="Network" sortKey="name" sort={sort} onSort={onSort} />
+              <SortHead label={tr('Network')} sortKey="name" sort={sort} onSort={onSort} />
               <SortHead label="Signal" sortKey="signal" sort={sort} onSort={onSort} />
-              <SortHead label="Channel" sortKey="channel" sort={sort} onSort={onSort} />
-              <TableHead>Wi-Fi</TableHead>
-              <TableHead>Security</TableHead>
+              <SortHead label={tr('Channel')} sortKey="channel" sort={sort} onSort={onSort} />
+              <TableHead>{tr('Wi-Fi')}</TableHead>
+              <TableHead>{tr('Security')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -306,7 +325,7 @@ export function NetworkList({
       </div>
 
       {/* phones and narrow windows: a card per network */}
-      <ul className={cn('divide-y transition-opacity lg:hidden', stale && 'opacity-60')} aria-label="Networks">
+      <ul className={cn('divide-y transition-opacity lg:hidden', stale && 'opacity-60')} aria-label={tr('Networks')}>
         {rows.map(({ network: n, shares, sameName }) => (
           <li key={n.bssid}>
             <button
@@ -323,7 +342,13 @@ export function NetworkList({
               </span>
               <span className="flex flex-col gap-1 pl-4.5 text-xs text-muted-foreground tabular">
                 <span>
-                  Channel {channelRange(n)} · {n.width} MHz · {bandLabel(n.band)} · {standardLabel(n.standard)}
+                  {trNodes(
+                    'Channel {0} · {1} MHz · {2} · {3}',
+                    channelRange(n),
+                    n.width,
+                    bandLabel(n.band),
+                    standardLabel(n.standard),
+                  )}
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                   <SecurityText n={n} />

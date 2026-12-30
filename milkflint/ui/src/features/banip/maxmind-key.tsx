@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The MaxMind account ID and license key live with country blocking. The same download
 // also fills the country database Firewall Log reads. The key is stored by
 // milkflint.firewalllog and is never returned.
@@ -62,8 +63,8 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
     <div className="flex flex-col gap-3">
       <Field
         id="banip-maxmind-account"
-        label="MaxMind account ID"
-        hint="The number on your MaxMind account page, where you also make a license key. An account is free."
+        label={tr('MaxMind account ID')}
+        hint={tr('The number on your MaxMind account page, where you also make a license key. An account is free.')}
         status={saved && status.account === '' ? 'Your key is saved. MaxMind now wants the account ID too.' : undefined}
       >
         <Input
@@ -80,8 +81,10 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
       </Field>
       <Field
         id="banip-maxmind"
-        label="MaxMind license key"
-        hint="The key stays on the router and is never shown again. To remove it, empty both fields and save. Firewall Log also uses it for country names."
+        label={tr('MaxMind license key')}
+        hint={tr(
+          'The key stays on the router and is never shown again. To remove it, empty both fields and save. Firewall Log also uses it for country names.',
+        )}
         status={
           source === 'maxmind'
             ? 'Country rules use MaxMind GeoLite2 (inbound only). Save your account ID and key, then download.'
@@ -94,7 +97,7 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
             type="password"
             autoComplete="off"
             value={licenseKey}
-            placeholder={status?.has_key === true ? 'Saved. Enter a new key to replace it.' : 'License key'}
+            placeholder={status?.has_key === true ? tr('Saved. Enter a new key to replace it.') : tr('License key')}
             onChange={(event) => {
               setLicenseKey(event.target.value);
             }}
@@ -114,7 +117,7 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
                   }
                   setLicenseKey('');
                   setTypedAccount(undefined);
-                  setNote(clearing ? 'The account and the key were removed.' : 'Saved on the router.');
+                  setNote(clearing ? tr('The account and the key were removed.') : tr('Saved on the router.'));
                   geo.reload();
                 })
                 .catch(() => {
@@ -125,7 +128,7 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
                 });
             }}
           >
-            Save
+            {tr('Save')}
           </Button>
         </div>
       </Field>
@@ -140,21 +143,21 @@ export function MaxMindKey({ source }: { source: 'ipdeny' | 'maxmind' }): ReactE
             setNote('');
             void updateGeo()
               .then(() => {
-                setNote('The download has started.');
+                setNote(tr('The download has started.'));
                 geo.reload();
               })
               .catch(() => {
-                setNote('The download could not be started.');
+                setNote(tr('The download could not be started.'));
               })
               .finally(() => {
                 setBusy(false);
               });
           }}
         >
-          Download country data
+          {tr('Download country data')}
         </Button>
       </div>
-      {status?.zones === true && <p className="text-xs text-muted-foreground">Database ready.</p>}
+      {status?.zones === true && <p className="text-xs text-muted-foreground">{tr('Database ready.')}</p>}
       {statusText !== '' && <p className="text-xs text-muted-foreground">{statusText}</p>}
     </div>
   );

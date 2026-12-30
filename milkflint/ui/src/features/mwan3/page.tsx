@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Multi-WAN (mwan3): native failover, load balancing, health monitoring, and traffic policies.
 import { LoaderCircleIcon, PencilIcon, PlusIcon, RefreshCwIcon, Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
@@ -44,8 +45,8 @@ import {
 } from './model';
 
 function statusBadge(live: Mwan3InterfaceLive | undefined): ReactElement {
-  if (live === undefined) return <Badge variant="outline">Not running</Badge>;
-  if (!live.enabled) return <Badge variant="outline">Disabled</Badge>;
+  if (live === undefined) return <Badge variant="outline">{tr('Not running')}</Badge>;
+  if (!live.enabled) return <Badge variant="outline">{tr('Disabled')}</Badge>;
   if (live.status === 'online') return <Badge variant="success">Online</Badge>;
   if (live.status === 'offline') return <Badge variant="destructive">Offline</Badge>;
   return <Badge variant="warning">{live.status}</Badge>;
@@ -109,7 +110,7 @@ export function Mwan3Page(): ReactElement {
     <>
       <PageHeader
         title="Multi-WAN"
-        description="Failover, load balancing, and health checks across WAN links."
+        description={tr('Failover, load balancing, and health checks across WAN links.')}
         actions={
           data?.service.installed === true ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +126,7 @@ export function Mwan3Page(): ReactElement {
                     }}
                   >
                     <RefreshCwIcon className={ctrlBusy === 'restart' ? 'animate-spin' : undefined} />
-                    {ctrlBusy === 'restart' ? 'Restarting…' : 'Restart'}
+                    {ctrlBusy === 'restart' ? tr('Restarting…') : tr('Restart')}
                   </Button>
                   <Button
                     type="button"
@@ -137,7 +138,7 @@ export function Mwan3Page(): ReactElement {
                     }}
                   >
                     {ctrlBusy === 'disable' && <LoaderCircleIcon className="animate-spin" />}
-                    {ctrlBusy === 'disable' ? 'Disabling…' : 'Disable Multi-WAN'}
+                    {ctrlBusy === 'disable' ? tr('Disabling…') : tr('Disable Multi-WAN')}
                   </Button>
                 </>
               ) : (
@@ -150,7 +151,7 @@ export function Mwan3Page(): ReactElement {
                   }}
                 >
                   {ctrlBusy === 'enable' && <LoaderCircleIcon className="animate-spin" />}
-                  {ctrlBusy === 'enable' ? 'Enabling…' : 'Enable Multi-WAN'}
+                  {ctrlBusy === 'enable' ? tr('Enabling…') : tr('Enable Multi-WAN')}
                 </Button>
               )}
             </div>
@@ -169,10 +170,10 @@ export function Mwan3Page(): ReactElement {
           <Alert variant="destructive" role="alert">
             <TriangleAlertIcon />
             <AlertTitle className="flex items-center justify-between gap-2">
-              <span>Multi-WAN action failed</span>
+              <span>{tr('Multi-WAN action failed')}</span>
               <button
                 type="button"
-                aria-label="Dismiss"
+                aria-label={tr('Dismiss')}
                 className="rounded cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   setCtrlErr(undefined);
@@ -199,41 +200,41 @@ export function Mwan3Page(): ReactElement {
                 onDone={reload}
               />
             )}
-            <Answer columns={4} label="Multi-WAN overview">
+            <Answer columns={4} label={tr('Multi-WAN overview')}>
               <AnswerCell
-                title="Service"
+                title={tr('Service')}
                 value={
                   <Figure>
                     {!data.service.installed
-                      ? 'Not installed'
+                      ? tr('Not installed')
                       : data.service.running
-                        ? 'Active'
+                        ? tr('Active')
                         : data.service.enabled
-                          ? 'Stopped'
-                          : 'Disabled'}
+                          ? tr('Stopped')
+                          : tr('Disabled')}
                   </Figure>
                 }
               />
               <AnswerCell
-                title="Online WANs"
+                title={tr('Online WANs')}
                 value={
                   <Figure>
                     {onlineCount} / {enabledIfCount}
                   </Figure>
                 }
-                action={<GoLink href={href('network-devices')}>Interfaces &amp; devices</GoLink>}
+                action={<GoLink href={href('network-devices')}>{tr('Interfaces & devices')}</GoLink>}
               />
-              <AnswerCell title="Policies" value={<Figure>{parsed.policies.length}</Figure>} />
-              <AnswerCell title="Traffic rules" value={<Figure>{parsed.rules.length}</Figure>} />
+              <AnswerCell title={tr('Policies')} value={<Figure>{parsed.policies.length}</Figure>} />
+              <AnswerCell title={tr('Traffic rules')} value={<Figure>{parsed.rules.length}</Figure>} />
             </Answer>
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/60 px-4 py-3 text-xs text-muted-foreground">
-              <span>Each tracked WAN interface needs its own gateway metric, e.g. wan = 10 and wanb = 20.</span>
-              <GoLink href={href('network-devices')}>Set gateway metrics</GoLink>
+              <span>{tr('Each tracked WAN interface needs its own gateway metric, e.g. wan = 10 and wanb = 20.')}</span>
+              <GoLink href={href('network-devices')}>{tr('Set gateway metrics')}</GoLink>
             </div>
 
             <Tabs
-              label="Multi-WAN sections"
+              label={tr('Multi-WAN sections')}
               prefix="mwan3"
               items={MWAN3_TABS}
               value={tab}
@@ -245,28 +246,28 @@ export function Mwan3Page(): ReactElement {
             <TabPanel prefix="mwan3" id="overview" value={tab} className="space-y-4">
               <Card className="pb-0">
                 <CardHeading
-                  title="WAN link health"
-                  description="Reachability and ping results from mwan3track."
+                  title={tr('WAN link health')}
+                  description={tr('Reachability and ping results from mwan3track.')}
                   action={
                     <Button type="button" size="sm" variant="outline" onClick={reload}>
                       <RefreshCwIcon />
-                      Refresh
+                      {tr('Refresh')}
                     </Button>
                   }
                 />
                 <CardContent className="border-t p-0">
                   {parsed.interfaces.length === 0 ? (
-                    <p className="px-6 py-4 text-sm text-muted-foreground">No tracked WAN interfaces configured yet.</p>
+                    <p className="px-6 py-4 text-sm text-muted-foreground">{tr('No tracked WAN interfaces configured yet.')}</p>
                   ) : (
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Interface</TableHead>
+                          <TableHead>{tr('Interface')}</TableHead>
                           <TableHead>Status</TableHead>
-                          <TableHead>Tracking</TableHead>
-                          <TableHead>Score</TableHead>
-                          <TableHead>Uptime</TableHead>
-                          <TableHead>Target probes</TableHead>
+                          <TableHead>{tr('Tracking')}</TableHead>
+                          <TableHead>{tr('Score')}</TableHead>
+                          <TableHead>{tr('Uptime')}</TableHead>
+                          <TableHead>{tr('Target probes')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -286,7 +287,7 @@ export function Mwan3Page(): ReactElement {
                                 {live?.online !== undefined && live.status === 'online'
                                   ? formatDuration(live.online)
                                   : live?.offline !== undefined && live.status === 'offline'
-                                    ? `down ${formatDuration(live.offline)}`
+                                    ? tr('down {0}', formatDuration(live.offline))
                                     : '—'}
                               </TableCell>
                               <TableCell className="font-mono text-xs">
@@ -295,7 +296,7 @@ export function Mwan3Page(): ReactElement {
                                     {live?.track_ip.map((t) => (
                                       <Badge key={t.ip} variant={t.status === 'up' ? 'success' : 'outline'}>
                                         {t.ip}
-                                        {t.latency !== undefined && t.latency > 0 ? ` · ${String(t.latency)}ms` : ''}
+                                        {t.latency !== undefined && t.latency > 0 ? tr(' · {0}ms', String(t.latency)) : ''}
                                       </Badge>
                                     ))}
                                   </div>
@@ -316,15 +317,15 @@ export function Mwan3Page(): ReactElement {
 
               <Card>
                 <CardHeading
-                  title="Active policy traffic distribution"
-                  description="How traffic is split between the WANs now."
+                  title={tr('Active policy traffic distribution')}
+                  description={tr('How traffic is split between the WANs now.')}
                 />
                 <CardContent className="border-t pt-4">
                   {Object.keys(data.status?.policies.ipv4 ?? {}).length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {data.service.running
-                        ? 'No active IPv4 policies reported yet.'
-                        : 'Turn on Multi-WAN above to route by policy.'}
+                        ? tr('No active IPv4 policies reported yet.')
+                        : tr('Turn on Multi-WAN above to route by policy.')}
                     </p>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -351,8 +352,8 @@ export function Mwan3Page(): ReactElement {
               <WifiUplinkCard busy={applying || ctrlBusy !== undefined} onChanged={reload} />
               <Card className="pb-0">
                 <CardHeading
-                  title="Tracked WAN interfaces"
-                  description="Monitored for failover and load balancing."
+                  title={tr('Tracked WAN interfaces')}
+                  description={tr('Monitored for failover and load balancing.')}
                   action={
                     <Button
                       type="button"
@@ -362,7 +363,7 @@ export function Mwan3Page(): ReactElement {
                       }}
                     >
                       <PlusIcon />
-                      Add WAN
+                      {tr('Add WAN')}
                     </Button>
                   }
                 />
@@ -370,19 +371,19 @@ export function Mwan3Page(): ReactElement {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Interface</TableHead>
-                        <TableHead>State</TableHead>
-                        <TableHead>Family</TableHead>
-                        <TableHead>Tracking IPs</TableHead>
-                        <TableHead>Thresholds</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{tr('Interface')}</TableHead>
+                        <TableHead>{tr('State')}</TableHead>
+                        <TableHead>{tr('Family')}</TableHead>
+                        <TableHead>{tr('Tracking IPs')}</TableHead>
+                        <TableHead>{tr('Thresholds')}</TableHead>
+                        <TableHead className="text-right">{tr('Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {parsed.interfaces.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
-                            No tracked WAN interfaces yet. Click Add WAN to monitor a link.
+                            {tr('No tracked WAN interfaces yet. Click Add WAN to monitor a link.')}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -391,7 +392,7 @@ export function Mwan3Page(): ReactElement {
                             <TableCell className="font-mono font-medium">{iface.name}</TableCell>
                             <TableCell>
                               <Badge variant={iface.enabled ? 'success' : 'outline'}>
-                                {iface.enabled ? 'Enabled' : 'Disabled'}
+                                {iface.enabled ? tr('Enabled') : tr('Disabled')}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-xs uppercase">{iface.family}</TableCell>
@@ -399,7 +400,8 @@ export function Mwan3Page(): ReactElement {
                               {iface.trackIps.length > 0 ? iface.trackIps.join(', ') : '—'}
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground tabular">
-                              every {iface.interval}s · down {iface.down} / up {iface.up}
+                              {tr('every')} {iface.interval}
+                              {tr('s · down')} {iface.down} {tr('/ up')} {iface.up}
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="inline-flex gap-1">
@@ -407,7 +409,7 @@ export function Mwan3Page(): ReactElement {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Edit ${iface.name}`}
+                                  aria-label={tr('Edit {0}', iface.name)}
                                   onClick={() => {
                                     setIfDraft(interfaceDraftFrom(iface));
                                   }}
@@ -418,7 +420,7 @@ export function Mwan3Page(): ReactElement {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Delete ${iface.name}`}
+                                  aria-label={tr('Delete {0}', iface.name)}
                                   onClick={() => {
                                     setDeleteTarget({ kind: 'interface', name: iface.name });
                                   }}
@@ -439,8 +441,8 @@ export function Mwan3Page(): ReactElement {
             <TabPanel prefix="mwan3" id="members" value={tab}>
               <Card className="pb-0">
                 <CardHeading
-                  title="Policy members"
-                  description="Gives a WAN interface a metric (failover priority) and a weight (traffic ratio)."
+                  title={tr('Policy members')}
+                  description={tr('Gives a WAN interface a metric (failover priority) and a weight (traffic ratio).')}
                   action={
                     <Button
                       type="button"
@@ -450,7 +452,7 @@ export function Mwan3Page(): ReactElement {
                       }}
                     >
                       <PlusIcon />
-                      Add member
+                      {tr('Add member')}
                     </Button>
                   }
                 />
@@ -459,17 +461,17 @@ export function Mwan3Page(): ReactElement {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Name</TableHead>
-                        <TableHead>Interface</TableHead>
-                        <TableHead>Metric</TableHead>
-                        <TableHead>Weight</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{tr('Interface')}</TableHead>
+                        <TableHead>{tr('Metric')}</TableHead>
+                        <TableHead>{tr('Weight')}</TableHead>
+                        <TableHead className="text-right">{tr('Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {parsed.members.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                            No policy members yet. Click Add member.
+                            {tr('No policy members yet. Click Add member.')}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -485,7 +487,7 @@ export function Mwan3Page(): ReactElement {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Edit ${m.name}`}
+                                  aria-label={tr('Edit {0}', m.name)}
                                   onClick={() => {
                                     setMemDraft(memberDraftFrom(m));
                                   }}
@@ -496,7 +498,7 @@ export function Mwan3Page(): ReactElement {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Delete ${m.name}`}
+                                  aria-label={tr('Delete {0}', m.name)}
                                   onClick={() => {
                                     setDeleteTarget({ kind: 'member', name: m.name });
                                   }}
@@ -517,8 +519,8 @@ export function Mwan3Page(): ReactElement {
             <TabPanel prefix="mwan3" id="policies" value={tab}>
               <Card className="pb-0">
                 <CardHeading
-                  title="Routing policies"
-                  description="Groups of members for failover or weighted load balancing."
+                  title={tr('Routing policies')}
+                  description={tr('Groups of members for failover or weighted load balancing.')}
                   action={
                     <Button
                       type="button"
@@ -528,7 +530,7 @@ export function Mwan3Page(): ReactElement {
                       }}
                     >
                       <PlusIcon />
-                      Add policy
+                      {tr('Add policy')}
                     </Button>
                   }
                 />
@@ -536,17 +538,17 @@ export function Mwan3Page(): ReactElement {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Policy</TableHead>
-                        <TableHead>Members</TableHead>
-                        <TableHead>Last resort</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{tr('Policy')}</TableHead>
+                        <TableHead>{tr('Members')}</TableHead>
+                        <TableHead>{tr('Last resort')}</TableHead>
+                        <TableHead className="text-right">{tr('Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {parsed.policies.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">
-                            No routing policies yet. Click Add policy to group members.
+                            {tr('No routing policies yet. Click Add policy to group members.')}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -563,7 +565,7 @@ export function Mwan3Page(): ReactElement {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Edit ${p.name}`}
+                                  aria-label={tr('Edit {0}', p.name)}
                                   onClick={() => {
                                     setPolDraft(policyDraftFrom(p));
                                   }}
@@ -574,7 +576,7 @@ export function Mwan3Page(): ReactElement {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Delete ${p.name}`}
+                                  aria-label={tr('Delete {0}', p.name)}
                                   onClick={() => {
                                     setDeleteTarget({ kind: 'policy', name: p.name });
                                   }}
@@ -595,8 +597,8 @@ export function Mwan3Page(): ReactElement {
             <TabPanel prefix="mwan3" id="rules" value={tab}>
               <Card className="pb-0">
                 <CardHeading
-                  title="Traffic rules"
-                  description="Checked from top to bottom. The first matching rule selects the policy."
+                  title={tr('Traffic rules')}
+                  description={tr('Checked from top to bottom. The first matching rule selects the policy.')}
                   action={
                     <Button
                       type="button"
@@ -606,7 +608,7 @@ export function Mwan3Page(): ReactElement {
                       }}
                     >
                       <PlusIcon />
-                      Add rule
+                      {tr('Add rule')}
                     </Button>
                   }
                 />
@@ -614,18 +616,18 @@ export function Mwan3Page(): ReactElement {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Rule</TableHead>
-                        <TableHead>Match</TableHead>
-                        <TableHead>Policy</TableHead>
-                        <TableHead>Sticky</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{tr('Rule')}</TableHead>
+                        <TableHead>{tr('Match')}</TableHead>
+                        <TableHead>{tr('Policy')}</TableHead>
+                        <TableHead>{tr('Sticky')}</TableHead>
+                        <TableHead className="text-right">{tr('Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {parsed.rules.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                            No traffic rules yet. Click Add rule to steer traffic to a policy.
+                            {tr('No traffic rules yet. Click Add rule to steer traffic to a policy.')}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -643,18 +645,18 @@ export function Mwan3Page(): ReactElement {
                                 ]
                                   .filter((x) => x !== '')
                                   .join(' · ');
-                                return desc !== '' ? desc : 'All traffic';
+                                return desc !== '' ? desc : tr('All traffic');
                               })()}
                             </TableCell>
                             <TableCell className="font-mono text-xs">{r.usePolicy}</TableCell>
-                            <TableCell className="text-xs">{r.sticky ? 'Yes' : 'No'}</TableCell>
+                            <TableCell className="text-xs">{r.sticky ? tr('Yes') : tr('No')}</TableCell>
                             <TableCell className="text-right">
                               <div className="inline-flex gap-1">
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Edit ${r.name}`}
+                                  aria-label={tr('Edit {0}', r.name)}
                                   onClick={() => {
                                     setRuleDraft(ruleDraftFrom(r));
                                   }}
@@ -665,7 +667,7 @@ export function Mwan3Page(): ReactElement {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Delete ${r.name}`}
+                                  aria-label={tr('Delete {0}', r.name)}
                                   onClick={() => {
                                     setDeleteTarget({ kind: 'rule', name: r.name });
                                   }}
@@ -761,9 +763,10 @@ export function Mwan3Page(): ReactElement {
             {deleteTarget !== undefined && (
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                  <DialogTitle>Delete {deleteTarget.kind}?</DialogTitle>
+                  <DialogTitle>{trNodes('Delete {0}?', deleteTarget.kind)}</DialogTitle>
                   <DialogDescription>
-                    Remove <span className="font-mono font-medium">{deleteTarget.name}</span> from Multi-WAN configuration.
+                    {tr('Remove')} <span className="font-mono font-medium">{deleteTarget.name}</span>{' '}
+                    {tr('from Multi-WAN configuration.')}
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
@@ -775,7 +778,7 @@ export function Mwan3Page(): ReactElement {
                       setDeleteTarget(undefined);
                     }}
                   >
-                    Cancel
+                    {tr('Cancel')}
                   </Button>
                   <Button
                     type="button"
@@ -786,7 +789,7 @@ export function Mwan3Page(): ReactElement {
                     }}
                   >
                     {applying && <LoaderCircleIcon className="animate-spin" />}
-                    {applying ? 'Deleting…' : 'Delete'}
+                    {applying ? tr('Deleting…') : tr('Delete')}
                   </Button>
                 </DialogFooter>
               </DialogContent>

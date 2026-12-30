@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A USB modem or tethered phone as the backup connection: one network
 // interface called `modem`, in the firewall's internet zone, and the last
 // choice in the Multi-WAN policy that ordinary traffic uses. Nothing of the
@@ -20,8 +21,8 @@ export function signalQuality(
 }
 
 export function signalTip(generation: string | null | undefined, quality: string | undefined): string | undefined {
-  if (quality === 'Weak') return `Weak ${generation ?? ''} signal. Try the modem closer to a window.`;
-  if (generation === '2G') return 'The modem is on 2G. Try the modem closer to a window.';
+  if (quality === 'Weak') return tr('Weak {0} signal. Try the modem closer to a window.', generation ?? '');
+  if (generation === '2G') return tr('The modem is on 2G. Try the modem closer to a window.');
   return undefined;
 }
 /** Higher than the WAN's metric, so the modem's route is only used when the WAN's is gone. */
@@ -324,7 +325,10 @@ export function backupChanges(mwan3: readonly Section[], { uplink, stale, what, 
   if (policyName === 'unreachable' || policyName === 'blackhole') {
     return {
       ok: false,
-      error: `The Multi-WAN rule ${rule?.['.name'] ?? ''} blocks all other traffic, so there is nothing to back up. Change that rule first.`,
+      error: tr(
+        'The Multi-WAN rule {0} blocks all other traffic, so there is nothing to back up. Change that rule first.',
+        rule?.['.name'] ?? '',
+      ),
     };
   }
   const policy = mwan3.find((s) => s['.type'] === 'policy' && s['.name'] === policyName);
@@ -357,7 +361,12 @@ export function backupChanges(mwan3: readonly Section[], { uplink, stale, what, 
   if (!(metric <= MWAN3_MAX_METRIC)) {
     return {
       ok: false,
-      error: `The Multi-WAN policy ${policyName ?? ''} has a member with metric ${String(metric - 1)}. Lower it, so ${what} can come after it.`,
+      error: tr(
+        'The Multi-WAN policy {0} has a member with metric {1}. Lower it, so {2} can come after it.',
+        policyName ?? '',
+        String(metric - 1),
+        what,
+      ),
     };
   }
   const own = used.find((m) => isOwn(str(m, 'interface')));
@@ -439,12 +448,16 @@ export function modemChanges(configs: ModemConfigs, d: ModemDraft): ModemResult 
   if (existing !== undefined && protoOf(existing) === undefined) {
     return {
       ok: false,
-      error: `An interface called ${MODEM} with the protocol ${str(existing, 'proto') ?? 'none'} is already there. Rename or remove it first.`,
+      error: tr(
+        'An interface called {0} with the protocol {1} is already there. Rename or remove it first.',
+        MODEM,
+        str(existing, 'proto') ?? tr('none'),
+      ),
     };
   }
   const zone = internetZone(configs.firewall);
   if (zone === undefined) {
-    return { ok: false, error: 'The firewall has no internet (wan) zone, so the modem would not be protected.' };
+    return { ok: false, error: tr('The firewall has no internet (wan) zone, so the modem would not be protected.') };
   }
   const backup = d.failover
     ? backupChanges(configs.mwan3, modemBackup(d.proto))
@@ -504,5 +517,5 @@ const ERRORS: Record<string, string> = {
 };
 
 export function modemError(code: string | undefined): string | undefined {
-  return code === undefined ? undefined : (ERRORS[code] ?? `The modem reported ${code}.`);
+  return code === undefined ? undefined : (ERRORS[code] ?? tr('The modem reported {0}.', code));
 }

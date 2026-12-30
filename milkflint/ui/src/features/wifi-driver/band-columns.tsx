@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A setting's bands side by side (stacked in a narrow card), each under its
 // own heading, so the two bands' choices read across.
 import type { ReactElement, ReactNode } from 'react';
@@ -41,9 +42,9 @@ export function BandColumns({
 export function NeedsWifi6(): ReactElement {
   return (
     <>
-      Needs Wi-Fi 6: this band runs an older Wi-Fi mode.{' '}
+      {tr('Needs Wi-Fi 6: this band runs an older Wi-Fi mode.')}{' '}
       <a href={href('wifi')} className="font-medium link">
-        Change it on Networks &amp; Radios
+        {tr('Change it on Networks & Radios')}
       </a>
       .
     </>
@@ -54,9 +55,9 @@ export function NeedsWifi6(): ReactElement {
 export function NoNetwork(): ReactElement {
   return (
     <>
-      This band has no network of its own.{' '}
+      {tr('This band has no network of its own.')}{' '}
       <a href={href('wifi')} className="font-medium link">
-        Set it up in Networks &amp; Radios
+        {tr('Set it up in Networks & Radios')}
       </a>
       .
     </>

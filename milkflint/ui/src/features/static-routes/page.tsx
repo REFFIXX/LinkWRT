@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // Static Routes: native UCI IPv4 (config route) and IPv6 (config route6) management.
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
@@ -65,25 +66,25 @@ function RoutesTableCard({
         action={
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onAdd}>
             <PlusIcon className="size-3.5" />
-            Add {family === 'ipv6' ? 'IPv6 route' : 'IPv4 route'}
+            {tr('Add')} {family === 'ipv6' ? tr('IPv6 route') : tr('IPv4 route')}
           </Button>
         }
       />
       <CardContent className="border-t p-0">
         {filtered.length === 0 ? (
           <p className="px-6 py-5 text-sm text-muted-foreground">
-            No static {family === 'ipv6' ? 'IPv6' : 'IPv4'} routes configured.
+            {trNodes('No static {0} routes configured.', family === 'ipv6' ? 'IPv6' : 'IPv4')}
           </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Enabled</TableHead>
-                <TableHead>Target</TableHead>
+                <TableHead>{tr('Enabled')}</TableHead>
+                <TableHead>{tr('Target')}</TableHead>
                 <TableHead>Gateway</TableHead>
-                <TableHead>Interface</TableHead>
-                <TableHead>Metric / Type</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{tr('Interface')}</TableHead>
+                <TableHead>{tr('Metric / Type')}</TableHead>
+                <TableHead className="text-right">{tr('Actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -91,7 +92,7 @@ function RoutesTableCard({
                 <TableRow key={r.section}>
                   <TableCell>
                     <Switch
-                      aria-label={`Enable route ${r.target}`}
+                      aria-label={tr('Enable route {0}', r.target)}
                       checked={!r.disabled}
                       disabled={busy}
                       onCheckedChange={(on) => {
@@ -117,7 +118,7 @@ function RoutesTableCard({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        aria-label={`Edit ${r.target}`}
+                        aria-label={tr('Edit {0}', r.target)}
                         disabled={busy}
                         onClick={() => {
                           onEdit(r);
@@ -129,7 +130,7 @@ function RoutesTableCard({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        aria-label={`Delete ${r.target}`}
+                        aria-label={tr('Delete {0}', r.target)}
                         disabled={busy}
                         onClick={() => {
                           onDelete(r);
@@ -175,7 +176,10 @@ export function StaticRoutesPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Static Routes" description="IPv4 and IPv6 routes to other routers, VLANs, and custom gateways." />
+      <PageHeader
+        title={tr('Static Routes')}
+        description={tr('IPv4 and IPv6 routes to other routers, VLANs, and custom gateways.')}
+      />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (
@@ -184,18 +188,18 @@ export function StaticRoutesPage(): ReactElement {
           <FormSkeleton />
         ) : (
           <>
-            <Answer columns={3} label="Static routing">
-              <AnswerCell title="IPv4 routes" value={<Figure>{v4Count}</Figure>} />
-              <AnswerCell title="IPv6 routes" value={<Figure>{v6Count}</Figure>} />
+            <Answer columns={3} label={tr('Static routing')}>
+              <AnswerCell title={tr('IPv4 routes')} value={<Figure>{v4Count}</Figure>} />
+              <AnswerCell title={tr('IPv6 routes')} value={<Figure>{v6Count}</Figure>} />
               <AnswerCell
-                title="Live table"
-                value={<Badge variant="outline">Inspect</Badge>}
-                action={<GoLink href={href('network-diagnostics')}>Network Diagnostics</GoLink>}
+                title={tr('Live table')}
+                value={<Badge variant="outline">{tr('Inspect')}</Badge>}
+                action={<GoLink href={href('network-diagnostics')}>{tr('Network Diagnostics')}</GoLink>}
               />
             </Answer>
 
             <RoutesTableCard
-              title="IPv4 static routes"
+              title={tr('IPv4 static routes')}
               family="ipv4"
               routes={routes}
               busy={busy}
@@ -214,7 +218,7 @@ export function StaticRoutesPage(): ReactElement {
             />
 
             <RoutesTableCard
-              title="IPv6 static routes"
+              title={tr('IPv6 static routes')}
               family="ipv6"
               routes={routes}
               busy={busy}
@@ -245,12 +249,16 @@ export function StaticRoutesPage(): ReactElement {
           <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>
-                {draft.section === undefined ? 'Add' : 'Edit'} {draft.family === 'ipv6' ? 'IPv6' : 'IPv4'} static route
+                {trNodes(
+                  '{0} {1} static route',
+                  draft.section === undefined ? tr('Add') : tr('Edit'),
+                  draft.family === 'ipv6' ? 'IPv6' : 'IPv4',
+                )}
               </DialogTitle>
-              <DialogDescription>Set the destination, the gateway and the outbound interface.</DialogDescription>
+              <DialogDescription>{tr('Set the destination, the gateway and the outbound interface.')}</DialogDescription>
             </DialogHeader>
             <div className="divide-y">
-              <Field id="route-iface" label="Interface" error={errors.interface}>
+              <Field id="route-iface" label={tr('Interface')} error={errors.interface}>
                 <Select
                   value={draft.interface}
                   onValueChange={(v) => {
@@ -271,7 +279,7 @@ export function StaticRoutesPage(): ReactElement {
               </Field>
               <Field
                 id="route-target"
-                label="Target network / host"
+                label={tr('Target network / host')}
                 {...explain(
                   draft.family === 'ipv6'
                     ? 'IPv6 host or CIDR prefix (e.g. fd00:10::/64).'
@@ -292,11 +300,11 @@ export function StaticRoutesPage(): ReactElement {
                 />
               </Field>
               {draft.family === 'ipv4' && (
-                <Field id="route-netmask" label="IPv4 netmask (optional)" error={errors.netmask}>
+                <Field id="route-netmask" label={tr('IPv4 netmask (optional)')} error={errors.netmask}>
                   <Input
                     id="route-netmask"
                     className="font-mono"
-                    placeholder="Optional if CIDR used"
+                    placeholder={tr('Optional if CIDR used')}
                     value={draft.netmask}
                     aria-invalid={errors.netmask !== undefined}
                     onChange={(e) => {
@@ -309,7 +317,7 @@ export function StaticRoutesPage(): ReactElement {
                 <Input
                   id="route-gw"
                   className="font-mono"
-                  placeholder="Optional for direct/on-link"
+                  placeholder={tr('Optional for direct/on-link')}
                   value={draft.gateway}
                   aria-invalid={errors.gateway !== undefined}
                   onChange={(e) => {
@@ -317,7 +325,7 @@ export function StaticRoutesPage(): ReactElement {
                   }}
                 />
               </Field>
-              <Field id="route-metric" label="Metric" error={errors.metric}>
+              <Field id="route-metric" label={tr('Metric')} error={errors.metric}>
                 <Input
                   id="route-metric"
                   className="max-w-32 tabular"
@@ -335,7 +343,7 @@ export function StaticRoutesPage(): ReactElement {
                   id="route-mtu"
                   className="max-w-32 tabular"
                   inputMode="numeric"
-                  placeholder="Default"
+                  placeholder={tr('Default')}
                   value={draft.mtu}
                   aria-invalid={errors.mtu !== undefined}
                   onChange={(e) => {
@@ -343,7 +351,7 @@ export function StaticRoutesPage(): ReactElement {
                   }}
                 />
               </Field>
-              <Field id="route-type" label="Route type">
+              <Field id="route-type" label={tr('Route type')}>
                 <Select
                   value={draft.type}
                   onValueChange={(v) => {
@@ -362,11 +370,11 @@ export function StaticRoutesPage(): ReactElement {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field id="route-table" label="Routing table" error={errors.table}>
+              <Field id="route-table" label={tr('Routing table')} error={errors.table}>
                 <Input
                   id="route-table"
                   className="max-w-40 font-mono"
-                  placeholder="main"
+                  placeholder={tr('main')}
                   value={draft.table}
                   aria-invalid={errors.table !== undefined}
                   onChange={(e) => {
@@ -374,7 +382,7 @@ export function StaticRoutesPage(): ReactElement {
                   }}
                 />
               </Field>
-              <Field id="route-src" label="Source address" error={errors.source}>
+              <Field id="route-src" label={tr('Source address')} error={errors.source}>
                 <Input
                   id="route-src"
                   className="font-mono"
@@ -386,7 +394,7 @@ export function StaticRoutesPage(): ReactElement {
                   }}
                 />
               </Field>
-              <Field id="route-onlink" label="On-link gateway">
+              <Field id="route-onlink" label={tr('On-link gateway')}>
                 <Switch
                   id="route-onlink"
                   checked={draft.onlink}
@@ -395,7 +403,7 @@ export function StaticRoutesPage(): ReactElement {
                   }}
                 />
               </Field>
-              <Field id="route-enabled" label="Enabled">
+              <Field id="route-enabled" label={tr('Enabled')}>
                 <Switch
                   id="route-enabled"
                   checked={!draft.disabled}
@@ -419,7 +427,7 @@ export function StaticRoutesPage(): ReactElement {
                   setDraft(undefined);
                 }}
               >
-                Cancel
+                {tr('Cancel')}
               </Button>
               <Button
                 type="button"
@@ -428,7 +436,7 @@ export function StaticRoutesPage(): ReactElement {
                   void apply(routeToChanges(draft));
                 }}
               >
-                {busy ? 'Saving…' : 'Save & apply'}
+                {busy ? tr('Saving…') : tr('Save & apply')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -444,9 +452,9 @@ export function StaticRoutesPage(): ReactElement {
         {confirmDelete !== undefined && (
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Delete static route?</DialogTitle>
+              <DialogTitle>{tr('Delete static route?')}</DialogTitle>
               <DialogDescription>
-                Remove static route to {confirmDelete.target} via {confirmDelete.interface}.
+                {trNodes('Remove static route to {0} via {1}.', confirmDelete.target, confirmDelete.interface)}
               </DialogDescription>
             </DialogHeader>
             {state.phase === 'failed' && (
@@ -463,7 +471,7 @@ export function StaticRoutesPage(): ReactElement {
                   setConfirmDelete(undefined);
                 }}
               >
-                Cancel
+                {tr('Cancel')}
               </Button>
               <Button
                 type="button"
@@ -473,7 +481,7 @@ export function StaticRoutesPage(): ReactElement {
                   void apply(deleteRouteChanges(confirmDelete.section));
                 }}
               >
-                {busy ? 'Deleting…' : 'Delete route'}
+                {busy ? tr('Deleting…') : tr('Delete route')}
               </Button>
             </DialogFooter>
           </DialogContent>

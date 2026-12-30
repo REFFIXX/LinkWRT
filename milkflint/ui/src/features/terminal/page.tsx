@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A shell of the router, in Monokai colours. xterm.js draws it, and shell.ts talks to the router.
 import '@xterm/xterm/css/xterm.css';
 import { FitAddon } from '@xterm/addon-fit';
@@ -30,9 +31,24 @@ const LARGEST = 22;
 
 const STATES: Record<ShellState, { text: string; dot: string }> = {
   opening: { text: 'Opening', dot: 'bg-[var(--term-yellow)] motion-safe:animate-pulse' },
-  open: { text: 'Connected', dot: 'bg-[var(--term-green)]' },
-  lost: { text: 'No answer from the router', dot: 'bg-[var(--term-orange)] motion-safe:animate-pulse' },
-  ended: { text: 'Closed', dot: 'bg-[var(--term-pink)]' },
+  open: {
+    get text(): string {
+      return tr('Connected');
+    },
+    dot: 'bg-[var(--term-green)]',
+  },
+  lost: {
+    get text(): string {
+      return tr('No answer from the router');
+    },
+    dot: 'bg-[var(--term-orange)] motion-safe:animate-pulse',
+  },
+  ended: {
+    get text(): string {
+      return tr('Closed');
+    },
+    dot: 'bg-[var(--term-pink)]',
+  },
 };
 
 /** For a phone, whose keyboard lacks them. */
@@ -305,7 +321,9 @@ export function TerminalPage(): ReactElement {
     <div>
       <PageHeader
         title="Terminal"
-        description="The command line of your router. You are root here. A command can change or delete everything, and Undo does not cover it. The shell keeps running when you open another page. It closes when you sign out, or when nobody uses it for a while, but never while a program runs."
+        description={tr(
+          'The command line of your router. You are root here. A command can change or delete everything, and Undo does not cover it. The shell keeps running when you open another page. It closes when you sign out, or when nobody uses it for a while, but never while a program runs.',
+        )}
       />
       <PopOut label="terminal" className="h-[calc(100dvh-12rem)] min-h-96" ownKeys>
         {({ out, toggle }) => (
@@ -321,14 +339,14 @@ export function TerminalPage(): ReactElement {
               <span className="min-w-0 flex-1 truncate px-2 font-mono text-xs text-[var(--term-dim)]">
                 {state === 'open' && title !== '' ? title : STATES[state].text}
               </span>
-              <BarButton title={selected ? 'Copy the selected text (Ctrl+C)' : 'Select text to copy'} onClick={askCopy}>
+              <BarButton title={selected ? tr('Copy the selected text (Ctrl+C)') : tr('Select text to copy')} onClick={askCopy}>
                 <CopyIcon />
               </BarButton>
-              <BarButton title="Paste (Ctrl+V)" disabled={state !== 'open'} onClick={askPaste}>
+              <BarButton title={tr('Paste (Ctrl+V)')} disabled={state !== 'open'} onClick={askPaste}>
                 <ClipboardPasteIcon />
               </BarButton>
               <BarButton
-                title="Clear the screen"
+                title={tr('Clear the screen')}
                 onClick={() => {
                   termRef.current?.clear();
                   termRef.current?.focus();
@@ -338,7 +356,7 @@ export function TerminalPage(): ReactElement {
               </BarButton>
               <span className="mx-1 h-4 w-px bg-[var(--term-line)] max-sm:hidden" />
               <BarButton
-                title="Smaller text"
+                title={tr('Smaller text')}
                 className="max-sm:hidden"
                 disabled={textSize <= SMALLEST}
                 onClick={() => {
@@ -348,7 +366,7 @@ export function TerminalPage(): ReactElement {
                 <AArrowDownIcon />
               </BarButton>
               <BarButton
-                title="Larger text"
+                title={tr('Larger text')}
                 className="max-sm:hidden"
                 disabled={textSize >= LARGEST}
                 onClick={() => {
@@ -358,7 +376,7 @@ export function TerminalPage(): ReactElement {
                 <AArrowUpIcon />
               </BarButton>
               <BarButton
-                title="Font and time limit"
+                title={tr('Font and time limit')}
                 aria-expanded={choosing}
                 onClick={() => {
                   setPasting(false);
@@ -368,11 +386,11 @@ export function TerminalPage(): ReactElement {
                 <TypeIcon />
               </BarButton>
               <span className="mx-1 h-4 w-px bg-[var(--term-line)]" />
-              <BarButton title="Close this shell and open a new one" disabled={state === 'opening'} onClick={restart}>
+              <BarButton title={tr('Close this shell and open a new one')} disabled={state === 'opening'} onClick={restart}>
                 <PowerIcon />
               </BarButton>
               <BarButton
-                title={out ? 'Back to the page' : 'Fill the page'}
+                title={out ? tr('Back to the page') : tr('Fill the page')}
                 onClick={() => {
                   toggle();
                   termRef.current?.focus();
@@ -392,7 +410,7 @@ export function TerminalPage(): ReactElement {
                 )}
               />
               <BarButton
-                title="To the newest line"
+                title={tr('To the newest line')}
                 tabIndex={above ? 0 : -1}
                 className={cn(
                   'absolute right-5 bottom-3 size-9 rounded-full border border-[var(--term-line)] bg-[var(--term-raised)] shadow-lg transition-[opacity,translate,background-color,color] duration-200',
@@ -410,28 +428,28 @@ export function TerminalPage(): ReactElement {
                   role="alert"
                   className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--term-line)] bg-[var(--term-raised)] py-2 pr-2 pl-4 text-sm shadow-lg transition-[opacity,translate] duration-300 motion-safe:starting:translate-y-3 motion-safe:starting:opacity-0"
                 >
-                  <span>Nobody uses this shell. It closes in less than a minute.</span>
+                  <span>{tr('Nobody uses this shell. It closes in less than a minute.')}</span>
                   <BarButton
-                    title="Keep it open"
+                    title={tr('Keep it open')}
                     className="bg-[var(--term-yellow)] px-3 font-medium text-[var(--term-ground)] hover:bg-[var(--term-text)] hover:text-[var(--term-ground)]"
                     onClick={() => {
                       shellRef.current?.keep();
                       termRef.current?.focus();
                     }}
                   >
-                    Keep it open
+                    {tr('Keep it open')}
                   </BarButton>
                 </div>
               )}
               {state === 'ended' && (
                 <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--term-line)] bg-[var(--term-raised)] py-2 pr-2 pl-4 text-sm shadow-lg transition-[opacity,translate] duration-300 motion-safe:starting:translate-y-3 motion-safe:starting:opacity-0">
-                  <span>{why ?? 'This shell is closed.'}</span>
+                  <span>{why ?? tr('This shell is closed.')}</span>
                   <BarButton
-                    title="Open a new shell"
+                    title={tr('Open a new shell')}
                     className="bg-[var(--term-pink)] px-3 font-medium text-[var(--term-ground)] hover:bg-[var(--term-text)] hover:text-[var(--term-ground)]"
                     onClick={restart}
                   >
-                    Open a new shell
+                    {tr('Open a new shell')}
                   </BarButton>
                 </div>
               )}
@@ -447,7 +465,7 @@ export function TerminalPage(): ReactElement {
                   }}
                 >
                   <label className="block text-sm">
-                    Font of this computer
+                    {tr('Font of this computer')}
                     <input
                       name="font"
                       defaultValue={font}
@@ -467,11 +485,12 @@ export function TerminalPage(): ReactElement {
                     />
                   </label>
                   <p className="mt-2 text-xs text-[var(--term-dim)]">
-                    Leave empty for the usual font. Prompt icons come from a Nerd Font if this computer has one. The choice stays
-                    in this browser.
+                    {tr(
+                      'Leave empty for the usual font. Prompt icons come from a Nerd Font if this computer has one. The choice stays in this browser.',
+                    )}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--term-line)] pt-3 text-sm">
-                    <label htmlFor="terminal-limit">Close a prompt that nobody uses</label>
+                    <label htmlFor="terminal-limit">{tr('Close a prompt that nobody uses')}</label>
                     <select
                       id="terminal-limit"
                       value={limit}
@@ -489,7 +508,11 @@ export function TerminalPage(): ReactElement {
                     >
                       {[...new Set([5, 15, 30, 60, 240, 0, limit])].map((m) => (
                         <option key={m} value={m}>
-                          {m === 0 ? 'Never' : m >= 60 && m % 60 === 0 ? `After ${String(m / 60)} h` : `After ${String(m)} min`}
+                          {m === 0
+                            ? tr('Never')
+                            : m >= 60 && m % 60 === 0
+                              ? tr('After {0} h', String(m / 60))
+                              : tr('After {0} min', String(m))}
                         </option>
                       ))}
                     </select>
@@ -497,21 +520,21 @@ export function TerminalPage(): ReactElement {
                   {limitError !== undefined && <p className="mt-1 text-xs text-[var(--term-pink)]">{limitError}</p>}
                   <div className="mt-2 flex justify-end gap-2">
                     <BarButton
-                      title="Cancel"
+                      title={tr('Cancel')}
                       className="px-3"
                       onClick={() => {
                         setChoosing(false);
                         termRef.current?.focus();
                       }}
                     >
-                      Cancel
+                      {tr('Cancel')}
                     </BarButton>
                     <BarButton
                       type="submit"
-                      title="Use this font"
+                      title={tr('Use this font')}
                       className="bg-[var(--term-pink)] px-3 font-medium text-[var(--term-ground)] hover:bg-[var(--term-text)] hover:text-[var(--term-ground)]"
                     >
-                      Use it
+                      {tr('Use it')}
                     </BarButton>
                   </div>
                 </form>
@@ -570,13 +593,13 @@ export function TerminalPage(): ReactElement {
                   <textarea
                     name="text"
                     rows={4}
-                    aria-label="Text for the terminal"
+                    aria-label={tr('Text for the terminal')}
                     onKeyDown={(e) => {
                       if (e.key !== 'Escape') return;
                       setPasting(false);
                       termRef.current?.focus();
                     }}
-                    placeholder="Paste your text here, then send it to the terminal"
+                    placeholder={tr('Paste your text here, then send it to the terminal')}
                     ref={(field) => {
                       field?.focus();
                     }}
@@ -584,21 +607,21 @@ export function TerminalPage(): ReactElement {
                   />
                   <div className="mt-2 flex justify-end gap-2">
                     <BarButton
-                      title="Cancel"
+                      title={tr('Cancel')}
                       className="px-3"
                       onClick={() => {
                         setPasting(false);
                         termRef.current?.focus();
                       }}
                     >
-                      Cancel
+                      {tr('Cancel')}
                     </BarButton>
                     <BarButton
                       type="submit"
-                      title="Send"
+                      title={tr('Send')}
                       className="bg-[var(--term-pink)] px-3 font-medium text-[var(--term-ground)] hover:bg-[var(--term-text)] hover:text-[var(--term-ground)]"
                     >
-                      Send
+                      {tr('Send')}
                     </BarButton>
                   </div>
                 </form>

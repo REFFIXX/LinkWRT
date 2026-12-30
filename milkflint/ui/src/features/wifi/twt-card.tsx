@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Target Wake Time on each band now: which devices can ask for it, the agreements
 // the radio has, and how requests have gone. Its settings are above it, on the
 // Wi-Fi driver page's Target Wake Time card.
@@ -58,7 +59,9 @@ function requests(t: TwtStatus): string | undefined {
     c.rejected > 0 ? `${String(c.rejected)} turned down` : undefined,
     c.lost > 0 ? `${String(c.lost)} ended by a radio restart` : undefined,
   ].filter((p) => p !== undefined);
-  return parts.length === 0 ? 'No device has asked since the radio started.' : `Since the radio started: ${parts.join(', ')}.`;
+  return parts.length === 0
+    ? tr('No device has asked since the radio started.')
+    : tr('Since the radio started: {0}.', parts.join(', '));
 }
 
 function BandStatus({
@@ -75,13 +78,13 @@ function BandStatus({
   const t = band.twt;
 
   if (t === undefined || band.device === undefined) {
-    return <p className="text-sm text-muted-foreground">Unknown: this firmware doesn’t report it.</p>;
+    return <p className="text-sm text-muted-foreground">{tr('Unknown: this firmware doesn’t report it.')}</p>;
   }
-  if (!t.running) return <p className="text-sm text-muted-foreground">Off while this band’s network is off.</p>;
+  if (!t.running) return <p className="text-sm text-muted-foreground">{tr('Off while this band’s network is off.')}</p>;
   if (!t.offered)
     return (
       <p className="text-sm text-muted-foreground">
-        Not offered: it’s off for this band above, or the band’s Wi-Fi mode is older than Wi-Fi 6.
+        {tr('Not offered: it’s off for this band above, or the band’s Wi-Fi mode is older than Wi-Fi 6.')}
       </p>
     );
 
@@ -107,8 +110,14 @@ function BandStatus({
     <>
       <p className="text-sm">
         {t.stations === 0
-          ? 'No devices connected.'
-          : `${String(t.capable.length)} of ${String(t.stations)} connected ${t.stations === 1 ? 'device says it' : 'devices say they'} can ask for it.`}
+          ? tr('No devices connected.')
+          : tr(
+              t.stations === 1
+                ? '{0} of {1} connected device says it can ask for it.'
+                : '{0} of {1} connected devices say they can ask for it.',
+              String(t.capable.length),
+              String(t.stations),
+            )}
       </p>
       {t.agreements.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -118,8 +127,8 @@ function BandStatus({
                 <span className="truncate font-medium">{names.get(a.sta) ?? a.sta}</span>
                 <span className="text-xs text-muted-foreground">
                   {twtScheduleLabel(a.interval_us, a.wake_us)}
-                  {a.announced === 1 ? ', says when it’s awake' : ''}
-                  {a.trigger === 1 ? ', sends when asked' : ''}
+                  {a.announced === 1 ? tr(', says when it’s awake') : ''}
+                  {a.trigger === 1 ? tr(', sends when asked') : ''}
                 </span>
               </div>
               <Button
@@ -131,7 +140,7 @@ function BandStatus({
                 }}
               >
                 {ending === `${a.sta}:${String(a.id)}` && <LoaderCircleIcon className="animate-spin" />}
-                {ending === `${a.sta}:${String(a.id)}` ? 'Ending…' : 'End'}
+                {ending === `${a.sta}:${String(a.id)}` ? tr('Ending…') : tr('End')}
               </Button>
             </li>
           ))}
@@ -149,14 +158,16 @@ export function TwtLive(): ReactElement {
   if (data === undefined && error !== undefined) {
     return (
       <div className="flex items-center gap-3 text-sm text-destructive">
-        <span>Couldn’t read radio status: {errorMessage(error)}</span>
+        <span>
+          {tr('Couldn’t read radio status:')} {errorMessage(error)}
+        </span>
         <Button variant="outline" size="sm" onClick={refresh}>
-          Retry
+          {tr('Retry')}
         </Button>
       </div>
     );
   }
-  if (data === undefined) return <p className="text-sm text-muted-foreground">Reading the radios…</p>;
+  if (data === undefined) return <p className="text-sm text-muted-foreground">{tr('Reading the radios…')}</p>;
   const order = (band: string): number => ['2g', '5g', '6g'].indexOf(band);
   const bands = [...data.bands].sort((a, b) => order(a.band) - order(b.band));
   const named = data.bands.map((b) => ({ name: b.radio, band: b.band }));

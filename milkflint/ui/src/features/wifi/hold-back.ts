@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A band's hold-back period (Wi-Fi 6): after the router has scheduled a
 // device's turn to send, the device may not try to send on its own again for
 // this long. It is the MU EDCA timer the access point announces, one per kind
@@ -61,14 +62,14 @@ export const HOLD_BACK_WHAT =
 export function holdBackChoiceHint(choice: HoldBack): string {
   switch (choice) {
     case 'short':
-      return 'The shortest keeps a device’s sending from getting stuck while the router is busy.';
+      return tr('The shortest keeps a device’s sending from getting stuck while the router is busy.');
     case 'openwrt':
-      return 'With a long period, a busy router can leave a device’s sending stuck for a moment at a time.';
+      return tr('With a long period, a busy router can leave a device’s sending stuck for a moment at a time.');
     case 'custom':
-      return 'The periods set on this radio aren’t one of the two choices. They are kept until you pick one.';
+      return tr('The periods set on this radio aren’t one of the two choices. They are kept until you pick one.');
   }
 }
 
 export function holdBackHint(choice: HoldBack): string {
-  return `${HOLD_BACK_WHAT} ${holdBackChoiceHint(choice)} Changing it restarts this band’s network.`;
+  return tr('{0} {1} Changing it restarts this band’s network.', HOLD_BACK_WHAT, holdBackChoiceHint(choice));
 }

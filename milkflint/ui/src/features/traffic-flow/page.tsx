@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Live Traffic observatory: 3D spinning world globe + the router's live device
 // pipeline + Radware-style telemetry (Top Countries, ASNs, TCP/UDP port
 // treemaps, live stream ticker, blocked probes, and scrolling timeline).
@@ -41,16 +42,60 @@ const REPLAY_MS = 500;
 const clock = (ts: number): string => new Date(ts * 1000).toLocaleTimeString(LOCALE, { hourCycle: 'h23' });
 
 const VIEW_OPTIONS: readonly { value: ViewMode; label: string; title: string }[] = [
-  { value: 'split', label: 'Globe + Flow', title: 'Show the 3D globe and the pipeline side by side' },
-  { value: 'map-split', label: 'Map + Flow', title: 'Show the flat world map and the pipeline side by side' },
-  { value: 'globe', label: '3D Globe', title: 'Focus on the spinning 3D world map' },
-  { value: 'map', label: '2D Map', title: 'Focus on the flat world map' },
-  { value: 'pipeline', label: 'Pipeline', title: 'Focus on the Internet → Router → Devices pipeline' },
+  {
+    value: 'split',
+    label: 'Globe + Flow',
+    get title(): string {
+      return tr('Show the 3D globe and the pipeline side by side');
+    },
+  },
+  {
+    value: 'map-split',
+    label: 'Map + Flow',
+    get title(): string {
+      return tr('Show the flat world map and the pipeline side by side');
+    },
+  },
+  {
+    value: 'globe',
+    get label(): string {
+      return tr('3D Globe');
+    },
+    get title(): string {
+      return tr('Focus on the spinning 3D world map');
+    },
+  },
+  {
+    value: 'map',
+    label: '2D Map',
+    get title(): string {
+      return tr('Focus on the flat world map');
+    },
+  },
+  {
+    value: 'pipeline',
+    label: 'Pipeline',
+    get title(): string {
+      return tr('Focus on the Internet → Router → Devices pipeline');
+    },
+  },
 ];
 
 const REFRESH_OPTIONS: readonly { value: RefreshKey; label: string; title: string }[] = [
-  { value: '1500', label: '1.5s', title: 'Fast live refresh' },
-  { value: '3000', label: '3s', title: 'Balanced refresh' },
+  {
+    value: '1500',
+    label: '1.5s',
+    get title(): string {
+      return tr('Fast live refresh');
+    },
+  },
+  {
+    value: '3000',
+    label: '3s',
+    get title(): string {
+      return tr('Balanced refresh');
+    },
+  },
   { value: '5000', label: '5s', title: 'Gentle refresh' },
 ];
 
@@ -77,13 +122,27 @@ function save(key: string, value: string): void {
 
 const LINES = [
   { label: 'Web', color: 'var(--chart-2)', of: (s: TrafficSnapshot) => s.categories.web },
-  { label: 'QUIC and gaming', color: 'var(--chart-3)', of: (s: TrafficSnapshot) => s.categories.quic + s.categories.gaming },
   {
-    label: 'DNS, VPN and other',
+    get label(): string {
+      return tr('QUIC and gaming');
+    },
+    color: 'var(--chart-3)',
+    of: (s: TrafficSnapshot) => s.categories.quic + s.categories.gaming,
+  },
+  {
+    get label(): string {
+      return tr('DNS, VPN and other');
+    },
     color: 'var(--chart-4)',
     of: (s: TrafficSnapshot) => s.categories.dns + s.categories.vpn + s.categories.other,
   },
-  { label: 'Blocked probes', color: 'var(--destructive)', of: (s: TrafficSnapshot) => s.probes.length },
+  {
+    get label(): string {
+      return tr('Blocked probes');
+    },
+    color: 'var(--destructive)',
+    of: (s: TrafficSnapshot) => s.probes.length,
+  },
 ] as const;
 
 /** The connections over the last minutes. Choosing a moment pauses the page and shows it as it was then. */
@@ -106,7 +165,7 @@ function TimelineStrip({
   return (
     <Card className="overflow-hidden border bg-background py-3">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 text-xs">
-        <span className="font-semibold text-muted-foreground">Connections over time</span>
+        <span className="font-semibold text-muted-foreground">{tr('Connections over time')}</span>
         <div className="flex flex-wrap gap-3 text-muted-foreground">
           {LINES.map((line) => (
             <span key={line.label} className="inline-flex items-center gap-1.5">
@@ -118,7 +177,7 @@ function TimelineStrip({
       <div className="px-4">
         {last < 1 || shown === undefined ? (
           <div className="flex h-14 items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground">
-            The chart starts after the second reading…
+            {tr('The chart starts after the second reading…')}
           </div>
         ) : (
           <>
@@ -141,7 +200,7 @@ function TimelineStrip({
             <input
               type="range"
               className="mt-1 w-full cursor-pointer accent-primary"
-              aria-label="Moment to show"
+              aria-label={tr('Moment to show')}
               aria-valuetext={clock(shown.ts)}
               min={0}
               max={last}
@@ -163,7 +222,7 @@ function FilterChip({ label, text, onClear }: { label: string; text: string; onC
       <span className="truncate">{text}</span>
       <button
         type="button"
-        aria-label={`Clear the ${label} filter`}
+        aria-label={tr('Clear the {0} filter', label)}
         className="ml-1 cursor-pointer hover:text-foreground"
         onClick={onClear}
       >
@@ -287,14 +346,19 @@ export function TrafficFlowPage(): ReactElement {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Live Traffic"
-        description="World flows, device streams, ports, and blocked probes."
+        title={tr('Live Traffic')}
+        description={tr('World flows, device streams, ports, and blocked probes.')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={paused ? 'secondary' : stale ? 'warning' : 'success'}>
-              {data !== undefined && paused ? `Paused at ${clock(data.ts)}` : stale ? 'Reconnecting' : 'Live'}
+              {data !== undefined && paused ? tr('Paused at {0}', clock(data.ts)) : stale ? tr('Reconnecting') : 'Live'}
             </Badge>
-            <Segmented<RefreshKey> label="Refresh rate" value={refreshMs} options={REFRESH_OPTIONS} onChange={chooseRefresh} />
+            <Segmented<RefreshKey>
+              label={tr('Refresh rate')}
+              value={refreshMs}
+              options={REFRESH_OPTIONS}
+              onChange={chooseRefresh}
+            />
             {paused && (
               <Button
                 size="sm"
@@ -306,7 +370,7 @@ export function TrafficFlowPage(): ReactElement {
                 }}
               >
                 {replaying ? <PauseIcon /> : <HistoryIcon />}
-                {replaying ? 'Stop' : 'Replay'}
+                {replaying ? tr('Stop') : tr('Replay')}
               </Button>
             )}
             <Button
@@ -319,7 +383,7 @@ export function TrafficFlowPage(): ReactElement {
               }}
             >
               {paused ? <PlayIcon /> : <PauseIcon />}
-              {paused ? 'Back to live' : 'Pause'}
+              {paused ? tr('Back to live') : tr('Pause')}
             </Button>
           </div>
         }
@@ -328,9 +392,11 @@ export function TrafficFlowPage(): ReactElement {
       {accessPoint && (
         <Alert variant="info">
           <InfoIcon />
-          <AlertTitle>Only LinkWRT’s own connections</AlertTitle>
+          <AlertTitle>{tr('Only LinkWRT’s own connections')}</AlertTitle>
           <AlertDescription>
-            As an access point, LinkWRT passes your devices’ traffic straight to your main router. Look there to see what they do.
+            {tr(
+              'As an access point, LinkWRT passes your devices’ traffic straight to your main router. Look there to see what they do.',
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -353,26 +419,26 @@ export function TrafficFlowPage(): ReactElement {
               </p>
             </Card>
             <Card className="px-4 py-3">
-              <p className="text-xs font-medium text-muted-foreground uppercase">Connections</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase">{tr('Connections')}</p>
               <p className="mt-0.5 font-mono text-xl font-bold tabular">
                 {formatNumber(data.totalFlows)}
                 {data.truncated ? '+' : ''}
               </p>
             </Card>
             <Card className="px-4 py-3">
-              <p className="text-xs font-medium text-muted-foreground uppercase">Countries</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase">{tr('Countries')}</p>
               <p className="mt-0.5 font-mono text-xl font-bold text-chart-3 tabular">{String(data.totalCountries)}</p>
             </Card>
             <Card className="px-4 py-3">
               <p className="text-xs font-medium text-muted-foreground uppercase">CPU / Ping</p>
               <p className="mt-0.5 font-mono text-xl font-bold text-success tabular">
-                {String(data.cpu.total)}% · {data.wan.latencyMs !== null ? `${data.wan.latencyMs.toFixed(0)}ms` : '—'}
+                {String(data.cpu.total)}% · {data.wan.latencyMs !== null ? tr('{0}ms', data.wan.latencyMs.toFixed(0)) : '—'}
               </p>
             </Card>
             <Card className="px-4 py-3">
               <p className="text-xs font-medium text-muted-foreground uppercase">Smart Queue</p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular">
-                {data.sqm.enabled ? `${data.sqm.delayMs.toFixed(1)} ms · ${String(data.sqm.drops)} drops` : 'Off'}
+                {data.sqm.enabled ? tr('{0} ms · {1} drops', data.sqm.delayMs.toFixed(1), String(data.sqm.drops)) : tr('Off')}
               </p>
               <p className="text-xs text-muted-foreground">{geoBadgeLabel(data.geoSource)}</p>
             </Card>
@@ -380,11 +446,11 @@ export function TrafficFlowPage(): ReactElement {
 
           {/* View switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Segmented<ViewMode> label="View mode" value={view} options={VIEW_OPTIONS} onChange={chooseView} />
+            <Segmented<ViewMode> label={tr('View mode')} value={view} options={VIEW_OPTIONS} onChange={chooseView} />
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {filter.cc !== undefined && (
                 <FilterChip
-                  label="country"
+                  label={tr('country')}
                   text={data.countries.find((c) => c.cc === filter.cc)?.country ?? filter.cc}
                   onClear={() => {
                     choose({ cc: undefined });
@@ -393,7 +459,7 @@ export function TrafficFlowPage(): ReactElement {
               )}
               {filter.asn !== undefined && (
                 <FilterChip
-                  label="network"
+                  label={tr('network')}
                   text={asnName}
                   onClear={() => {
                     choose({ asn: undefined });
@@ -402,7 +468,7 @@ export function TrafficFlowPage(): ReactElement {
               )}
               {filter.device !== undefined && (
                 <FilterChip
-                  label="device"
+                  label={tr('device')}
                   text={deviceName}
                   onClear={() => {
                     choose({ device: undefined });
@@ -418,10 +484,14 @@ export function TrafficFlowPage(): ReactElement {
                   }}
                 />
               )}
-              {filtered && !paused && <span>{formatNumber(data.matchedFlows)} connections match</span>}
+              {filtered && !paused && (
+                <span>
+                  {formatNumber(data.matchedFlows)} {tr('connections match')}
+                </span>
+              )}
               {data.offload && (
                 <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs">
-                  <WorkflowIcon className="size-3 text-primary" /> Software offload is on
+                  <WorkflowIcon className="size-3 text-primary" /> {tr('Software offload is on')}
                 </span>
               )}
             </div>
@@ -465,13 +535,13 @@ export function TrafficFlowPage(): ReactElement {
           {/* Analytics Grid: Top Countries | Top ASNs | Port Treemaps */}
           <div className="grid gap-4 lg:grid-cols-3">
             <Card>
-              <CardHeading title="Top countries" />
+              <CardHeading title={tr('Top countries')} />
               <CardContent className="flex flex-col gap-2 pt-3">
                 {data.countries.length === 0 ? (
                   data.geoSource === 'none' ? (
                     <CountryList state={data.geoFetch} />
                   ) : (
-                    <p className="text-xs text-muted-foreground">No geolocated public flows yet.</p>
+                    <p className="text-xs text-muted-foreground">{tr('No geolocated public flows yet.')}</p>
                   )
                 ) : (
                   data.countries.slice(0, 8).map((c) => {
@@ -506,13 +576,13 @@ export function TrafficFlowPage(): ReactElement {
             </Card>
 
             <Card>
-              <CardHeading title="Top networks & ASNs" />
+              <CardHeading title={tr('Top networks & ASNs')} />
               <CardContent className="flex flex-col gap-2 pt-3">
                 {data.asns.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     {data.geoSource === 'none'
-                      ? 'The network names come with the country list, if the router has room for them.'
-                      : 'No ASN data resolved yet.'}
+                      ? tr('The network names come with the country list, if the router has room for them.')
+                      : tr('No ASN data resolved yet.')}
                   </p>
                 ) : (
                   data.asns.slice(0, 8).map((a) => {
@@ -546,10 +616,10 @@ export function TrafficFlowPage(): ReactElement {
             </Card>
 
             <Card>
-              <CardHeading title="Active ports" />
+              <CardHeading title={tr('Active ports')} />
               <CardContent className="flex flex-col gap-4 pt-3">
                 <PortTreemap
-                  title="Top TCP ports"
+                  title={tr('Top TCP ports')}
                   ports={data.tcpPorts}
                   tone="tcp"
                   selectedPort={filter.port}
@@ -558,7 +628,7 @@ export function TrafficFlowPage(): ReactElement {
                   }}
                 />
                 <PortTreemap
-                  title="Top UDP ports"
+                  title={tr('Top UDP ports')}
                   ports={data.udpPorts}
                   tone="udp"
                   selectedPort={filter.port}
@@ -574,11 +644,11 @@ export function TrafficFlowPage(): ReactElement {
           <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Card className="pb-0">
               <CardHeading
-                title="Live streams"
+                title={tr('Live streams')}
                 action={
                   <Input
-                    aria-label="Filter live streams"
-                    placeholder="Filter device, service, IP, org…"
+                    aria-label={tr('Filter live streams')}
+                    placeholder={tr('Filter device, service, IP, org…')}
                     className="h-8 w-56 text-xs"
                     value={search}
                     onChange={(e) => {
@@ -591,19 +661,19 @@ export function TrafficFlowPage(): ReactElement {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="pl-5">Device</TableHead>
-                      <TableHead>Service / Port</TableHead>
-                      <TableHead>Destination</TableHead>
-                      <TableHead>Network / ASN</TableHead>
-                      <TableHead className="text-right">Speed</TableHead>
-                      <TableHead className="pr-5 text-right">Total</TableHead>
+                      <TableHead className="pl-5">{tr('Device')}</TableHead>
+                      <TableHead>{tr('Service / Port')}</TableHead>
+                      <TableHead>{tr('Destination')}</TableHead>
+                      <TableHead>{tr('Network / ASN')}</TableHead>
+                      <TableHead className="text-right">{tr('Speed')}</TableHead>
+                      <TableHead className="pr-5 text-right">{tr('Total')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {listed.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
-                          No matching connections.
+                          {tr('No matching connections.')}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -627,10 +697,10 @@ export function TrafficFlowPage(): ReactElement {
                             </Badge>
                             {f.service}
                             {f.inbound && (
-                              <span title="Started from the internet">
+                              <span title={tr('Started from the internet')}>
                                 <ArrowDownLeftIcon
                                   className="ml-1 inline size-3.5 text-warning"
-                                  aria-label="Started from the internet"
+                                  aria-label={tr('Started from the internet')}
                                 />
                               </span>
                             )}
@@ -656,17 +726,17 @@ export function TrafficFlowPage(): ReactElement {
 
             <Card>
               <CardHeading
-                title="Blocked probes"
+                title={tr('Blocked probes')}
                 action={
                   <a href={href('firewall-log')} className="text-xs link">
-                    Open log
+                    {tr('Open log')}
                   </a>
                 }
               />
               <CardContent className="flex flex-col gap-2 pt-3">
                 {probes.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    None yet. They appear here and on the map while Firewall Log is on.
+                    {tr('None yet. They appear here and on the map while Firewall Log is on.')}
                   </p>
                 ) : (
                   probes.slice(0, 10).map((p, i) => (
@@ -693,11 +763,11 @@ export function TrafficFlowPage(): ReactElement {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Offline IP &amp; ASN geolocation by{' '}
+            {tr('Offline IP & ASN geolocation by')}{' '}
             <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="link">
               DB-IP
             </a>{' '}
-            (CC BY 4.0) · Coastlines from Natural Earth (public domain). MaxMind GeoLite2 overrides DB-IP when installed.
+            {tr('(CC BY 4.0) · Coastlines from Natural Earth (public domain). MaxMind GeoLite2 overrides DB-IP when installed.')}
           </p>
         </>
       )}

@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 // How Smart Queue runs, below its settings: each direction's CAKE queues
 // (one, or multi-queue CAKE's one per network-card queue, each with its
 // rate, CPU and delay), each priority tin's delay, and what every CPU does
@@ -45,12 +46,14 @@ function DirectionQueues({ d }: { d: LiveDirection }): ReactElement {
   // per-tin delays for layer_cake: a single queue's own
   const tins = d.queues.length === 1 ? (d.queues[0]?.tins ?? []) : [];
   return (
-    <section className="flex flex-col gap-2.5" aria-label={d.download ? 'Download queues' : 'Upload queues'}>
+    <section className="flex flex-col gap-2.5" aria-label={d.download ? tr('Download queues') : tr('Upload queues')}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
         <h3 className="font-medium">{d.download ? 'Download' : 'Upload'}</h3>
         <span className="text-xs text-muted-foreground tabular">
-          {multi ? `${String(d.queues.length)} queues (cake_mq) · ${known ? String(inUse) : '—'} carrying traffic` : 'One CAKE'} ·{' '}
-          {d.rate === undefined ? '—' : formatBitrate(d.rate)}
+          {multi
+            ? tr('{0} queues (cake_mq) · {1} carrying traffic', String(d.queues.length), known ? String(inUse) : '—')
+            : tr('One CAKE')}{' '}
+          · {d.rate === undefined ? '—' : formatBitrate(d.rate)}
         </span>
       </div>
       {multi && d.queues.length <= 8 ? (
@@ -61,8 +64,8 @@ function DirectionQueues({ d }: { d: LiveDirection }): ReactElement {
             return (
               <div key={queueKey(q)} className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center gap-x-3 text-xs">
                 <span className="flex flex-col leading-tight">
-                  <span>Queue {queueNumber(q)}</span>
-                  <span className="text-muted-foreground">{cpu === undefined ? 'any CPU' : `CPU ${String(cpu)}`}</span>
+                  <span>{trNodes('Queue {0}', queueNumber(q))}</span>
+                  <span className="text-muted-foreground">{cpu === undefined ? tr('any CPU') : `CPU ${String(cpu)}`}</span>
                 </span>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
                   <div
@@ -82,7 +85,7 @@ function DirectionQueues({ d }: { d: LiveDirection }): ReactElement {
         <div className="flex gap-1">
           {d.queues.map((q, i) => {
             const rate = d.rates[i];
-            const label = multi ? `Queue ${String(queueNumber(q))}` : 'Queue';
+            const label = multi ? tr('Queue {0}', String(queueNumber(q))) : tr('Queue');
             return (
               <div
                 key={queueKey(q)}
@@ -99,7 +102,7 @@ function DirectionQueues({ d }: { d: LiveDirection }): ReactElement {
         <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {tins.map((t, i) => (
             <div key={i} className="flex gap-1.5">
-              <dt className="text-muted-foreground">{names[i] ?? `Tin ${String(i)}`}</dt>
+              <dt className="text-muted-foreground">{names[i] ?? tr('Tin {0}', String(i))}</dt>
               <dd className="font-medium tabular">{delayMs(t.avg_delay_us)}</dd>
             </div>
           ))}
@@ -132,12 +135,12 @@ export function QueuesCard({
   return (
     <Card>
       <CardHeading
-        title="Queues and processors"
-        description="Where CAKE runs, every 2 s"
+        title={tr('Queues and processors')}
+        description={tr('Where CAKE runs, every 2 s')}
         action={
           net.cpus.some((c) => c.network !== undefined) && (
             <Badge variant="secondary" className="tabular">
-              {working} of {net.cpus.length} CPUs on network work
+              {working} {tr('of')} {net.cpus.length} CPUs on network work
             </Badge>
           )
         }
@@ -154,7 +157,7 @@ export function QueuesCard({
               </span>
               {advanced.why === undefined ? (
                 <Button variant="outline" size="sm" onClick={advanced.open}>
-                  Change in Advanced
+                  {tr('Change in Advanced')}
                 </Button>
               ) : (
                 <span className="text-xs text-muted-foreground">{advanced.why}</span>
@@ -162,8 +165,9 @@ export function QueuesCard({
             </div>
             {spread && mqDownload && (
               <p className="text-xs text-muted-foreground">
-                Downloads use queues 2–4, on CPUs 1–3. Queue 1 stays for CPU 0, which sends everything and handles the interrupts,
-                so it carries little.
+                {tr(
+                  'Downloads use queues 2–4, on CPUs 1–3. Queue 1 stays for CPU 0, which sends everything and handles the interrupts, so it carries little.',
+                )}
               </p>
             )}
             {rssNote !== undefined && mqDownload && (

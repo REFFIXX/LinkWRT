@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Guest Wi-Fi's opening answer: each guest network, on or off, the name it
 // broadcasts on which bands, the devices on it now and the QR code to join
 // it. With more than one, a row picks the network whose settings show below.
@@ -25,26 +26,32 @@ function JoinButton({ label, codes }: { label: string; codes: readonly JoinCode[
         onClick={() => {
           setOpen(true);
         }}
-        aria-label={`Show the QR code to join ${label}`}
+        aria-label={tr('Show the QR code to join {0}', label)}
         className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border bg-card p-1 pr-3 text-sm font-medium transition-colors duration-fast hover:border-primary"
       >
         <span className="rounded-md bg-white p-0.5" aria-hidden>
-          <QrCode text={wifiQrText(first.ssid, first.encryption, first.password)} label="QR code" className="block size-10" />
+          <QrCode
+            text={wifiQrText(first.ssid, first.encryption, first.password)}
+            label={tr('QR code')}
+            className="block size-10"
+          />
         </span>
-        Join
+        {tr('Join')}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Join {label} with a camera</DialogTitle>
-            <DialogDescription>Point a phone’s camera at the code to join without typing the password.</DialogDescription>
+            <DialogTitle>
+              {tr('Join')} {label} {tr('with a camera')}
+            </DialogTitle>
+            <DialogDescription>{tr('Point a phone’s camera at the code to join without typing the password.')}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap justify-center gap-6">
             {codes.map((c) => (
               <figure key={c.key} className="flex flex-col items-center gap-1.5">
                 <QrCode
                   text={wifiQrText(c.ssid, c.encryption, c.password)}
-                  label={`QR code to join ${c.ssid}`}
+                  label={tr('QR code to join {0}', c.ssid)}
                   className="size-56 rounded-lg border bg-white p-1"
                 />
                 <figcaption className="text-xs text-muted-foreground">
@@ -60,9 +67,11 @@ function JoinButton({ label, codes }: { label: string; codes: readonly JoinCode[
 }
 
 function devicesText(guests: readonly Guest[] | undefined, on: boolean): string {
-  if (!on) return 'Off the air';
+  if (!on) return tr('Off the air');
   if (guests === undefined) return '…';
-  return guests.length === 0 ? 'No devices now' : `${String(guests.length)} device${guests.length === 1 ? '' : 's'} now`;
+  return guests.length === 0
+    ? 'No devices now'
+    : tr(guests.length === 1 ? '{0} device now' : '{0} devices now', String(guests.length));
 }
 
 export function GuestOverview({
@@ -89,17 +98,19 @@ export function GuestOverview({
   const heading =
     scope === 'iot'
       ? forms.length === 1
-        ? 'Your IoT network'
-        : 'Your IoT networks'
+        ? tr('Your IoT network')
+        : tr('Your IoT networks')
       : forms.length === 1
-        ? 'Your guest network'
-        : 'Your guest networks';
+        ? tr('Your guest network')
+        : tr('Your guest networks');
   return (
     <Card className="gap-0 pb-0">
       <CardHeading
         title={heading}
         description={
-          choosing ? 'On the air now, with its devices. Pick one for its settings below.' : 'On the air now, with its devices.'
+          choosing
+            ? tr('On the air now, with its devices. Pick one for its settings below.')
+            : tr('On the air now, with its devices.')
         }
       />
       <ul className="mt-4 divide-y border-t">
@@ -109,11 +120,11 @@ export function GuestOverview({
           const label = labelOf(f);
           const status =
             was === undefined ? (
-              <Badge variant="info">Not saved yet</Badge>
+              <Badge variant="info">{tr('Not saved yet')}</Badge>
             ) : was.enabled ? (
-              <Badge variant="success">On</Badge>
+              <Badge variant="success">{tr('On')}</Badge>
             ) : (
-              <Badge variant="outline">Off</Badge>
+              <Badge variant="outline">{tr('Off')}</Badge>
             );
           const body = (
             <>
@@ -121,14 +132,16 @@ export function GuestOverview({
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{label}</span>
                   <Badge variant="outline">
-                    {(shown.kind !== undefined ? shown.kind === 'devices' : isIotNetwork(label)) ? 'IoT / Smart home' : 'Guest'}
+                    {(shown.kind !== undefined ? shown.kind === 'devices' : isIotNetwork(label))
+                      ? 'IoT / Smart home'
+                      : tr('Guest')}
                   </Badge>
                   {status}
                 </span>
                 <span className="text-sm break-words text-muted-foreground sm:truncate">{networkSummary(shown, radios)}</span>
               </span>
               <span className="text-sm tabular sm:text-right">
-                {was === undefined ? 'Saving sets it up' : devicesText(guests?.[f.id], was.enabled)}
+                {was === undefined ? tr('Saving sets it up') : devicesText(guests?.[f.id], was.enabled)}
               </span>
             </>
           );

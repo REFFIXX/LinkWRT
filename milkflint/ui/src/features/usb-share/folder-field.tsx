@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Which folder of a disk to share: a dropdown with all folders, or one dropdown for each level.
 import { Fragment, type ReactElement, type ReactNode, useId } from 'react';
 import { Button } from '@/components/ui/button';
@@ -35,13 +36,13 @@ export function FolderField({
   const sharedAs = (path: string): SavedShare | undefined => shares.find((share) => folderOf(share, disk.root) === path);
   const mark = (path: string, text: string): string => {
     const share = sharedAs(path);
-    return share === undefined ? text : `${text} (shared as ${share.name})`;
+    return share === undefined ? text : tr('{0} (shared as {1})', text, share.name);
   };
 
   if (choice.mode === 'reading')
     return (
-      <SelectField id={`${id}-folder`} label="Folder" value="" disabled>
-        <option value="">Reading the folders…</option>
+      <SelectField id={`${id}-folder`} label={tr('Folder')} value="" disabled>
+        <option value="">{tr('Reading the folders…')}</option>
       </SelectField>
     );
   if (choice.mode === 'stopped')
@@ -51,16 +52,16 @@ export function FolderField({
           {choice.error === 'changed' ? (
             <>
               <p>
-                <b>The disk is disconnected.</b>
+                <b>{tr('The disk is disconnected.')}</b>
               </p>
-              <p>Nothing was shared. Connect the disk again.</p>
+              <p>{tr('Nothing was shared. Connect the disk again.')}</p>
             </>
           ) : (
             <p>
               {choice.error === 'mount'
                 ? CANNOT_OPEN
                 : choice.error === 'busy'
-                  ? 'A disk format is still running.'
+                  ? tr('A disk format is still running.')
                   : choice.error}
             </p>
           )}
@@ -74,7 +75,7 @@ export function FolderField({
             folders.read(type);
           }}
         >
-          Read the disk again
+          {tr('Read the disk again')}
         </Button>
         {error !== undefined && <Mistake>{error}</Mistake>}
       </div>
@@ -117,7 +118,7 @@ export function FolderField({
           <SelectField
             largeHint
             id={`${id}-folder`}
-            label="Folder"
+            label={tr('Folder')}
             hint=""
             invalid={invalid && choice.kind !== 'new'}
             value={special !== '' ? special : choice.path.length > 0 ? `p:${choice.path.join('/')}` : ''}
@@ -125,8 +126,8 @@ export function FolderField({
               folders.choose(0, value);
             }}
           >
-            <option value="">Choose a folder</option>
-            <option value="n:">New folder…</option>
+            <option value="">{tr('Choose a folder')}</option>
+            <option value="n:">{tr('New folder…')}</option>
             <hr />
             {tree(0)}
             {wholeDisk}
@@ -137,14 +138,16 @@ export function FolderField({
               <SelectField
                 largeHint
                 id={`${id}-parent`}
-                label="Make it inside"
+                label={tr('Make it inside')}
                 hint=""
                 value={`p:${choice.path.join('/')}`}
                 onValue={(value) => {
                   folders.change({ path: value.slice(2).split('/').filter(Boolean) });
                 }}
               >
-                <option value="p:">{disk.name} (not in a folder)</option>
+                <option value="p:">
+                  {disk.name} {tr('(not in a folder)')}
+                </option>
                 {tree(1)}
               </SelectField>
             </>
@@ -168,12 +171,12 @@ export function FolderField({
               <SelectField
                 largeHint
                 id={`${id}-level${i}`}
-                label={i === 0 ? 'Folder' : `Folder inside ${here} (optional)`}
+                label={i === 0 ? tr('Folder') : tr('Folder inside {0} (optional)', here)}
                 hint={
                   level.state === 'reading'
-                    ? 'Reading the folders…'
+                    ? tr('Reading the folders…')
                     : level.more
-                      ? `This list shows the first ${LEVEL_FOLDERS} folders, A to Z.`
+                      ? tr('This list shows the first {0} folders, A to Z.', LEVEL_FOLDERS)
                       : ''
                 }
                 invalid={invalid && isLast && choice.kind === 'list'}
@@ -182,8 +185,8 @@ export function FolderField({
                   folders.choose(i, value);
                 }}
               >
-                <option value="">{i === 0 ? 'Choose a folder' : `Share all of ${here}`}</option>
-                <option value="n:">{i === 0 ? 'New folder…' : `New folder in ${here}…`}</option>
+                <option value="">{i === 0 ? tr('Choose a folder') : tr('Share all of {0}', here)}</option>
+                <option value="n:">{i === 0 ? tr('New folder…') : tr('New folder in {0}…', here)}</option>
                 {level.folders.length > 0 && <hr />}
                 {level.folders.map((name) => {
                   const path = [...base, name].join('/');
@@ -193,16 +196,16 @@ export function FolderField({
                     </option>
                   );
                 })}
-                {level.more && <option value="t:">Folder not in this list…</option>}
+                {level.more && <option value="t:">{tr('Folder not in this list…')}</option>}
                 {i === 0 && wholeDisk}
               </SelectField>
               {isLast && choice.kind === 'new' && nameField('Name of the new folder', 'The router makes this folder.')}
               {isLast && choice.kind === 'typed' && (
                 <TextField
                   id={`${id}-typed`}
-                  label="Type the folder"
+                  label={tr('Type the folder')}
                   largeHint
-                  hint={`Type its name as it is on the disk${here === '' ? '' : `, inside ${here}`}.`}
+                  hint={tr('Type its name as it is on the disk{0}.', here === '' ? '' : tr(', inside {0}', here))}
                   invalid={invalid}
                   value={choice.typed}
                   onValue={(typed) => {
@@ -218,7 +221,7 @@ export function FolderField({
       </p>
       {choice.levels.some((level) => level.skipped) && (
         <p className="text-sm/4.5 text-muted-foreground">
-          Some folders are not in this list, because sharing cannot use their names.
+          {tr('Some folders are not in this list, because sharing cannot use their names.')}
         </p>
       )}
       {isChosen(choice) && (
@@ -242,8 +245,13 @@ function levelNews(choice: FolderChoice): string {
   const level = choice.levels.at(-1);
   const here = choice.path.at(-1) ?? '';
   if (level === undefined || level.state === 'reading' || level.state === 'failed') return '';
-  if (level.folders.length === 0) return `${here} has no folders in it.`;
-  return `${here} has ${level.more ? 'more than ' : ''}${level.folders.length} folders. You can choose one in the next list.`;
+  if (level.folders.length === 0) return tr('{0} has no folders in it.', here);
+  return tr(
+    '{0} has {1}{2} folders. You can choose one in the next list.',
+    here,
+    level.more ? tr('more than ') : '',
+    level.folders.length,
+  );
 }
 
 /** What the share gives access to, and which other shares overlap with it. */
@@ -273,12 +281,13 @@ function Summary({
     <>
       {choice.kind === 'whole' ? (
         <p className="text-xs [overflow-wrap:anywhere]">
-          Shares everything on <b>{disk.name}</b>, including files that you add later.
+          {tr('Shares everything on')} <b>{disk.name}</b>
+          {tr(', including files that you add later.')}
         </p>
       ) : (
         <p className="text-xs [overflow-wrap:anywhere]">
-          Shares <b>{[disk.name, ...targetOf(choice)].join(' › ')}</b>
-          {isNew ? '. This folder is new.' : ' and everything in it.'}
+          {tr('Shares')} <b>{[disk.name, ...targetOf(choice)].join(' › ')}</b>
+          {isNew ? tr('. This folder is new.') : tr(' and everything in it.')}
         </p>
       )}
       {same !== undefined && !isNew && (
@@ -289,18 +298,18 @@ function Summary({
       {!isNew && inside.length > 0 && (
         <Note tone="warning">
           <p>
-            It includes {inside.map((share) => `${lastName(share.path)}, shared as ${share.name}`).join('; ')}.{' '}
+            {tr('It includes')} {inside.map((share) => tr('{0}, shared as {1}', lastName(share.path), share.name)).join('; ')}.{' '}
             {type === 'media'
-              ? 'TVs and players can then also play the files in it.'
-              : 'People with access to this new share can also open it.'}
+              ? tr('TVs and players can then also play the files in it.')
+              : tr('People with access to this new share can also open it.')}
           </p>
         </Note>
       )}
       {around !== undefined && (
         <Note tone="warning">
           <p>
-            This folder is inside {around.path === '' ? 'the whole disk' : lastName(around.path)}, shared as {around.name}. People
-            with access to {around.name} can already open it.
+            This folder is inside {around.path === '' ? tr('the whole disk') : lastName(around.path)}
+            {tr(', shared as')} {around.name}. People with access to {around.name} {tr('can already open it.')}
           </p>
         </Note>
       )}

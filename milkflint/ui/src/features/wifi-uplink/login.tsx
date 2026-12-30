@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The login page of a hotel, a train or a café: the router asks through the joined network whether the
 // internet answers. When that network wants a login first, one press lets this home reach its page.
 import { DoorOpenIcon, LoaderCircleIcon } from 'lucide-react';
@@ -29,7 +30,7 @@ async function change(method: 'open' | 'close'): Promise<void> {
   const r = await (method === 'open'
     ? call('milkflint.wifilogin', 'open', {}, answer)
     : call('milkflint.wifilogin', 'close', {}, answer));
-  if ('error' in r) throw new Error('The router has no line to that network now. Wait until it is joined, and try again.');
+  if ('error' in r) throw new Error(tr('The router has no line to that network now. Wait until it is joined, and try again.'));
 }
 
 // any page does: that network puts its own in its place
@@ -56,20 +57,24 @@ export function WifiLogin(): ReactElement | null {
   };
   const open = data.open > 0;
   return (
-    <Note tone="warning" icon={<DoorOpenIcon />} title={`${network} wants you to sign in first`}>
+    <Note tone="warning" icon={<DoorOpenIcon />} title={tr('{0} wants you to sign in first', network)}>
       <div className="flex flex-col gap-2">
         <p>
           {open
-            ? `Open its page and sign in. One device is enough for your whole home. Until the internet answers, and ${String(Math.max(1, Math.ceil(data.open / 60)))} minutes at most, your devices’ lookups go to ${network}, without your encrypted DNS and filters.`
-            : 'Until then there is no internet. This lets your devices reach its sign-in page, and changes no settings.'}
+            ? tr(
+                'Open its page and sign in. One device is enough for your whole home. Until the internet answers, and {0} minutes at most, your devices’ lookups go to {1}, without your encrypted DNS and filters.',
+                String(Math.max(1, Math.ceil(data.open / 60))),
+                network,
+              )
+            : tr('Until then there is no internet. This lets your devices reach its sign-in page, and changes no settings.')}
         </p>
         {data.vpn && (
           <p>
-            A VPN is on. Turn it off under{' '}
+            {tr('A VPN is on. Turn it off under')}{' '}
             <a href={href('vpn-client')} className="font-medium link">
-              Send Through a VPN
+              {tr('Send Through a VPN')}
             </a>{' '}
-            until you are signed in.
+            {tr('until you are signed in.')}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -77,17 +82,17 @@ export function WifiLogin(): ReactElement | null {
             <>
               <Button asChild size="sm">
                 <a href={loginPage(data.url)} target="_blank" rel="noopener noreferrer">
-                  Open the sign-in page
+                  {tr('Open the sign-in page')}
                 </a>
               </Button>
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void press('close')}>
-                Stop
+                {tr('Stop')}
               </Button>
             </>
           ) : (
             <Button type="button" size="sm" disabled={busy} onClick={() => void press('open')}>
               {busy && <LoaderCircleIcon className="animate-spin" />}
-              Sign in…
+              {tr('Sign in…')}
             </Button>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // milkflint.startup: init.d services and /etc/rc.local on the router.
 import { z } from 'zod';
 import { call } from '@/lib/ubus';
@@ -49,9 +50,9 @@ export async function listServices(): Promise<StartupService[]> {
 export async function serviceAction(name: string, action: ServiceAction): Promise<void> {
   const r = await call('milkflint.startup', 'action', { name, action }, actionReply);
   if (r.ok) return;
-  if (r.error === 'required') throw new Error(`The router can’t start without ${name}, so it stays on.`);
+  if (r.error === 'required') throw new Error(tr('The router can’t start without {0}, so it stays on.', name));
   const said = typeof r.error === 'string' && r.error !== '' ? r.error : `exit ${String(r.code ?? '?')}`;
-  throw new Error(`/etc/init.d/${name} ${action} failed: ${said}`);
+  throw new Error(tr('/etc/init.d/{0} {1} failed: {2}', name, action, said));
 }
 
 export async function getRcLocal(): Promise<string> {

@@ -1,3 +1,4 @@
+import { trNodes, tr } from '@/lib/i18n';
 import { type ReactElement, type ReactNode, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatNumber } from '@/lib/format';
@@ -17,9 +18,7 @@ function TimedCell({ t, extra }: { t: Timed; extra?: ReactElement | false | unde
         {ms(t.median)} <span className="text-muted-foreground">ms</span>
       </span>
       {t.failed > 0 && (
-        <span className="text-xs text-warning">
-          {String(t.failed)} of {String(t.n)} unanswered
-        </span>
+        <span className="text-xs text-warning">{trNodes('{0} of {1} unanswered', String(t.failed), String(t.n))}</span>
       )}
       {extra}
     </span>
@@ -100,9 +99,11 @@ export function DnsReport({
 
   const siteNotes = (s: (typeof router)[number]): ReactElement => (
     <>
-      {s.wildcard && <span className="block text-xs font-normal text-muted-foreground">answers any name under it</span>}
+      {s.wildcard && <span className="block text-xs font-normal text-muted-foreground">{tr('answers any name under it')}</span>}
       {s.errors > 0 && (
-        <span className="block text-xs font-normal text-destructive">{String(s.errors)} lookups failed with an error</span>
+        <span className="block text-xs font-normal text-destructive">
+          {trNodes('{0} lookups failed with an error', String(s.errors))}
+        </span>
       )}
     </>
   );
@@ -112,7 +113,7 @@ export function DnsReport({
       extra={
         s.rounds > 0 && (
           <span className="text-xs text-muted-foreground">
-            cached already in {String(s.cachedFirst)} of {String(s.rounds)} rounds
+            {tr('cached already in')} {String(s.cachedFirst)} {tr('of')} {String(s.rounds)} rounds
           </span>
         )
       }
@@ -147,7 +148,7 @@ export function DnsReport({
 
   return (
     <section className="flex flex-col gap-4">
-      <h3 className="text-sm font-semibold">DNS and pages</h3>
+      <h3 className="text-sm font-semibold">{tr('DNS and pages')}</h3>
 
       {router.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -156,18 +157,18 @@ export function DnsReport({
             {adds !== undefined &&
               upstream !== null &&
               (adds < 0.5
-                ? ' · dnsmasq adds nothing measurable to a lookup it passes on'
-                : ` · dnsmasq adds about ${ms(adds)} ms to a lookup it passes on`)}
+                ? tr(' · dnsmasq adds nothing measurable to a lookup it passes on')
+                : tr(' · dnsmasq adds about {0} ms to a lookup it passes on', ms(adds)))}
           </span>
           <div className="hidden lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Site</TableHead>
-                  <TableHead className="text-right">Made-up name</TableHead>
+                  <TableHead>{tr('Site')}</TableHead>
+                  <TableHead className="text-right">{tr('Made-up name')}</TableHead>
                   {upstream !== null && <TableHead className="text-right">{upstreamName[upstream]}</TableHead>}
-                  <TableHead className="text-right">Site, passed on</TableHead>
-                  <TableHead className="text-right">Site, cached</TableHead>
+                  <TableHead className="text-right">{tr('Site, passed on')}</TableHead>
+                  <TableHead className="text-right">{tr('Site, cached')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -202,7 +203,7 @@ export function DnsReport({
                   {siteNotes(s)}
                 </span>
                 <dl className="flex flex-col gap-1.5">
-                  <Pair label="Made-up name">
+                  <Pair label={tr('Made-up name')}>
                     <TimedCell t={s.cold} />
                   </Pair>
                   {upstream !== null && (
@@ -210,10 +211,10 @@ export function DnsReport({
                       <TimedCell t={s.up} />
                     </Pair>
                   )}
-                  <Pair label="Site, passed on">
+                  <Pair label={tr('Site, passed on')}>
                     <TimedCell t={s.passedOn} />
                   </Pair>
-                  <Pair label="Site, cached">{cachedCell(s)}</Pair>
+                  <Pair label={tr('Site, cached')}>{cachedCell(s)}</Pair>
                 </dl>
               </li>
             ))}
@@ -224,13 +225,13 @@ export function DnsReport({
       {ids.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">
-            Page loads of each device, first and then again, and its lookups of names nothing has cached
+            {tr('Page loads of each device, first and then again, and its lookups of names nothing has cached')}
           </span>
           <div className="hidden overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Site</TableHead>
+                  <TableHead>{tr('Site')}</TableHead>
                   {ids.map((id) => (
                     <TableHead key={id} className="text-right">
                       {names.get(id) ?? id}
@@ -240,7 +241,7 @@ export function DnsReport({
               </TableHeader>
               <TableBody>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableCell className="font-medium">Typical site</TableCell>
+                  <TableCell className="font-medium">{tr('Typical site')}</TableCell>
                   {ids.map((id) => (
                     <TableCell key={id} className="text-right tabular">
                       {typical(id)}
@@ -263,7 +264,7 @@ export function DnsReport({
           <ul className="divide-y border-y lg:hidden">
             {['', ...siteNames].map((site) => (
               <li key={site} className={cn('flex flex-col gap-1.5 px-3 py-3', site === '' && 'bg-muted/40')}>
-                <span className="text-sm font-medium break-words">{site === '' ? 'Typical site' : site}</span>
+                <span className="text-sm font-medium break-words">{site === '' ? tr('Typical site') : site}</span>
                 <dl className="flex flex-col gap-1.5">
                   {ids.map((id) => (
                     <Pair key={id} label={names.get(id) ?? id}>
@@ -279,26 +280,28 @@ export function DnsReport({
 
       <ul className="flex max-w-prose list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
         <li>
-          A page load is one fetch of the site’s small icon, without cookies. Each figure covers lookup, connection, encryption,
-          request and answer together, because these sites don’t let a page see finer timing. The first load normally opens a new
-          connection, unless one was still open from an earlier run. The second reuses it.
+          {tr(
+            'A page load is one fetch of the site’s small icon, without cookies. Each figure covers lookup, connection, encryption, request and answer together, because these sites don’t let a page see finer timing. The first load normally opens a new connection, unless one was still open from an earlier run. The second reuses it.',
+          )}
         </li>
         <li>
-          A device’s lookup is the time until fetching a made-up name under the site fails, including the browser’s own error
-          handling. The device can cache real names, so the router looks them up too. Sites that answer any name can’t be timed
-          this way.
+          {tr(
+            'A device’s lookup is the time until fetching a made-up name under the site fails, including the browser’s own error handling. The device can cache real names, so the router looks them up too. Sites that answer any name can’t be timed this way.',
+          )}
         </li>
         <li>
-          The bench can’t see the lookups of a device that uses its own DNS (a VPN, iCloud Private Relay, the browser’s secure
-          DNS).
+          {tr(
+            'The bench can’t see the lookups of a device that uses its own DNS (a VPN, iCloud Private Relay, the browser’s secure DNS).',
+          )}
         </li>
         <li>
           In each round, the router looks up a made-up name through dnsmasq, which passes it on
-          {upstream === 'dnsproxy' ? ' to encrypted DNS' : ''}, then another straight there. It then looks up the site itself
-          twice, the second time normally from dnsmasq’s cache. A lookup counts as cached when dnsmasq passed nothing on
-          meanwhile, so another device’s lookup at that moment can make a cached one count as passed on.
+          {upstream === 'dnsproxy' ? tr(' to encrypted DNS') : ''}
+          {tr(
+            ', then another straight there. It then looks up the site itself twice, the second time normally from dnsmasq’s cache. A lookup counts as cached when dnsmasq passed nothing on meanwhile, so another device’s lookup at that moment can make a cached one count as passed on.',
+          )}
         </li>
-        {ended && <li>The run ended early, so some sites have fewer figures.</li>}
+        {ended && <li>{tr('The run ended early, so some sites have fewer figures.')}</li>}
       </ul>
     </section>
   );

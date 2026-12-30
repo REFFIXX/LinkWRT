@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Settings supported by OpenWrt's glinet-panel-ui controller, presented in
 // LinkWRT. Keep the upstream UCI schema and its safe ranges explicit here.
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
@@ -18,22 +19,114 @@ export type PanelPageId =
 export type IdleMode = 'on' | 'blank';
 
 export const PANEL_PAGES: readonly { id: PanelPageId; label: string; help: string }[] = [
-  { id: 'traffic', label: 'Traffic', help: 'Live upload and download activity.' },
-  { id: 'weather', label: 'Weather', help: 'Current conditions and forecast for the coordinates below.' },
-  { id: 'wifi', label: 'Wi-Fi networks', help: 'Wireless network names and their status.' },
-  { id: 'wifitoggles', label: 'Wi-Fi switches', help: 'Lets anyone at the router turn wireless networks on or off.' },
-  { id: 'radio', label: 'Radios', help: 'Radio band and channel information.' },
-  { id: 'qrcodes', label: 'Wi-Fi QR codes', help: 'Shows QR codes that can reveal Wi-Fi passwords to people nearby.' },
+  {
+    id: 'traffic',
+    get label(): string {
+      return tr('Traffic');
+    },
+    get help(): string {
+      return tr('Live upload and download activity.');
+    },
+  },
+  {
+    id: 'weather',
+    get label(): string {
+      return tr('Weather');
+    },
+    get help(): string {
+      return tr('Current conditions and forecast for the coordinates below.');
+    },
+  },
+  {
+    id: 'wifi',
+    get label(): string {
+      return tr('Wi-Fi networks');
+    },
+    get help(): string {
+      return tr('Wireless network names and their status.');
+    },
+  },
+  {
+    id: 'wifitoggles',
+    get label(): string {
+      return tr('Wi-Fi switches');
+    },
+    get help(): string {
+      return tr('Lets anyone at the router turn wireless networks on or off.');
+    },
+  },
+  {
+    id: 'radio',
+    get label(): string {
+      return tr('Radios');
+    },
+    get help(): string {
+      return tr('Radio band and channel information.');
+    },
+  },
+  {
+    id: 'qrcodes',
+    get label(): string {
+      return tr('Wi-Fi QR codes');
+    },
+    get help(): string {
+      return tr('Shows QR codes that can reveal Wi-Fi passwords to people nearby.');
+    },
+  },
   {
     id: 'clients',
-    label: 'Connected devices',
-    help: 'Connected Wi-Fi devices, with names from DHCP. The panel shows this page only while the DHCP snoop service runs.',
+    get label(): string {
+      return tr('Connected devices');
+    },
+    get help(): string {
+      return tr(
+        'Connected Wi-Fi devices, with names from DHCP. The panel shows this page only while the DHCP snoop service runs.',
+      );
+    },
   },
-  { id: 'interfaces', label: 'Interfaces', help: 'Network interface addresses and link state.' },
-  { id: 'ports', label: 'Ethernet ports', help: 'Wired port link status and negotiated speed.' },
-  { id: 'system', label: 'System', help: 'Router load, memory, uptime, and temperature.' },
-  { id: 'brightness', label: 'Brightness', help: 'A touchscreen brightness control.' },
-  { id: 'reboot', label: 'Reboot', help: 'Lets anyone at the router restart it.' },
+  {
+    id: 'interfaces',
+    get label(): string {
+      return tr('Interfaces');
+    },
+    get help(): string {
+      return tr('Network interface addresses and link state.');
+    },
+  },
+  {
+    id: 'ports',
+    get label(): string {
+      return tr('Ethernet ports');
+    },
+    get help(): string {
+      return tr('Wired port link status and negotiated speed.');
+    },
+  },
+  {
+    id: 'system',
+    label: 'System',
+    get help(): string {
+      return tr('Router load, memory, uptime, and temperature.');
+    },
+  },
+  {
+    id: 'brightness',
+    get label(): string {
+      return tr('Brightness');
+    },
+    get help(): string {
+      return tr('A touchscreen brightness control.');
+    },
+  },
+  {
+    id: 'reboot',
+    get label(): string {
+      return tr('Reboot');
+    },
+    get help(): string {
+      return tr('Lets anyone at the router restart it.');
+    },
+  },
 ];
 
 /** The languages of /usr/share/milkflint/lcd/languages.json on the router. */
@@ -197,21 +290,21 @@ function coordinate(value: string, min: number, max: number): boolean {
 }
 
 export function validateLcd(form: LcdForm): string | undefined {
-  if (form.pages.length === 0) return 'Keep at least one touchscreen page turned on.';
+  if (form.pages.length === 0) return tr('Keep at least one touchscreen page turned on.');
   if (!Number.isInteger(form.brightness) || form.brightness < 10 || form.brightness > 100) {
-    return 'Brightness must be a whole number from 10 to 100%.';
+    return tr('Brightness must be a whole number from 10 to 100%.');
   }
   if (!Number.isInteger(form.autoLock) || form.autoLock < 1 || form.autoLock > 30) {
-    return 'Idle timer must be a whole number from 1 to 30 minutes.';
+    return tr('Idle timer must be a whole number from 1 to 30 minutes.');
   }
   if (!Number.isInteger(form.dwell) || form.dwell < 3 || form.dwell > 60) {
-    return 'Slideshow pause must be 3 to 60 seconds.';
+    return tr('Slideshow pause must be 3 to 60 seconds.');
   }
   if (!Number.isInteger(form.background) || form.background < 0 || form.background >= PANEL_BACKGROUNDS.length) {
-    return 'Choose a background from the list.';
+    return tr('Choose a background from the list.');
   }
   if (form.listOpacity !== null && (!Number.isInteger(form.listOpacity) || form.listOpacity < 0 || form.listOpacity > 100)) {
-    return 'List background opacity must be a whole number from 0 to 100%.';
+    return tr('List background opacity must be a whole number from 0 to 100%.');
   }
   if (form.pages.includes('weather')) {
     const latitudeSet = form.latitude.trim() !== '';
@@ -221,13 +314,13 @@ export function validateLcd(form: LcdForm): string | undefined {
       (latitudeSet && !coordinate(form.latitude, -90, 90)) ||
       (longitudeSet && !coordinate(form.longitude, -180, 180))
     ) {
-      return 'Weather needs a valid latitude (−90 to 90) and longitude (−180 to 180).';
+      return tr('Weather needs a valid latitude (−90 to 90) and longitude (−180 to 180).');
     }
   }
   if (form.pinEnabled && !form.pinIsSet && !/^\d{6}$/.test(form.pinValue)) {
-    return 'Enter a six-digit PIN to turn on the panel lock.';
+    return tr('Enter a six-digit PIN to turn on the panel lock.');
   }
-  if (form.pinValue !== '' && !/^\d{6}$/.test(form.pinValue)) return 'Use exactly six digits for the panel PIN.';
+  if (form.pinValue !== '' && !/^\d{6}$/.test(form.pinValue)) return tr('Use exactly six digits for the panel PIN.');
   return undefined;
 }
 

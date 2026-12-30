@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The routers of the network as a live picture: the main one in the middle, a solid line for a
 // cable and a dotted one for the air. A light runs along each link, and the ring around an access
 // point shows how well it is heard. Colours come from the theme, as in Live Traffic.
@@ -345,7 +346,7 @@ export function MeshMapView({
           viewBox={`0 0 ${String(at.width)} ${String(at.height)}`}
           className="mx-auto block h-auto w-full max-w-5xl select-none"
           role="group"
-          aria-label="Map of the routers in your network"
+          aria-label={tr('Map of the routers in your network')}
         >
           <defs>
             <radialGradient id={glow}>
@@ -363,7 +364,7 @@ export function MeshMapView({
               Internet
             </text>
             <text x={NET_R + 11} y={13} fontSize={10.5} fill={map.online ? 'var(--muted-foreground)' : 'var(--destructive)'}>
-              {map.online ? 'Connected' : 'No connection'}
+              {map.online ? tr('Connected') : tr('No connection')}
             </text>
           </g>
 

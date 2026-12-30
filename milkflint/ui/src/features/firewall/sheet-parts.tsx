@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the side sheets share (the Firewall and Port forwards pages', Smart
 // Queue's advanced one): the sheet's frame, labels that name the UCI option
 // a field sets, and the section as the file will hold it.
@@ -70,7 +71,7 @@ export function UciPreview({
           variant="ghost"
           size="icon"
           className="size-7"
-          aria-label="Copy"
+          aria-label={tr('Copy')}
           onClick={() => {
             copyText(lines.join('\n'));
             setCopied(true);

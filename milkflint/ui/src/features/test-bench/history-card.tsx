@@ -1,3 +1,4 @@
+import { tr, trNodes } from '@/lib/i18n';
 import { FileUpIcon, LoaderCircleIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { type ChangeEvent, type ReactElement, useRef, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
@@ -29,7 +30,7 @@ function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => vo
         size="icon"
         variant="ghost"
         className="size-8 text-muted-foreground"
-        aria-label="Delete the run"
+        aria-label={tr('Delete the run')}
         onClick={() => {
           setOpen(true);
         }}
@@ -39,10 +40,10 @@ function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => vo
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete this run?</DialogTitle>
+            <DialogTitle>{tr('Delete this run?')}</DialogTitle>
             <DialogDescription>
-              {run.plan ?? 'The run'} of {when(run.created_wall)} is deleted from the router for every device. Files you
-              downloaded stay.
+              {run.plan ?? tr('The run')} {tr('of')} {when(run.created_wall)}{' '}
+              {tr('is deleted from the router for every device. Files you downloaded stay.')}
             </DialogDescription>
           </DialogHeader>
           {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
@@ -54,7 +55,7 @@ function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => vo
                 setOpen(false);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               type="button"
@@ -75,7 +76,7 @@ function DeleteButton({ run, onDeleted }: { run: RunSummary; onDeleted: () => vo
                 );
               }}
             >
-              Delete
+              {tr('Delete')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -119,29 +120,31 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
   return (
     <Card>
       <CardHeading
-        title="Past runs"
-        description="The router keeps the last few runs until it restarts. Download a report to keep it."
+        title={tr('Past runs')}
+        description={tr('The router keeps the last few runs until it restarts. Download a report to keep it.')}
         action={
           <>
             <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
             <Button type="button" size="sm" variant="outline" onClick={() => input.current?.click()}>
-              <FileUpIcon /> Open a file
+              <FileUpIcon /> {tr('Open a file')}
             </Button>
           </>
         }
       />
       <CardContent className="flex flex-col gap-4">
-        {fileError !== undefined && <p className="text-sm text-destructive">Couldn’t open the file: {fileError}</p>}
+        {fileError !== undefined && (
+          <p className="text-sm text-destructive">{trNodes('Couldn’t open the file: {0}', fileError)}</p>
+        )}
         {runs === undefined ? (
           error !== undefined ? (
-            <p className="text-sm text-destructive">Couldn’t read the runs: {errorMessage(error)}</p>
+            <p className="text-sm text-destructive">{trNodes('Couldn’t read the runs: {0}', errorMessage(error))}</p>
           ) : (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LoaderCircleIcon className="size-4 animate-spin" /> Reading the runs…
+              <LoaderCircleIcon className="size-4 animate-spin" /> {tr('Reading the runs…')}
             </p>
           )
         ) : list.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No runs yet.</p>
+          <p className="text-sm text-muted-foreground">{tr('No runs yet.')}</p>
         ) : (
           <ul className="-mx-5 flex flex-col divide-y border-t">
             {list.map((r) => {
@@ -151,10 +154,10 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
                 <li key={r.id} className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5', shown && 'bg-muted/40')}>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                      {r.plan ?? 'Run'}
-                      {r.dry === true && <Badge variant="secondary">Rehearsal</Badge>}
-                      {on && <Badge variant="success">On now</Badge>}
-                      {!on && r.ended !== 'completed' && <Badge variant="warning">Ended early</Badge>}
+                      {r.plan ?? tr('Run')}
+                      {r.dry === true && <Badge variant="secondary">{tr('Rehearsal')}</Badge>}
+                      {on && <Badge variant="success">{tr('On now')}</Badge>}
+                      {!on && r.ended !== 'completed' && <Badge variant="warning">{tr('Ended early')}</Badge>}
                     </span>
                     <span className="text-xs break-words text-muted-foreground">
                       {when(r.created_wall)}
@@ -173,7 +176,7 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
                         setFile(undefined);
                       }}
                     >
-                      {shown ? 'Close' : 'Open'}
+                      {shown ? tr('Close') : tr('Open')}
                     </Button>
                     {admin && !on && (
                       <DeleteButton
@@ -194,19 +197,19 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
           (data !== undefined ? (
             <RunReport data={data} />
           ) : loadError !== undefined ? (
-            <p className="text-sm text-destructive">Couldn’t read the run: {loadError}</p>
+            <p className="text-sm text-destructive">{trNodes('Couldn’t read the run: {0}', loadError)}</p>
           ) : (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LoaderCircleIcon className="size-4 animate-spin" /> Reading the run…
+              <LoaderCircleIcon className="size-4 animate-spin" /> {tr('Reading the run…')}
             </p>
           ))}
         {file !== undefined && (
           <div className="flex flex-col gap-3">
             <div className="-mx-5 flex items-center justify-between gap-2 border-y bg-muted/40 px-5 py-2 text-sm">
               <span className="min-w-0 truncate">
-                <span className="font-medium">{file.data.meta.schedule.name ?? 'Run'}</span>{' '}
+                <span className="font-medium">{file.data.meta.schedule.name ?? tr('Run')}</span>{' '}
                 <span className="text-muted-foreground">
-                  of {when(file.data.meta.created_wall)}, from {file.name}
+                  {trNodes('of {0}, from {1}', when(file.data.meta.created_wall), file.name)}
                 </span>
               </span>
               <Button
@@ -214,7 +217,7 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
                 size="icon"
                 variant="ghost"
                 className="size-8"
-                aria-label="Close the file"
+                aria-label={tr('Close the file')}
                 onClick={() => {
                   setFile(undefined);
                 }}
@@ -224,7 +227,10 @@ export function HistoryCard({ reader }: { reader: RunReader }): ReactElement {
             </div>
             <RunReport
               data={file.data}
-              note={`From a file saved ${new Date(file.exported).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}. The checks use this browser’s thresholds.`}
+              note={tr(
+                'From a file saved {0}. The checks use this browser’s thresholds.',
+                new Date(file.exported).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }),
+              )}
             />
           </div>
         )}

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // OpenWrt's GL.iNet panel controller config and live DRM/service status.
 import { z } from 'zod';
 import { getConfig, type Section } from '@/lib/api/uci';
@@ -35,7 +36,7 @@ export async function loadLcd(): Promise<LcdData> {
 export async function setLcdMode(action: LcdPower): Promise<void> {
   const r = await call('milkflint.lcd', 'mode', { action }, modeResult);
   if (r.ok) return;
-  throw new Error('The panel did not change. The controller may not be installed.');
+  throw new Error(tr('The panel did not change. The controller may not be installed.'));
 }
 
 /** Restart the upstream DRM/touchscreen controller so it reloads its UCI settings. */
@@ -43,5 +44,5 @@ export async function reloadLcd(): Promise<void> {
   const r = await call('file', 'exec', { command: '/etc/init.d/glinet-panel-ui', params: ['restart'] }, execResult);
   if (r.code === 0) return;
   const said = (r.stderr ?? r.stdout ?? '').trim();
-  throw new Error(`Panel restart failed: ${said === '' ? `exit ${String(r.code)}` : said}`);
+  throw new Error(tr('Panel restart failed: {0}', said === '' ? tr('exit {0}', String(r.code)) : said));
 }

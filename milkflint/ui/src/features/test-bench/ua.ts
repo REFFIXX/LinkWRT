@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What kind of device and browser a member is, from its user agent string:
 // enough for a card ("Safari on iPhone") and a first name ("iPhone"), not a
 // fingerprint.
@@ -77,6 +78,6 @@ export function parseAgent(ua: string | null | undefined, touch = false): Agent 
 /** "Safari 26 on macOS", or what's known of it. */
 export function agentText(a: Agent): string {
   const b = a.browser === undefined ? undefined : a.version === undefined ? a.browser : `${a.browser} ${a.version}`;
-  if (b !== undefined && a.os !== undefined) return `${b} on ${a.os}`;
-  return b ?? a.os ?? 'Unknown browser';
+  if (b !== undefined && a.os !== undefined) return tr('{0} on {1}', b, a.os);
+  return b ?? a.os ?? tr('Unknown browser');
 }

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // A band's airtime policy settings as one small table, on the band's card
 // while its policy is on: how the shares of the devices held back are set
 // (goals by hand, or auto at a strength), then a row a link class, best
@@ -78,7 +79,12 @@ function autoExample(b: AirtimeBands, strength: AirtimeStrength, floor: number):
   const weak = Number(b.weak);
   const one = airtimeAutoShare(weak, full, strength, 1, floor);
   const three = airtimeAutoShare(weak, full, strength, 3, floor);
-  return `At ${rate(weak)} Mbit/s, a device gets ${pct(one)} beside one device with a good link that wants the air, ${pct(three)} beside three.`;
+  return tr(
+    'At {0} Mbit/s, a device gets {1} beside one device with a good link that wants the air, {2} beside three.',
+    rate(weak),
+    pct(one),
+    pct(three),
+  );
 }
 
 export function AirtimeBandsTable({
@@ -98,7 +104,7 @@ export function AirtimeBandsTable({
   const ask = useAsk();
   const defaults = airtimeBandDefaults(band);
   const strength = value.auto === 'manual' ? undefined : value.auto;
-  const title = strength === undefined ? 'Link classes and airtime goals' : 'Link classes';
+  const title = strength === undefined ? tr('Link classes and airtime goals') : tr('Link classes');
   // with auto the not-answering goal isn't shown, but no share goes under it: as saved, or its default
   const lost =
     /^\d+(\.\d+)?$/.test(value.goal_lost.trim()) && Number(value.goal_lost) >= 1 && Number(value.goal_lost) <= 100
@@ -121,7 +127,7 @@ export function AirtimeBandsTable({
       <Input
         id={`${idPrefix}-${key}`}
         aria-label={label}
-        title={`Default: ${defaults[key]}${unit === '%' ? '%' : ` ${unit}`}`}
+        title={tr('Default: {0}{1}', defaults[key], unit === '%' ? '%' : ` ${unit}`)}
         inputMode="decimal"
         className="h-8 w-12 px-1 text-center tabular @min-[24rem]:w-14 @min-[24rem]:px-1.5"
         value={value[key]}
@@ -149,17 +155,21 @@ export function AirtimeBandsTable({
             <AskButton about={title} open={ask.open} onToggle={ask.toggle} controls={ask.panelId} />
           </div>
           <AskPanel id={ask.panelId} open={ask.open}>
-            A device’s class depends on its useful rate. That is the rate the router sends to it at, times the share of its frames
-            that get through.{' '}
+            {tr(
+              'A device’s class depends on its useful rate. That is the rate the router sends to it at, times the share of its frames that get through.',
+            )}{' '}
             {strength === undefined ? (
               <>
-                A goal is the most airtime that class gets while a device with a good link is waiting. Alone, it gets all of it.
+                {tr(
+                  'A goal is the most airtime that class gets while a device with a good link is waiting. Alone, it gets all of it.',
+                )}
               </>
             ) : (
               <>
-                When held back, its share of the air goes {STRENGTH_WORDS[strength]}, against the devices that want the air then
-                (a good link counts as {rate(fullN)} Mbit/s), never under {rate(lost)}%. Its pacing is trimmed to what it’s
-                measured taking.
+                {tr('When held back, its share of the air goes')} {STRENGTH_WORDS[strength]}
+                {tr(', against the devices that want the air then (a good link counts as')} {rate(fullN)}{' '}
+                {tr('Mbit/s), never under')} {rate(lost)}
+                {tr('%. Its pacing is trimmed to what it’s measured taking.')}
               </>
             )}
             {example !== undefined && <p className="mt-1.5 tabular">{example}</p>}
@@ -174,12 +184,12 @@ export function AirtimeBandsTable({
             onChange(airtimeBandsReset(band, value));
           }}
         >
-          Reset
+          {tr('Reset')}
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <label htmlFor={`${idPrefix}-auto`} className="text-sm">
-          Shares
+          {tr('Shares')}
         </label>
         <Select
           value={value.auto}
@@ -204,15 +214,17 @@ export function AirtimeBandsTable({
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
               <th scope="col" className="py-1 pr-2 font-medium @min-[24rem]:pr-3">
-                Link
+                {tr('Link')}
               </th>
               <th scope="col" className="py-1 pr-2 font-medium @min-[24rem]:pr-3">
-                Useful rate<span className="@min-[24rem]:hidden">, Mbit/s</span>
+                {tr('Useful rate')}
+                <span className="@min-[24rem]:hidden">{tr(', Mbit/s')}</span>
               </th>
               {/* with auto, the shares are worked out: no column for them */}
               {strength === undefined && (
                 <th scope="col" className="py-1 font-medium">
-                  Airtime goal<span className="@min-[24rem]:hidden">, %</span>
+                  {tr('Airtime goal')}
+                  <span className="@min-[24rem]:hidden">, %</span>
                 </th>
               )}
             </tr>
@@ -239,18 +251,20 @@ export function AirtimeBandsTable({
                       {workedOut ? (
                         <span
                           className="text-xs whitespace-nowrap text-muted-foreground tabular"
-                          title="Set by the good-link rate and the strength. Below it, a device’s share beside one good link would be under four fifths of an even split"
+                          title={tr(
+                            'Set by the good-link rate and the strength. Below it, a device’s share beside one good link would be under four fifths of an even split',
+                          )}
                         >
-                          {autoPace === undefined ? '…' : `from ${rate(autoPace)} Mbit/s`}
+                          {autoPace === undefined ? '…' : tr('from {0} Mbit/s', rate(autoPace))}
                         </span>
                       ) : from !== undefined ? (
                         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          <span className="hidden text-xs text-muted-foreground @min-[24rem]:inline">from</span>
+                          <span className="hidden text-xs text-muted-foreground @min-[24rem]:inline">{tr('from')}</span>
                           {input(from, `${row.name} from, in Mbit/s`, 'Mbit/s')}
                         </span>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          {row.cls === 'weak' ? `under ${below} Mbit/s` : 'frames keep failing'}
+                          {row.cls === 'weak' ? tr('under {0} Mbit/s', below) : tr('frames keep failing')}
                         </span>
                       )}
                     </td>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The router's ports on the Internet page: role, the speed each is
 // built for, the link that is up now, and which port is the internet port.
 import { type ReactElement, useState } from 'react';
@@ -20,21 +21,35 @@ const QUESTION: Record<
   { title: (port: string) => string; body: (port: string, sqm: boolean, spare: boolean) => string; yes: string }
 > = {
   internet: {
-    title: (port) => `${port} becomes the internet port`,
+    title: (port) => tr('{0} becomes the internet port', port),
     body: (port, sqm, spare) =>
-      `${spare ? `Move the internet cable to ${port} right after this.` : 'This router has one LAN port. Right after this, let the two cables change places.'} The port it’s in now becomes a LAN port, so a cable left there connects your provider’s line to your home network. A provider VLAN${sqm ? ' and Smart Queue' : ''} and the MAC address your provider knows move along.${spare ? ` If this computer is on ${port}, plug it into another LAN port first.` : ''}`,
+      tr(
+        '{0} The port it’s in now becomes a LAN port, so a cable left there connects your provider’s line to your home network. A provider VLAN{1} and the MAC address your provider knows move along.{2}',
+        spare
+          ? tr('Move the internet cable to {0} right after this.', port)
+          : tr('This router has one LAN port. Right after this, let the two cables change places.'),
+        sqm ? tr(' and Smart Queue') : '',
+        spare ? tr(' If this computer is on {0}, plug it into another LAN port first.', port) : '',
+      ),
     yes: 'Use this port',
   },
   backup: {
-    title: (port) => `${port} becomes a second internet line`,
+    title: (port) => tr('{0} becomes a second internet line', port),
     body: (port) =>
-      `Plug your second modem or router into ${port}. When the main internet stops answering, the router moves to this line, and back when the main one works again. You can always open the second modem’s own page from your home network. If this computer is on ${port}, plug it into another LAN port first.`,
+      tr(
+        'Plug your second modem or router into {0}. When the main internet stops answering, the router moves to this line, and back when the main one works again. You can always open the second modem’s own page from your home network. If this computer is on {1}, plug it into another LAN port first.',
+        port,
+        port,
+      ),
     yes: 'Use as backup',
   },
   lan: {
-    title: (port) => `${port} becomes a LAN port again`,
+    title: (port) => tr('{0} becomes a LAN port again', port),
     body: (port) =>
-      `Unplug the second modem from ${port} first. Left there, it is connected to your home network. The router then has only its main internet line.`,
+      tr(
+        'Unplug the second modem from {0} first. Left there, it is connected to your home network. The router then has only its main internet line.',
+        port,
+      ),
     yes: 'Back to LAN',
   },
 };
@@ -63,27 +78,30 @@ export function InternetPorts({
   const [saving, setSaving] = useState(false);
   const second = interfaces?.find((i) => i.interface === SECOND);
   const text = chosen === undefined ? undefined : QUESTION[chosen.use];
-  const label = ports.find((port) => port.device === chosen?.device)?.label ?? 'This port';
+  const label = ports.find((port) => port.device === chosen?.device)?.label ?? tr('This port');
   // a small router has one LAN port: the two cables change places
   const spare = ports.some((p) => !p.wan && p.device !== chosen?.device && board.some((b) => b.device === p.device));
 
   return (
     <Card>
       <CardHeading
-        title="Ports"
-        description={`${numbered ? 'The numbers are those on the case. ' : ''}Any of these ports can be the internet port, or a second line that takes over when the internet fails.`}
+        title={tr('Ports')}
+        description={tr(
+          '{0}Any of these ports can be the internet port, or a second line that takes over when the internet fails.',
+          numbered ? tr('The numbers are those on the case. ') : '',
+        )}
       />
       <CardContent className="flex flex-col gap-4">
         {devices === undefined ? (
-          <p className="text-sm text-muted-foreground">Reading the ports…</p>
+          <p className="text-sm text-muted-foreground">{tr('Reading the ports…')}</p>
         ) : (
           <ul className="flex flex-col divide-y border-y">
             <li className="hidden py-2 text-xs text-muted-foreground sm:grid sm:grid-cols-[3rem_minmax(0,1.4fr)_6rem_9rem_minmax(0,1fr)_9rem] sm:gap-3">
               <span>Port</span>
               <span>Name</span>
-              <span>Role</span>
-              <span>Rated</span>
-              <span>Link</span>
+              <span>{tr('Role')}</span>
+              <span>{tr('Rated')}</span>
+              <span>{tr('Link')}</span>
               <span />
             </li>
             {ports.map((p) => {
@@ -110,21 +128,23 @@ export function InternetPorts({
                     </span>
                   </span>
                   <span className="text-sm text-muted-foreground">
-                    {p.wan ? 'Internet' : backup ? 'Backup' : 'LAN'}
+                    {p.wan ? 'Internet' : backup ? tr('Backup') : 'LAN'}
                     {backup && (
-                      <span className="block text-xs">{second.up ? 'Ready' : p.link ? 'No address yet' : 'No cable'}</span>
+                      <span className="block text-xs">
+                        {second.up ? tr('Ready') : p.link ? tr('No address yet') : tr('No cable')}
+                      </span>
                     )}
                   </span>
                   <span className="text-sm tabular">
-                    {p.maxMbit === undefined ? 'Speed not rated' : `Up to ${speedText(p.maxMbit)}`}
+                    {p.maxMbit === undefined ? tr('Speed not rated') : tr('Up to {0}', speedText(p.maxMbit))}
                   </span>
                   <span className={cn('text-sm tabular', wedged && 'text-foreground')}>
                     {!p.link
-                      ? 'No link'
+                      ? tr('No link')
                       : p.mbit === undefined
-                        ? 'Link, no speed'
+                        ? tr('Link, no speed')
                         : `${speedText(p.mbit)}${p.half ? ', half duplex' : ''}`}
-                    {wedged ? '. If it doesn’t work, turn the router off and on.' : ''}
+                    {wedged ? tr('. If it doesn’t work, turn the router off and on.') : ''}
                   </span>
                   {p.wan || !known ? (
                     <span />
@@ -139,7 +159,7 @@ export function InternetPorts({
                             ask('lan');
                           }}
                         >
-                          Back to LAN
+                          {tr('Back to LAN')}
                         </Button>
                       ) : (
                         <>
@@ -151,7 +171,7 @@ export function InternetPorts({
                               ask('internet');
                             }}
                           >
-                            Use as internet
+                            {tr('Use as internet')}
                           </Button>
                           {second === undefined && wan !== undefined && (
                             <Button
@@ -162,7 +182,7 @@ export function InternetPorts({
                                 ask('backup');
                               }}
                             >
-                              Use as backup
+                              {tr('Use as backup')}
                             </Button>
                           )}
                         </>
@@ -199,7 +219,7 @@ export function InternetPorts({
                 setError(undefined);
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </Button>
             <Button
               disabled={saving || chosen === undefined}
@@ -210,7 +230,7 @@ export function InternetPorts({
                 void onUsePort(chosen.device, chosen.use)
                   .then((ok) => {
                     if (ok) setChosen(undefined);
-                    else setError('The port was not changed. Check the status message above.');
+                    else setError(tr('The port was not changed. Check the status message above.'));
                   })
                   .catch((err: unknown) => {
                     setError(errorMessage(err));
@@ -220,7 +240,7 @@ export function InternetPorts({
                   });
               }}
             >
-              {saving ? 'Saving…' : text?.yes}
+              {saving ? tr('Saving…') : text?.yes}
             </Button>
           </DialogFooter>
         </DialogContent>

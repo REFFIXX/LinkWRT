@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // What the router does with a disk now, step by step, on the card of the disk.
 import { CheckIcon, CircleXIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -55,7 +56,7 @@ function StepList({ steps, at, stopped = false }: { steps: readonly Step[]; at: 
             )}
             <span>
               {STEPS[step][i < at ? 1 : 0]}
-              {now && stopped && ': stopped here'}
+              {now && stopped && tr(': stopped here')}
             </span>
           </li>
         );
@@ -92,13 +93,13 @@ function Progress({
       <Title>{title}</Title>
       <StepList {...list} />
       <p className="text-xs text-muted-foreground">
-        Time: {Math.floor(seconds / 60)} min {String(seconds % 60).padStart(2, '0')} s
+        {tr('Time:')} {Math.floor(seconds / 60)} min {String(seconds % 60).padStart(2, '0')} s
       </p>
       <Note tone="warning">
         <p>
-          <b>Do not disconnect the disk or turn off the router.</b>
+          <b>{tr('Do not disconnect the disk or turn off the router.')}</b>
         </p>
-        <p>You can close this page. The router continues.</p>
+        <p>{tr('You can close this page. The router continues.')}</p>
       </Note>
     </>
   );
@@ -116,14 +117,14 @@ export function ShareProgress({ name, job }: { name: string; job: ShareJob }): R
     };
   }, [job.startedAt]);
   const steps = ['check', ...(job.makesFolder ? (['folder'] as const) : []), 'share'] as const;
-  return <Progress title={`Setting up ${name}`} seconds={seconds} steps={steps} at={1} />;
+  return <Progress title={tr('Setting up {0}', name)} seconds={seconds} steps={steps} at={1} />;
 }
 
 export function FormatProgress({ name, format }: { name: string; format: FormatStatus }): ReactElement {
-  return <Progress title={`Formatting ${name}`} seconds={format.seconds} steps={format.steps} at={format.at} />;
+  return <Progress title={tr('Formatting {0}', name)} seconds={format.seconds} steps={format.steps} at={format.at} />;
 }
 
-const NOTHING_ERASED = <b>Nothing was erased.</b>;
+const NOTHING_ERASED = <b>{tr('Nothing was erased.')}</b>;
 
 /** Why a format stopped, and what that means for the files. */
 function failureOf(error: FormatStatus['error'], connected: boolean): [title: string, text: ReactNode] {
@@ -134,13 +135,26 @@ function failureOf(error: FormatStatus['error'], connected: boolean): [title: st
     return connected
       ? ['The router cannot open the disk', 'The format is complete, but the router could not connect the disk afterward.']
       : [removed, 'The work stopped before sharing started.'];
-  if (!connected) return [removed, <>{NOTHING_ERASED} The disk was disconnected before the work started.</>];
+  if (!connected)
+    return [
+      removed,
+      <>
+        {NOTHING_ERASED} {tr('The disk was disconnected before the work started.')}
+      </>,
+    ];
   return error === 'busy'
     ? [
         'A device is using this disk now',
-        <>{NOTHING_ERASED} Something still uses the disk, for example an open SSH session. Close it and try again.</>,
+        <>
+          {NOTHING_ERASED} {tr('Something still uses the disk, for example an open SSH session. Close it and try again.')}
+        </>,
       ]
-    : ['The format did not start', <>{NOTHING_ERASED} The disk changed before the work started.</>];
+    : [
+        'The format did not start',
+        <>
+          {NOTHING_ERASED} {tr('The disk changed before the work started.')}
+        </>,
+      ];
 }
 
 export function FormatFailure({
@@ -163,7 +177,7 @@ export function FormatFailure({
       <Title>{title}</Title>
       <Note tone="destructive">
         <p>{text}</p>
-        {!connected && <p>Connect it again to continue.</p>}
+        {!connected && <p>{tr('Connect it again to continue.')}</p>}
       </Note>
       <StepList steps={format.steps} at={format.at} stopped />
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
@@ -173,14 +187,14 @@ export function FormatFailure({
           {...(connected ? {} : { 'aria-describedby': 'usb-retry' })}
           onClick={onRetry}
         >
-          Try again
+          {tr('Try again')}
         </Button>
         <Button variant="outline" disabled={locked} onClick={onClose}>
-          Close
+          {tr('Close')}
         </Button>
         {!connected && (
           <span id="usb-retry" className="text-xs text-muted-foreground">
-            The disk is not connected.
+            {tr('The disk is not connected.')}
           </span>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -12,14 +13,15 @@ export function CountryList({ state }: { state: TrafficSnapshot['geoFetch'] }): 
   return (
     <div className="flex flex-col items-start gap-2 text-xs text-muted-foreground">
       <p>
-        The globe needs a list of which address is in which country. The free download is about 4 MB and takes 8 MB on the router.
-        After that, the router looks up every address itself.
+        {tr(
+          'The globe needs a list of which address is in which country. The free download is about 4 MB and takes 8 MB on the router. After that, the router looks up every address itself.',
+        )}
       </p>
       {!busy && state !== '' && (
         <p className="text-destructive">
           {state === 'room'
-            ? 'There is not enough room on the router for it.'
-            : 'The download did not work. Check the internet connection.'}
+            ? tr('There is not enough room on the router for it.')
+            : tr('The download did not work. Check the internet connection.')}
         </p>
       )}
       {error !== undefined && <p className="text-destructive">{error}</p>}
@@ -39,7 +41,8 @@ export function CountryList({ state }: { state: TrafficSnapshot['geoFetch'] }): 
             });
         }}
       >
-        {busy ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />} {busy ? 'Getting it…' : 'Get the country list'}
+        {busy ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}{' '}
+        {busy ? tr('Getting it…') : tr('Get the country list')}
       </Button>
     </div>
   );

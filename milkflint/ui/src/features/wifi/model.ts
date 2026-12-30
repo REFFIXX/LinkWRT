@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // The Wi-Fi settings both Wi-Fi pages edit, as one form per band: what's read
 // from the wireless config (and milkflint.wifi), what each choice may be, and
 // what a save writes. Networks & Radios (page.tsx) edits a band's network and
@@ -39,26 +40,37 @@ export const cipherOptions = [
     value: 'gcmp',
     label: 'GCMP',
     modes: ['sae-mixed', 'sae', 'psk2'],
-    warning: 'Devices without GCMP can’t join. Many don’t have it, older ones especially.',
+    get warning(): string {
+      return tr('Devices without GCMP can’t join. Many don’t have it, older ones especially.');
+    },
   },
   {
     value: 'ccmp256',
     label: 'CCMP-256',
     modes: ['sae-mixed', 'sae', 'psk2'],
-    warning: 'Few devices have CCMP-256. The rest can’t join.',
+    get warning(): string {
+      return tr('Few devices have CCMP-256. The rest can’t join.');
+    },
   },
   {
     value: 'gcmp256',
     label: 'GCMP-256',
     modes: ['sae-mixed', 'sae', 'psk2'],
-    warning: 'Few devices have GCMP-256. The rest can’t join.',
+    get warning(): string {
+      return tr('Few devices have GCMP-256. The rest can’t join.');
+    },
   },
   {
     value: 'tkip+ccmp',
-    label: 'TKIP and CCMP (AES)',
+    get label(): string {
+      return tr('TKIP and CCMP (AES)');
+    },
     modes: ['psk-mixed'],
-    warning:
-      'Devices that join with TKIP are held to 54 Mbit/s, and broadcasts to every device use TKIP too. TKIP is outdated. Use it only while a WPA-only device needs it.',
+    get warning(): string {
+      return tr(
+        'Devices that join with TKIP are held to 54 Mbit/s, and broadcasts to every device use TKIP too. TKIP is outdated. Use it only while a WPA-only device needs it.',
+      );
+    },
   },
 ] as const;
 
@@ -159,8 +171,8 @@ export function standardsFor(band: string, available: readonly { prefix: string 
           value: 'NOHT:',
           prefix: 'NOHT',
           requireMode: '',
-          label: `${legacy} only (legacy)`,
-          hint: 'Slow: only for devices from before 2009.',
+          label: tr('{0} only (legacy)', legacy),
+          hint: tr('Slow: only for devices from before 2009.'),
         },
       ];
     return list.slice(i).flatMap((oldest, k): Standards[] => {
@@ -176,12 +188,17 @@ export function standardsFor(band: string, available: readonly { prefix: string 
           value: `${top.prefix}:${requireMode}`,
           prefix: top.prefix,
           requireMode,
-          label: `${joins.length === 1 ? `${name(top)} only` : joins.map(name).join(' / ')} (Wi-Fi ${wifi.join(', ')}${older})`,
+          label: tr(
+            '{0} (Wi-Fi {1}{2})',
+            joins.length === 1 ? tr('{0} only', name(top)) : joins.map(name).join(' / '),
+            wifi.join(', '),
+            older,
+          ),
           hint: everyone
-            ? 'Every device can join, each at the newest standard it has.'
+            ? tr('Every device can join, each at the newest standard it has.')
             : joins.length === 1
-              ? `Only ${top.wifi} (802.11${top.name.toLowerCase()}) devices can join.`
-              : `Devices older than ${oldest.wifi} (802.11${oldest.name.toLowerCase()}) can’t join.`,
+              ? tr('Only {0} (802.11{1}) devices can join.', top.wifi, top.name.toLowerCase())
+              : tr('Devices older than {0} (802.11{1}) can’t join.', oldest.wifi, oldest.name.toLowerCase()),
         },
       ];
     });
@@ -439,13 +456,16 @@ export function radarCheckSeconds(f: RadioForm, o: Pick<RadioOptions, 'dfs' | 'c
 
 /** "about a minute", "about 10 minutes": how long a radar check keeps 5 GHz off */
 export function radarWait(seconds: number): string {
-  return seconds <= 60 ? 'about a minute' : `about ${String(Math.ceil(seconds / 60))} minutes`;
+  return seconds <= 60 ? tr('about a minute') : tr('about {0} minutes', String(Math.ceil(seconds / 60)));
 }
 
 /** What the save's result says when a radar check follows (0: nothing). */
 export function radarNote(seconds: number): string | undefined {
   if (seconds <= 0) return undefined;
-  return `The 5 GHz network goes off for ${radarWait(seconds)} while the router listens for radar on its channels; devices on it reconnect after that.`;
+  return tr(
+    'The 5 GHz network goes off for {0} while the router listens for radar on its channels; devices on it reconnect after that.',
+    radarWait(seconds),
+  );
 }
 
 /** The Multi-Link network's place among the bands in the warnings beside Save (see mloImpacts). */
@@ -798,42 +818,60 @@ export function impactLines(impacts: readonly Impact[], allOff = false): string[
     if (first === undefined) continue;
     const bands = list(group.map(radioLabel));
     const one = group.length === 1;
-    const thisOne = one ? 'this one too if it’s connected there' : 'this one too if it’s connected to one of them';
-    // only the bands on radar channels wait for a radar check
+    const thisOne = one ? tr('this one too if it’s connected there') : tr('this one too if it’s connected to one of them');
+    // Only the bands on radar channels wait for a radar check.
     const waiting = group.filter((g) => g.radarS > 0);
-    const radar =
-      waiting.length === 0
-        ? ''
-        : ` ${list(waiting.map((g) => (g.to === undefined ? radioLabel(g) : bandLabel(g.to))))} then ${waiting.length === 1 ? 'stays' : 'stay'} off for ${radarWait(Math.max(...waiting.map((g) => g.radarS)))} while the router listens for radar.`;
+    let radar = '';
+    if (waiting.length > 0) {
+      const checked = list(waiting.map((g) => (g.to === undefined ? radioLabel(g) : bandLabel(g.to))));
+      const wait = radarWait(Math.max(...waiting.map((g) => g.radarS)));
+      radar =
+        ' ' +
+        (waiting.length === 1
+          ? tr('{0} then stays off for {1} while the router listens for radar.', checked, wait)
+          : tr('{0} then stay off for {1} while the router listens for radar.', checked, wait));
+    }
+    const what = first.changed.filter((c) => c !== 'security').map((c) => (c === 'name' ? tr('name') : tr('password')));
     switch (first.kind) {
       case 'off':
         lines.push(
           allOff
-            ? 'Wi-Fi turns off on every band. Devices on it lose their connection, this one too if it’s on Wi-Fi. A cable still reaches the router.'
-            : `${bands} ${one ? 'turns' : 'turn'} off: ${one ? 'its' : 'their'} devices lose Wi-Fi, ${thisOne}.`,
+            ? tr(
+                'Wi-Fi turns off on every band. Devices on it lose their connection, this one too if it’s on Wi-Fi. A cable still reaches the router.',
+              )
+            : one
+              ? tr('{0} turns off: its devices lose Wi-Fi, {1}.', bands, thisOne)
+              : tr('{0} turn off: their devices lose Wi-Fi, {1}.', bands, thisOne),
         );
         break;
       case 'rejoin': {
-        const what = first.changed.filter((c) => c !== 'security');
         lines.push(
           what.length > 0
-            ? `Devices on ${bands} disconnect and must join again with the new ${what.join(' and ')}, ${thisOne}.${radar}`
-            : `Devices on ${bands} disconnect and reconnect with the new security, ${thisOne}; some may have to join again.${radar}`,
+            ? tr('Devices on {0} disconnect and must join again with the new {1}, {2}.{3}', bands, list(what), thisOne, radar)
+            : tr(
+                'Devices on {0} disconnect and reconnect with the new security, {1}; some may have to join again.{2}',
+                bands,
+                thisOne,
+                radar,
+              ),
         );
         break;
       }
       case 'band': {
-        const what = first.changed.filter((c) => c !== 'security');
+        const to = bandLabel(first.to ?? '');
+        const action = what.length > 0 ? tr('can join again with the new {0}', list(what)) : tr('reconnect');
         lines.push(
-          `${bands} ${one ? 'moves' : 'move'} to ${bandLabel(first.to ?? '')}: devices there drop, ${thisOne}. Those that have ${bandLabel(first.to ?? '')} ${
-            what.length > 0 ? `can join again with the new ${what.join(' and ')}` : 'reconnect'
-          }.${radar}`,
+          one
+            ? tr('{0} moves to {1}: devices there drop, {2}. Those that have {1} {3}.{4}', bands, to, thisOne, action, radar)
+            : tr('{0} move to {1}: devices there drop, {2}. Those that have {1} {3}.{4}', bands, to, thisOne, action, radar),
         );
         break;
       }
       case 'restart':
         lines.push(
-          `Saving restarts ${bands}: devices on ${one ? 'it' : 'them'} drop and reconnect by themselves, ${thisOne}.${radar}`,
+          one
+            ? tr('Saving restarts {0}: devices on it drop and reconnect by themselves, {1}.{2}', bands, thisOne, radar)
+            : tr('Saving restarts {0}: devices on them drop and reconnect by themselves, {1}.{2}', bands, thisOne, radar),
         );
         break;
     }

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Format a disk: what goes away, what stays, and how the disk will be used.
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -19,8 +20,8 @@ export interface FormatRequest extends Record<string, unknown> {
 
 const TITLES = {
   blank: (name: string) => `Format ${name}`,
-  again: (name: string) => `Format ${name} again?`,
-  erase: (name: string) => `Erase and format ${name}?`,
+  again: (name: string) => tr('Format {0} again?', name),
+  erase: (name: string) => tr('Erase and format {0}?', name),
 };
 
 export function FormatDialog({
@@ -63,7 +64,7 @@ export function FormatDialog({
   const shown = tried ? mistakes : {};
   /** Two disks can have the same name. */
   const otherName = (other: UsbDisk): string =>
-    diskName(other) === name && other.serial !== '' ? `${name} with serial ${lastFour(other.serial)}` : diskName(other);
+    diskName(other) === name && other.serial !== '' ? tr('{0} with serial {1}', name, lastFour(other.serial)) : diskName(other);
 
   const submit = async (): Promise<void> => {
     setTried(true);
@@ -117,19 +118,21 @@ export function FormatDialog({
           <p>The disk is empty, so nothing is lost.</p>
         )}
         <fieldset className="grid gap-2.5">
-          <legend className="mb-2.5 font-medium">How will you use this disk?</legend>
+          <legend className="mb-2.5 font-medium">{tr('How will you use this disk?')}</legend>
           <RadioCard
             name="usb-format-fs"
-            title="Keep it connected to the router"
+            title={tr('Keep it connected to the router')}
             tags={
               <>
                 <FormatTag>ext4</FormatTag>{' '}
                 <span className="rounded-full bg-success-subtle px-[9px] py-0.5 text-xs whitespace-nowrap text-success">
-                  Recommended
+                  {tr('Recommended')}
                 </span>
               </>
             }
-            text="Best for sharing at home and for backups. All your computers can use it over the network. A Windows PC or a Mac cannot read it when you connect it directly."
+            text={tr(
+              'Best for sharing at home and for backups. All your computers can use it over the network. A Windows PC or a Mac cannot read it when you connect it directly.',
+            )}
             checked={fs === 'ext4'}
             onChoose={() => {
               setFs('ext4');
@@ -137,10 +140,12 @@ export function FormatDialog({
           />
           <RadioCard
             name="usb-format-fs"
-            title="Move it between the router and a computer"
+            title={tr('Move it between the router and a computer')}
             tags={<FormatTag>exFAT</FormatTag>}
             // Backups on exFAT are off in "Add a share".
-            text="Opens directly on Windows and Mac, and also works over the network. Backups need the ext4 format. A power cut can damage files more easily, so always eject it first."
+            text={tr(
+              'Opens directly on Windows and Mac, and also works over the network. Backups need the ext4 format. A power cut can damage files more easily, so always eject it first.',
+            )}
             checked={fs === 'exfat'}
             onChoose={() => {
               setFs('exfat');
@@ -149,8 +154,8 @@ export function FormatDialog({
         </fieldset>
         <TextField
           id="usb-format-label"
-          label="Name of the disk"
-          hint="Up to 11 letters, numbers or dashes."
+          label={tr('Name of the disk')}
+          hint={tr('Up to 11 letters, numbers or dashes.')}
           error={shown.label}
           value={label}
           onValue={setLabel}
@@ -168,7 +173,8 @@ export function FormatDialog({
                 }}
               />
               <span>
-                I want to erase the <b>{name}</b>, not the {others.map(otherName).join(', ')}.
+                I want to erase the <b>{name}</b>
+                {tr(', not the')} {others.map(otherName).join(', ')}.
               </span>
             </label>
             {shown.sure !== undefined && <Mistake>{shown.sure}</Mistake>}
@@ -179,10 +185,10 @@ export function FormatDialog({
             id="usb-format-word"
             label={
               <>
-                Type <b>erase</b> to confirm
+                {tr('Type')} <b>erase</b> {tr('to confirm')}
               </>
             }
-            hint="Nothing changes on the disk before you press the button."
+            hint={tr('Nothing changes on the disk before you press the button.')}
             error={shown.word}
             value={word}
             onValue={setWord}
@@ -201,7 +207,7 @@ export function FormatDialog({
         <TechnicalDetails lines={technical(disk.name, fs, label)} />
         <Actions>
           <Button type="button" variant="outline" disabled={sending} onClick={onClose}>
-            Cancel
+            {tr('Cancel')}
           </Button>
           <Button
             type="submit"
@@ -209,7 +215,7 @@ export function FormatDialog({
             className="border border-transparent"
             disabled={!connected || sending}
           >
-            {erase ? 'Erase and format' : 'Format'}
+            {erase ? tr('Erase and format') : 'Format'}
           </Button>
         </Actions>
       </form>
@@ -290,13 +296,15 @@ function Loss({
           <b>This deletes everything on the disk{lost.length > 0 ? ':' : '.'}</b>
         </p>
         {lost.length > 0 && <Facts rows={lost} tight />}
-        {conditionOf(disk) === 'unknown' && <p>The router cannot open it, so it cannot show you what is on it.</p>}
-        {shares.some((share) => share.type === 'tm') && <p>This disk has a Time Machine share. Its backups will be deleted.</p>}
+        {conditionOf(disk) === 'unknown' && <p>{tr('The router cannot open it, so it cannot show you what is on it.')}</p>}
+        {shares.some((share) => share.type === 'tm') && (
+          <p>{tr('This disk has a Time Machine share. Its backups will be deleted.')}</p>
+        )}
       </Note>
       {shares.length > 0 && stays.length > 0 && (
         <div className="grid gap-1.5">
           <p>
-            <b>This stays:</b>
+            <b>{tr('This stays:')}</b>
           </p>
           <Facts rows={stays} tight />
         </div>

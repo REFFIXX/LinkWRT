@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Spatial reuse (802.11ax OBSS PD): sending while another network is heard only
 // weakly, rather than waiting for it. The radio's own part is the Wi-Fi
 // driver's mode (milkflint.wifi.spr_<band>, features/wifi/bin/wifi-spr); what
@@ -35,15 +36,15 @@ export function sprModes(driverHasModes: boolean): SprMode[] {
 export function sprHint(mode: SprMode | 'custom'): string {
   switch (mode) {
     case 'auto':
-      return 'The radio’s firmware decides for itself; devices are told not to.';
+      return tr('The radio’s firmware decides for itself; devices are told not to.');
     case 'devices':
-      return 'The radio’s firmware decides for itself; Wi-Fi 6 devices that can may do it too, up to the threshold.';
+      return tr('The radio’s firmware decides for itself; Wi-Fi 6 devices that can may do it too, up to the threshold.');
     case 'fixed':
-      return 'The radio uses the threshold instead of deciding for itself, and Wi-Fi 6 devices that can may too.';
+      return tr('The radio uses the threshold instead of deciding for itself, and Wi-Fi 6 devices that can may too.');
     case 'off':
-      return 'Neither the radio nor its devices do it.';
+      return tr('Neither the radio nor its devices do it.');
     case 'custom':
-      return 'Set some other way (he_spr_sr_control), and left as it is.';
+      return tr('Set some other way (he_spr_sr_control), and left as it is.');
   }
 }
 
@@ -101,12 +102,12 @@ export function sprNow(
         : now.offset === null
           ? 'allowed'
           : `allowed up to ${String(PD_MIN_DBM + now.offset)} dBm`;
-  return `In use now: radio ${radio}, devices ${devices}.`;
+  return tr('In use now: radio {0}, devices {1}.', radio, devices);
 }
 
 /** "-72 dBm", with what each end of the choices means */
 export function sprThresholdLabel(dbm: number): string {
   const note =
-    dbm === SPR_THRESHOLDS[0] ? ' (cautious)' : dbm === SPR_THRESHOLDS[SPR_THRESHOLDS.length - 1] ? ' (most reuse)' : '';
+    dbm === SPR_THRESHOLDS[0] ? ' (cautious)' : dbm === SPR_THRESHOLDS[SPR_THRESHOLDS.length - 1] ? tr(' (most reuse)') : '';
   return `${String(dbm)} dBm${note}`;
 }
