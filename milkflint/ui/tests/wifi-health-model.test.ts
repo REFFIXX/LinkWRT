@@ -96,3 +96,12 @@ test('a strong signal is strong, also at the edge of what the grades take', () =
   assert.equal(classifyClientLink(-37, -81).grade, 'strong');
   assert.equal(classifyClientLink(-71, -92).grade, 'weak');
 });
+
+test('a report of roaming is distinct from a request to change access points', () => {
+  const reassociated = explainWifiEvent('hostapd: STA 02:00:00:00:01:02 reassociated');
+  assert.equal(reassociated.kind, 'roaming');
+  assert.equal(reassociated.title, 'Wi-Fi reassociation');
+  assert.equal(explainWifiEvent('hostapd: STA 02:00:00:00:01:02 roamed').kind, 'roaming');
+  assert.equal(explainWifiEvent('usteer: station 02:00:00:00:01:02 signal -71').kind, 'other');
+  assert.equal(explainWifiEvent('usteer: steering station 02:00:00:00:01:02 to AP').kind, 'steering');
+});

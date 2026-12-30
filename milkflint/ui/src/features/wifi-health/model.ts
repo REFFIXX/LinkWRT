@@ -187,9 +187,10 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     };
   }
 
-  // usteer also logs its start, and each device that leaves
-  const aboutUsteer = mac === undefined || /disconnected from node/i.test(raw);
-  if (/BSS-TM|WNM.*REQ/i.test(raw) || (/steer|roam/i.test(raw) && !aboutUsteer)) {
+  // usteer also reports routine logins, departures and changes to its own state.
+  // A move requested by the access point is separate from the client's roam.
+  const steering = mac !== undefined && /\b(?:steering|steer(?:ed)?|roaming station)\b/i.test(raw);
+  if (/BSS-TM|WNM.*REQ/i.test(raw) || steering) {
     const rejected = /reject|refuse|status=[1-9]/i.test(raw);
     return {
       kind: 'steering',
@@ -214,15 +215,18 @@ export function explainWifiEvent(raw: string, source = 'syslog'): ExplainedWifiE
     };
   }
 
-  if (/FT-|auth_alg=ft\b|fast transition|roamed|reassociated/i.test(raw)) {
+  const fast = /\bFT-|\bauth_alg=ft\b|fast transition/i.test(raw);
+  if (fast || /\broamed\b|\breassociated\b/i.test(raw)) {
     const failed = /fail|timeout/i.test(raw);
     return {
       kind: 'roaming',
       mac,
-      title: failed ? 'Roaming attempt failed' : 'Fast Transition (802.11r) roam',
+      title: failed ? 'Roaming attempt failed' : fast ? 'Fast Transition (802.11r) roam' : 'Wi-Fi reassociation',
       explanation: failed
         ? `${who} tried to roam or sign in again but did not finish.`
-        : `${who} roamed using 802.11r Fast Transition without a full reconnect.`,
+        : fast
+          ? `${who} roamed using 802.11r Fast Transition without a full reconnect.`
+          : `${who} joined an access point again.`,
       raw,
       source,
     };
@@ -304,8 +308,8 @@ export function summarizeWifiHealth({
   if (!wpadFull) {
     findings.push({
       severity: 'warning',
-      title: 'Full wpad not detected',
-      detail: '802.11k/r/v roaming needs wpad-mbedtls.',
+      title: 'Fast roaming is unavailable',
+      detail: 'The installed Wi-Fi service does not report Fast Transition (802.11r) support.',
     });
   }
 

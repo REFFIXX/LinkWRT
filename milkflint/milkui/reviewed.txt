@@ -68,9 +68,9 @@ vpn/hotplug.d/iface/10-milkflint-vpn-line                      20335cadab85  doe
 vpn/hotplug.d/iface/35-milkflint-vpn                           b82fe5dec8a3  follows changes of inside networks only while the VPN DNS of the page is on
 vpn/nftables.d/chain-pre/input/35-milkflint-vpn-dns.nft        8b573deadda6  only lets in what our own redirect sent there
 watch/init                                                     79cc96c00913  reads only; no firmware news
-wifi/init                                                      2861b5f30e29  off (first-start)
+wifi/init                                                      e7bfba92fb18  Keeps the no-radio guard. Only explicit Wi-Fi overrides and their removal run a capability-checked setter.
 wifi/uci-defaults                                              8a38847a3fa8  not packed; it changes Wi-Fi
-wifi/hotplug.d/ieee80211/35-milkflint-muru-flags               44a7be8d4a0e  does nothing without a choice of the page
+wifi/hotplug.d/ieee80211/35-milkflint-muru-flags               545b09d50d7c  Runs only on radio addition with a saved override. Waits for that driver control and checks the band before writing.
 wifi-guest/uci-defaults                                        fe41db486290  not packed; it changes networks
 wifi-roaming/uci-defaults                                      625e0c5282d2  not packed; it changes usteer
 wifi-uplink/init                                               15d8e765e73c  does nothing until the page has joined a network

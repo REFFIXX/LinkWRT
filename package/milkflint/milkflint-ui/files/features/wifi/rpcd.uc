@@ -4,7 +4,7 @@
 // beamforming its access points run with.
 'use strict';
 
-import { lsdir, open, popen, readfile, realpath } from 'fs';
+import { access, lsdir, open, popen, readfile, realpath } from 'fs';
 import { cursor } from 'uci';
 
 // Linux's regulatory database (wireless-regdb, the rules the kernel
@@ -185,6 +185,21 @@ function hostapd_state(target) {
 	return { running: false, conf: null };
 }
 
+// Check the same control and band mapping as the live setters. On
+// drivers without these extra files avoid starting any helper processes.
+function driver_control(phy, control) {
+	const path = `/sys/kernel/debug/ieee80211/${phy}/mt76/${control}`;
+	if (!match(phy, /^[A-Za-z0-9_.-]+$/s) || !access(path, 'w'))
+		return null;
+	const check = popen(`/usr/libexec/milkflint/wifi-driver-band ${phy} ${control}`);
+	if (!check)
+		return null;
+	const band = trim(check.read('line') ?? '');
+	if (check.close() != 0)
+		return null;
+	return length(band) ? readfile(path) : null;
+}
+
 // Spatial reuse on a phy now: the driver's mode (auto, fixed, off; null with a
 // driver that has no such setting), and from hostapd's config, while an access
 // point of this phy is up, what its beacons tell devices: he_spr_sr_control (1:
@@ -199,7 +214,7 @@ function spatial_reuse(target) {
 		const m = match(conf, regexp(`(^|\n)${name}=([0-9]+)`));
 		return m ? +m[2] : null;
 	};
-	const mode = trim(readfile(`/sys/kernel/debug/ieee80211/${phy}/mt76/spatial_reuse`) ?? '');
+	const mode = trim(driver_control(phy, 'spatial_reuse') ?? '');
 	return {
 		running,
 		mode: length(mode) ? mode : null,
@@ -213,7 +228,7 @@ function spatial_reuse(target) {
 function muru(target) {
 	const phy = target.phy;
 	const running = hostapd_state(target).running;
-	const text = readfile(`/sys/kernel/debug/ieee80211/${phy}/mt76/muru`);
+	const text = driver_control(phy, 'muru');
 	if (text == null)
 		return { running, supported: false, ofdma_dl: null, ofdma_ul: null, mimo_dl: null, mimo_ul: null };
 	const flags = { ofdma_dl: null, ofdma_ul: null, mimo_dl: null, mimo_ul: null };
@@ -237,7 +252,7 @@ function twt(target) {
 	const conf = st.conf ?? '';
 	const base = `/sys/kernel/debug/ieee80211/${phy}`;
 	const offered = running && !!match(conf, /(^|\n)ieee80211ax=1/) && !match(conf, /(^|\n)he_twt_responder=0/);
-	const policy_text = readfile(`${base}/mt76/twt_policy`);
+	const policy_text = driver_control(phy, 'twt_policy');
 	const capable = [];
 	let stations = 0;
 	// Scope netdev inspection to the queried radio on multi-radio phys (e.g. MT7996 phy0).
@@ -289,7 +304,8 @@ function twt(target) {
 		else if (index(line, 'flow ') == 0)
 			push(agreements, fields);
 	}
-	return { running, offered, supported: true, policy, counters, agreements, capable, stations };
+	return { running, offered, supported: true, policy, counters, agreements, capable, stations,
+		can_end: access(`${base}/mt76/twt_teardown`, 'w') == true };
 }
 
 // hostapd's config for a radio (/var/run/hostapd-<phy>.<radio>.conf on
@@ -512,9 +528,13 @@ return {
 				const phy = phy_of(dev);
 				if (phy == null)
 					return { error: 'no such radio' };
+				if (driver_control(phy, 'twt_policy') == null)
+					return { error: 'TWT controls unavailable' };
+				if (!access(`/sys/kernel/debug/ieee80211/${phy}/mt76/twt_teardown`, 'w'))
+					return { error: 'The driver cannot end TWT agreements.' };
 				const f = open(`/sys/kernel/debug/ieee80211/${phy}/mt76/twt_teardown`, 'w');
 				if (!f)
-					return { error: 'this driver has no such thing' };
+					return { error: 'The driver cannot end TWT agreements.' };
 				const ok = f.write(`${mac} ${flow}\n`);
 				f.close();
 				return ok == null ? { error: 'no such agreement' } : { ok: true };

@@ -266,16 +266,16 @@ export function WifiHealthPage(): ReactElement {
                   <CardContent className="flex flex-col divide-y border-t">
                     <Field
                       id="wh-wpad"
-                      label="802.11k/r/v daemon (wpad)"
+                      label="Fast Transition (802.11r)"
                       {...explain(
-                        'Full wpad-mbedtls provides Fast Transition (802.11r), neighbor reports (802.11k), and BSS transition (802.11v).',
+                        'Checks whether the installed hostapd build supports fast roaming. Each network has its own setting.',
                         [],
                       )}
                       status={
                         data.backend.wpad_full ? (
-                          <Badge variant="success">Full wpad ready</Badge>
+                          <Badge variant="success">Supported</Badge>
                         ) : (
-                          <Badge variant="warning">Missing</Badge>
+                          <Badge variant="warning">Unavailable</Badge>
                         )
                       }
                     >

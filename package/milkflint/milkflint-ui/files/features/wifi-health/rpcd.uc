@@ -147,7 +147,8 @@ return {
 
 				const events = read_events();
 				return {
-					wpad_full: access('/usr/sbin/wpad', 'x') == true,
+					// Check the feature, since smaller wpad packages use the same path.
+					wpad_full: system('/usr/sbin/hostapd -v11r >/dev/null 2>&1') == 0,
 					usteer_installed: access('/sbin/usteerd', 'x') == true || access('/etc/init.d/usteer', 'x') == true,
 					usteer_running,
 					ifaces: wireless_ifaces(),

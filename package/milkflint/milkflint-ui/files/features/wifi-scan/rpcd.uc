@@ -8,11 +8,9 @@
 'use strict';
 
 import { mkdir, readfile, rename, writefile } from 'fs';
+import { scan_state, scan_busy, nearby_busy } from '/usr/libexec/milkflint/radar-scan-state.uc';
 
 const STATE = '/tmp/milkflint/wifi-scan.json';
-// a scan that hasn't finished by then died (wifi-scan allows ~90 s for three
-// sequential bands plus busy retries)
-const STALE_S = 120;
 
 function state() {
 	try {
@@ -23,21 +21,14 @@ function state() {
 	}
 }
 
+function save_state(s) {
+	const text = sprintf('%J', s);
+	return writefile(`${STATE}.tmp`, text) == length(text) && rename(`${STATE}.tmp`, STATE);
+}
+
 function now_ms() {
 	const t = clock(true);
 	return t[0] * 1000 + int(t[1] / 1000000);
-}
-
-function alive(pid) {
-	return type(pid) == 'int' && pid > 0 && index(readfile(`/proc/${pid}/cmdline`) ?? '', 'wifi-scan') >= 0;
-}
-
-function running(s) {
-	if (s?.state != 'running')
-		return false;
-	if (type(s.pid) == 'int' && s.pid > 0 && !alive(s.pid))
-		return false;
-	return time() - (s.started ?? 0) < STALE_S;
 }
 
 function valid_iface(name) {
@@ -64,38 +55,23 @@ return {
 						push(unique, name);
 				}
 				const prev = state();
-				if (running(prev))
+				if (nearby_busy(prev))
 					return { error: 'busy' };
 				// Radar scan takes the 5 GHz radio down into monitor mode; do
 				// not start a nearby scan on the same wiphy until it finishes.
-				try {
-					const radar = json(readfile('/tmp/milkflint/radar-scan.json') ?? 'null');
-					const radar_alive = type(radar?.pid) == 'int' && radar.pid > 0 &&
-						index(readfile(`/proc/${radar.pid}/cmdline`) ?? '', 'radar-scan') >= 0;
-					const radar_starting = radar?.state == 'starting' &&
-						(time() - (radar.started ?? 0)) < 15;
-					if (radar_starting || ((radar?.state == 'starting' || radar?.state == 'running') && radar_alive))
-						return { error: 'radar-busy' };
-				}
-				catch (e) {}
+				if (scan_busy(scan_state()))
+					return { error: 'radar-busy' };
 				const started = time();
 				const started_ms = now_ms();
 				const seq = (type(prev?.seq) == 'int' ? prev.seq : 0) + 1;
 				mkdir('/tmp/milkflint');
-				writefile(`${STATE}.tmp`, sprintf('%J', { state: 'running', started, started_ms, seq, ifaces: unique }));
-				rename(`${STATE}.tmp`, STATE);
+				const pending = { state: 'running', started, started_ms, seq, ifaces: unique };
+				if (!save_state(pending))
+					return { error: 'could not save Wi-Fi scan request' };
 				const rc = system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/wifi-scan', '--', ...unique ]);
 				if (rc != 0) {
-					writefile(`${STATE}.tmp`, sprintf('%J', {
-						state: 'failed',
-						started,
-						started_ms,
-						seq,
-						finished: time(),
-						ifaces: unique,
-						error: `could not start wifi scan (status ${rc})`
-					}));
-					rename(`${STATE}.tmp`, STATE);
+					save_state({ ...pending, state: 'failed', finished: time(),
+						error: `could not start wifi scan (status ${rc})` });
 					return { error: 'could not start wifi scan' };
 				}
 				return { started: true };
@@ -105,7 +81,7 @@ return {
 		results: {
 			call: function() {
 				const s = state() ?? { state: 'none' };
-				if (s.state == 'running' && !running(s))
+				if (s.state == 'running' && !nearby_busy(s))
 					s.state = 'failed';
 				s.now = time();
 				return s;

@@ -1,21 +1,28 @@
-# LinkWRT: a radio's multi-user (OFDMA / MU-MIMO) flags
-# (milkflint.wifi.muru_<band>_*, the Wi-Fi driver page) for the Wi-Fi driver,
-# on every radio as it appears: at boot, or when the driver loads again.
-# Nothing to do with none set: the driver starts with downlink on and uplink
-# off. Installed as /etc/hotplug.d/ieee80211/35-milkflint-muru-flags;
-# hotplug-call sources it, so it returns rather than exits.
-
+# A driver reload loses its per-phy controls. Only reapply configured
+# overrides. Do not block hotplug while waiting for debugfs to appear.
 [ "$ACTION" = add ] || return 0
-uci -q show milkflint.wifi | grep -q '\.muru_' || return 0
+uci -q show milkflint.wifi | grep -Eq '\.(spr|twt|muru)_' || return 0
 
 (
 	phy=${DEVICENAME:-${DEVPATH##*/}}
-	f=/sys/kernel/debug/ieee80211/$phy/mt76/muru
-	# the driver adds its debugfs files after the radio is registered
-	i=0
-	while [ ! -w "$f" ] && [ $i -lt 20 ]; do
-		sleep 1
-		i=$((i + 1))
+	dir=/sys/kernel/debug/ieee80211/$phy/mt76
+	for setting in spr twt muru; do
+		uci -q show milkflint.wifi | grep -q "\.${setting}_" || continue
+		case "$setting" in
+			spr) control=spatial_reuse ;;
+			twt) control=twt_policy ;;
+			muru) control=muru ;;
+		esac
+		(
+			i=0
+			while [ ! -w "$dir/$control" ] && [ "$i" -lt 20 ]; do
+				sleep 1
+				i=$((i + 1))
+			done
+			[ -w "$dir/$control" ] || exit 0
+			uci -q show milkflint.wifi | grep -q "\.${setting}_" || exit 0
+			/usr/libexec/milkflint/wifi-"$setting" "$phy"
+		) &
 	done
-	/usr/libexec/milkflint/wifi-muru "$phy"
+	wait
 ) > /dev/null 2>&1 &

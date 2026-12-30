@@ -20,8 +20,22 @@ case "$DEADLINE" in
 	''|*[!0-9]*) DEADLINE=0 ;;
 esac
 
+WATCH=/tmp/milkflint/radar-scan-watchdog
+# A delayed watchdog must not claim a later scan.
+[ "$(jsonfilter -i "$STATE" -e @.pid 2>/dev/null)" = "$PID" ] || exit 1
+echo "$PID $$" > "$WATCH" || exit 1
+
 finished() {
-	[ "$(jsonfilter -i "$STATE" -e @.state 2> /dev/null)" = done ]
+	local owner
+	[ ! -s "$WATCH" ] || [ "$(cat "$WATCH")" = "$PID $$" ] || return 0
+	owner=$(jsonfilter -i "$STATE" -e @.pid 2>/dev/null)
+	[ -n "$owner" ] && [ "$owner" != "$PID" ] && return 0
+	[ "$(jsonfilter -i "$STATE" -e @.state 2>/dev/null)" = done ]
+}
+
+worker_alive() {
+	[ -r "/proc/$PID/cmdline" ] &&
+		tr '\000' '\n' <"/proc/$PID/cmdline" | grep -Fxq '/usr/libexec/milkflint/radar-scan'
 }
 
 ap_5g_up() {
@@ -45,12 +59,17 @@ while sleep 5; do
 		''|*[!0-9]*) ;;
 		*) [ "$CUR_DEADLINE" -gt "$DEADLINE" ] && DEADLINE="$CUR_DEADLINE" ;;
 	esac
-	kill -0 "$PID" 2> /dev/null && [ "$(date +%s)" -lt "$DEADLINE" ] && continue
-	kill "$PID" 2> /dev/null
-	sleep 2
-	finished && exit 0
-	kill -9 "$PID" 2> /dev/null
-	sleep 1
+	worker_alive && [ "$(date +%s)" -lt "$DEADLINE" ] && continue
+	if worker_alive; then
+		kill "$PID" 2>/dev/null
+		sleep 2
+		finished && exit 0
+		if worker_alive; then
+			kill -9 "$PID" 2>/dev/null
+			sleep 1
+			finished && exit 0
+		fi
+	fi
 	finished && exit 0
 	ip link set radarscan0 down 2> /dev/null
 	iw dev radarscan0 del 2> /dev/null
@@ -74,32 +93,29 @@ while sleep 5; do
 		ap_5g_up && RESTORED=1
 		[ "$RESTORED" -eq 1 ] && NOTE="back on" || NOTE="still down"
 	fi
+	finished && exit 0
 	rm -f "$STOP"
 	logger -t radar-scan "radarscan0: DFS-SCAN-END result=stopped reason=watchdog"
 	logger -t radar-scan "radar scan ended by its watchdog: ${RADIO:-radio} $NOTE"
 	ucode -e "
-		import { readfile, rename, unlink, writefile } from 'fs';
-		let s = {};
-		try {
-			s = json(readfile('$STATE') ?? '{}') ?? {};
-		}
-		catch (e) {
-			s = {};
-		}
-		if (type(s) != 'object')
-			s = {};
+		import { scan_state, save_scan } from '/usr/libexec/milkflint/radar-scan-state.uc';
+		let s = scan_state();
+		if (s?.pid != $PID || s?.state == 'done')
+			exit(0);
 		s.state = 'done';
 		s.ended = time();
 		s.restored = $RESTORED == 1;
 		s.error = s.restored
 			? 'the scan stopped unexpectedly, and its watchdog brought 5 GHz back'
 			: 'the scan stopped unexpectedly, and its watchdog could not bring 5 GHz back';
-		for (let b in s.blocks ?? [])
-			if (b.status == 'listening' || b.status == 'waiting')
-				b.status = 'stopped';
-		unlink('$STOP');
-		writefile('${STATE}.tmp', sprintf('%J', s));
-		rename('${STATE}.tmp', '$STATE');
-	"
+		for (let b in s.blocks ?? []) {
+			if (b.status == 'waiting')
+				b.status = 'skipped';
+			else if (b.status == 'listening')
+				b.status = b.heard_after != null ? 'radar' : 'lost';
+		}
+		if (!save_scan(s))
+			exit(1);
+	" || logger -t radar-scan "could not save the watchdog result"
 	exit 0
 done

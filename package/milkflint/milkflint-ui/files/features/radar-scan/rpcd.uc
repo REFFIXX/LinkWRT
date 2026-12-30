@@ -6,46 +6,24 @@
 // its state to STATE.
 'use strict';
 
-import { mkdir, popen, readfile, rename, unlink, writefile } from 'fs';
+import { mkdir, popen, readfile, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
+import { scan_state, save_scan, scan_busy, nearby_busy, worker_alive } from '/usr/libexec/milkflint/radar-scan-state.uc';
 
 const DIR = '/tmp/milkflint';
-const STATE = DIR + '/radar-scan.json';
 const REQUEST = DIR + '/radar-scan-request.json';
 const STOP = DIR + '/radar-scan.stop';
 const MIN_S = 10;
 const MAX_S = 3600;
 // the 5 GHz network stays down for the whole scan: at most two hours
 const MAX_TOTAL_S = 7200;
-const START_GRACE_S = 15;
-
-function state() {
-	try {
-		return json(readfile(STATE) ?? 'null');
-	}
-	catch (e) {
-		return null;
-	}
-}
 
 function has_pid(s) {
 	return type(s?.pid) == 'int' && s.pid > 0;
 }
 
-function alive(pid) {
-	return type(pid) == 'int' && pid > 0 && index(readfile(`/proc/${pid}/cmdline`) ?? '', 'radar-scan') >= 0;
-}
-
-function starting_grace(s) {
-	return s?.state == 'starting' && !has_pid(s) && (time() - (s.started ?? 0)) < START_GRACE_S;
-}
-
 function stale_starting(s) {
-	return s?.state == 'starting' && !has_pid(s) && (time() - (s.started ?? 0)) >= START_GRACE_S;
-}
-
-function running(s) {
-	return ((s?.state == 'starting' || s?.state == 'running') && alive(s.pid)) || starting_grace(s);
+	return s?.state == 'starting' && !has_pid(s) && !scan_busy(s);
 }
 
 function expire_state(s, err_msg) {
@@ -59,8 +37,7 @@ function expire_state(s, err_msg) {
 	};
 	mkdir(DIR);
 	unlink(STOP);
-	writefile(`${STATE}.tmp`, sprintf('%J', out));
-	rename(`${STATE}.tmp`, STATE);
+	save_scan(out);
 	return out;
 }
 
@@ -141,8 +118,8 @@ return {
 						return { error: 'invalid block' };
 					push(blocks, { freq: b.freq, width: b.width, center: b.center, channels });
 				}
-				const cur = state();
-				if (running(cur))
+				const cur = scan_state();
+				if (scan_busy(cur))
 					return { error: 'busy' };
 				if (stale_starting(cur))
 					expire_state(cur, 'Scanner did not start.');
@@ -150,7 +127,7 @@ return {
 				// overlapping them can leave 5 GHz stuck.
 				try {
 					const nearby = json(readfile('/tmp/milkflint/wifi-scan.json') ?? 'null');
-					if (nearby?.state == 'running' && time() - (nearby.started ?? 0) < 120)
+					if (nearby_busy(nearby))
 						return { error: 'nearby-busy' };
 				}
 				catch (e) {}
@@ -158,19 +135,18 @@ return {
 				const started = time();
 				mkdir(DIR);
 				unlink(STOP);
-				writefile(REQUEST, sprintf('%J', { radio: a.radio, phy: a.phy, seconds, blocks, was_up }));
-				writefile(`${STATE}.tmp`, sprintf('%J', { state: 'starting', started, radio: a.radio, phy: a.phy, seconds,
-					was_up, blocks: map(blocks, (b) => ({ ...b, status: 'waiting' })) }));
-				rename(`${STATE}.tmp`, STATE);
+				const request = sprintf('%J', { radio: a.radio, phy: a.phy, seconds, blocks, was_up });
+				const initial = { state: 'starting', started, radio: a.radio, phy: a.phy, seconds,
+					was_up, blocks: map(blocks, (b) => ({ ...b, status: 'waiting' })) };
+				if (writefile(REQUEST, request) != length(request) || !save_scan(initial))
+					return { error: 'could not save radar scan request' };
 				// Check that the worker was actually spawned. Leaving a pid-less
 				// `starting` state made the UI poll forever and its stop request was
 				// rejected by running(), which requires a live worker pid.
 				const rc = system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/radar-scan' ]);
 				if (rc != 0) {
-					writefile(`${STATE}.tmp`, sprintf('%J', { state: 'done', started, ended: time(),
-						radio: a.radio, phy: a.phy, seconds, was_up, error: `could not start radar scan (status ${rc})`,
-						blocks: map(blocks, (b) => ({ ...b, status: 'failed' })) }));
-					rename(`${STATE}.tmp`, STATE);
+					save_scan({ ...initial, state: 'done', ended: time(), error: `could not start radar scan (status ${rc})`,
+						blocks: map(blocks, (b) => ({ ...b, status: 'failed' })) });
 					return { error: 'could not start radar scan' };
 				}
 				return { started: true, seconds: length(blocks) * seconds };
@@ -179,7 +155,7 @@ return {
 		// end the scan early: it stops listening within a second and brings 5 GHz back
 		stop: {
 			call: function() {
-				const s = state();
+				const s = scan_state();
 				// Clear a stale pid-less starting state immediately.
 				if (stale_starting(s)) {
 					expire_state(s, 'Scanner did not start.');
@@ -190,28 +166,33 @@ return {
 				// checks stop_asked() on start, so create it now to avoid missing early stops.
 				if (s?.state == 'starting' && !has_pid(s)) {
 					mkdir(DIR);
-					writefile(STOP, '');
-					return { stopping: true, pending: true };
+					return { stopping: writefile(STOP, '1') == 1, pending: true };
 				}
-				if (!running(s))
+				if (!scan_busy(s))
 					return { stopping: false };
 				mkdir(DIR);
-				writefile(STOP, '');
-				return { stopping: true };
+				return { stopping: writefile(STOP, '1') == 1 };
 			}
 		},
 		// the last scan (state none, starting, running or done), whether its process is alive, and the router's clock
 		status: {
 			call: function() {
-				let s = state() ?? { state: 'none' };
+				let s = scan_state() ?? { state: 'none' };
 				if (stale_starting(s)) {
 					s = expire_state(s, 'Scanner did not start.');
 				}
-				else if (s.state == 'starting' && has_pid(s) && !alive(s.pid) && (time() - (s.started ?? 0)) >= START_GRACE_S) {
-					// Keep on-disk state intact so radar-scan-watchdog can still finish recovery.
-					s = { ...s, state: 'done', ended: s.ended ?? time(), error: s.error ?? 'Scanner did not start.' };
+				else if ((s.state == 'starting' || s.state == 'running') && !scan_busy(s)) {
+					// Keep the last snapshot for a late watchdog. Only change the reply.
+					s = { ...s, state: 'done', ended: s.ended ?? time(), restored: false,
+						error: s.error ?? 'The scanner stopped unexpectedly.' };
+					for (let b in s.blocks ?? []) {
+						if (b.status == 'waiting')
+							b.status = 'skipped';
+						else if (b.status == 'listening')
+							b.status = b.heard_after != null ? 'radar' : 'lost';
+					}
 				}
-				s.alive = alive(s.pid);
+				s.alive = worker_alive(s.pid);
 				s.now = time();
 				return s;
 			}

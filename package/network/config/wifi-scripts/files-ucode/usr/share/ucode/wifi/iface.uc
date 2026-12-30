@@ -477,7 +477,8 @@ function radio_bases(phy, radio_idx) {
 function radio_answers(phy, mac, radio_idx) {
 	let want = address_bytes(mac);
 
-	if (!want)
+	/* A driver mask can expose the group bit. A BSSID must still be unicast. */
+	if (!want || (want[0] & 1))
 		return false;
 
 	let bases = radio_bases(phy, radio_idx);

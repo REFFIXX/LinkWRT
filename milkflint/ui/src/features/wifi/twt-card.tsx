@@ -122,17 +122,19 @@ function BandStatus({
                   {a.trigger === 1 ? ', sends when asked' : ''}
                 </span>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={ending !== undefined}
-                onClick={() => {
-                  end(a.sta, a.id);
-                }}
-              >
-                {ending === `${a.sta}:${String(a.id)}` && <LoaderCircleIcon className="animate-spin" />}
-                {ending === `${a.sta}:${String(a.id)}` ? 'Ending…' : 'End'}
-              </Button>
+              {t.can_end === true && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={ending !== undefined}
+                  onClick={() => {
+                    end(a.sta, a.id);
+                  }}
+                >
+                  {ending === `${a.sta}:${String(a.id)}` && <LoaderCircleIcon className="animate-spin" />}
+                  {ending === `${a.sta}:${String(a.id)}` ? 'Ending…' : 'End'}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

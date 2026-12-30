@@ -24,11 +24,11 @@
 'use strict';
 
 import * as nl from 'nl80211';
-import { mkdir, popen, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
+import { mkdir, popen, readfile, readlink, stat, unlink } from 'fs';
+import { save_scan, recovering } from '/usr/libexec/milkflint/radar-scan-state.uc';
 import { cursor } from 'uci';
 
 const DIR = '/tmp/milkflint';
-const STATE = DIR + '/radar-scan.json';
 const REQUEST = DIR + '/radar-scan-request.json';
 const STOP = DIR + '/radar-scan.stop';
 const IFNAME = 'radarscan0';
@@ -39,8 +39,15 @@ const NL_WIDTH = { '20': 1, '40': 2, '80': 3, '160': 5 };
 let state;
 
 function save() {
-	writefile(STATE + '.tmp', sprintf('%J', state));
-	rename(STATE + '.tmp', STATE);
+	if (save_scan(state))
+		return true;
+	log('could not save the radar scan status');
+	return false;
+}
+
+function progress() {
+	if (!save())
+		die('could not update the radar scan status');
 }
 
 function log(msg) {
@@ -162,6 +169,14 @@ function fields(b) {
 	return `freq=${b.freq} chan_width=${NL_WIDTH[b.width]} cf1=${b.center}`;
 }
 
+function scan_result(b, seconds, lost, stopped) {
+	if (b.heard_after != null)
+		return 'radar';
+	if (lost)
+		return 'lost';
+	return stopped || b.elapsed < seconds ? 'stopped' : 'clear';
+}
+
 // listen on block b for req.seconds (or until stopped); returns { lost, stopped }
 function listen(phy, b, seconds) {
 	nl.error();
@@ -170,7 +185,7 @@ function listen(phy, b, seconds) {
 	if (err) {
 		b.status = 'failed';
 		b.error = `${err}`;
-		save();
+		progress();
 		return { lost: null, stopped: false };
 	}
 	const known = reports(phy) ?? [];
@@ -182,7 +197,7 @@ function listen(phy, b, seconds) {
 	b.elapsed = 0;
 	b.reports = [];
 	b.off_limits = [];
-	save();
+	progress();
 	log(`${IFNAME}: DFS-SCAN-START ${fields(b)} seconds=${seconds}`);
 	let lost = null, did_stop = false;
 	while (mono_s() < start_m + seconds) {
@@ -211,13 +226,13 @@ function listen(phy, b, seconds) {
 		b.off_limits = uniq([ ...b.off_limits, ...off ]);
 		b.reports = fresh;
 		b.elapsed = mono_s() - start_m;
-		save();
+		progress();
 	}
 	b.ended = time();
 	b.elapsed = mono_s() - start_m;
-	b.status = b.heard_after != null ? 'radar' : (lost != null ? 'lost' : (did_stop ? 'stopped' : 'clear'));
+	b.status = scan_result(b, seconds, lost, did_stop);
 	log(`${IFNAME}: DFS-SCAN-END ${fields(b)} result=${b.status} listened=${b.elapsed}`);
-	save();
+	progress();
 	return { lost, stopped: did_stop };
 }
 
@@ -356,8 +371,22 @@ if (stop_asked()) {
 	log(`radar scan stopped before starting: ${req.radio} untouched`);
 	exit(0);
 }
-save();
-system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/radar-scan-watchdog', '--', `${pid}`, `${state.deadline}`, req.radio ]);
+if (!save())
+	exit(1);
+const launched = system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/radar-scan-watchdog', '--', `${pid}`, `${state.deadline}`, req.radio ]);
+// A detached launch can succeed even if the executable fails to start.
+for (let i = 0; launched == 0 && i < 20 && !recovering(pid); i++)
+	sleep(100);
+if (launched != 0 || !recovering(pid)) {
+	state.state = 'done';
+	state.ended = time();
+	state.restored = true;
+	state.error = 'Could not start the Wi-Fi recovery watchdog.';
+	for (let block in state.blocks)
+		block.status = 'skipped';
+	save();
+	exit(1);
+}
 log(`radar scan of ${length(req.blocks)} block(s), ${req.seconds} s each: ${radio_disabled ? `${req.radio} is disabled` : `${req.radio} off until it ends`}`);
 
 let error = null, lost = null, stopped = false, created_iface = false, took_down = false;
@@ -398,7 +427,7 @@ try {
 			if (system([ 'ip', 'link', 'set', IFNAME, 'up' ]) != 0)
 				die(`can't bring the listening interface ${IFNAME} up`);
 			state.state = 'running';
-			save();
+			progress();
 			for (let b in state.blocks) {
 				if (stop_asked()) {
 					stopped = true;
@@ -419,6 +448,12 @@ try {
 }
 catch (e) {
 	error = `${e}`;
+	for (let b in state.blocks) {
+		if (b.status == 'waiting')
+			b.status = 'skipped';
+		else if (b.status == 'listening')
+			b.status = b.heard_after != null ? 'radar' : 'lost';
+	}
 }
 
 if (created_iface) {
