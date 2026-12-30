@@ -13,7 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import type { Change, Section } from '@/lib/api/uci';
+import { useLoad } from '@/hooks/use-load';
+import { type Change, getConfig, type Section } from '@/lib/api/uci';
+import { UbusError, UbusStatus } from '@/lib/ubus';
+import { blocksHardware, shapingEnabled } from './offload';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import type { Counters, FirewallData } from './api';
@@ -490,6 +493,18 @@ interface DefaultsForm {
   offloadHw: boolean;
 }
 
+async function loadShaping(): Promise<boolean> {
+  const [queues, settings] = await Promise.all([
+    getConfig('sqm').catch((err: unknown): Section[] => {
+      // Smart Queue is optional on LinkUI.
+      if (err instanceof UbusError && (err.code === UbusStatus.notFound || err.code === UbusStatus.noData)) return [];
+      throw err;
+    }),
+    getConfig('milkflint'),
+  ]);
+  return shapingEnabled(queues, settings);
+}
+
 function DefaultsSheet({
   data,
   onClose,
@@ -500,6 +515,7 @@ function DefaultsSheet({
   onSave: (c: Change[]) => void;
 }): ReactElement {
   const id = useId();
+  const { data: shaping, error: shapingError, reload: checkShaping } = useLoad(loadShaping);
   const d = data.cfg.defaults;
   const was: DefaultsForm = {
     input: d.input,
@@ -512,6 +528,7 @@ function DefaultsSheet({
     offloadHw: d.offloadHw,
   };
   const [f, setF] = useState(was);
+  const blocked = blocksHardware(was, f, shaping);
   const rateError = f.synRate === was.synRate ? undefined : synRateError(f.synRate);
   const set = <K extends keyof DefaultsForm>(key: K, value: DefaultsForm[K]): void => {
     setF((x) => ({ ...x, [key]: value }));
@@ -541,7 +558,8 @@ function DefaultsSheet({
       checked={f[key]}
       disabled={disabled}
       onChange={(v) => {
-        set(key, v);
+        if (key === 'offload' && !v) setF((x) => ({ ...x, offload: false, offloadHw: false }));
+        else set(key, v);
       }}
       title={
         <span className="flex items-center gap-2">
@@ -648,13 +666,28 @@ function DefaultsSheet({
               'Hardware flow offloading',
               'flow_offloading_hw',
               'The Ethernet chip forwards established connections without the CPU, but Smart Queue can’t shape them. Needs software offloading.',
-              !f.offload && !f.offloadHw,
+              !f.offloadHw && (!f.offload || shaping !== false),
               <>
                 Leave this off. Its packets bypass Smart Queue, so latency under load comes back. UCI option:{' '}
                 <code className="font-mono">firewall.@defaults[0].flow_offloading_hw</code>.
               </>,
             )}
-            {f.offloadHw && (
+            {shapingError !== undefined ? (
+              <p className="text-sm text-warning">
+                Could not check speed limits.{' '}
+                <Button type="button" variant="outline" size="sm" onClick={checkShaping}>
+                  Try again
+                </Button>
+              </p>
+            ) : shaping === undefined ? (
+              <p className="text-sm text-muted-foreground">Checking speed limits…</p>
+            ) : shaping ? (
+              <p className="text-sm text-warning">
+                Hardware flow offloading bypasses traffic shaping. Turn off Smart Queue and device speed limits before enabling
+                it.
+              </p>
+            ) : null}
+            {f.offloadHw && shaping === false && (
               <Alert variant="warning">
                 <AlertDescription>
                   <p>
@@ -681,7 +714,7 @@ function DefaultsSheet({
               Cancel
             </Button>
             <Button
-              disabled={changes.length === 0 || rateError !== undefined}
+              disabled={changes.length === 0 || rateError !== undefined || blocked}
               onClick={() => {
                 onSave(changes);
               }}

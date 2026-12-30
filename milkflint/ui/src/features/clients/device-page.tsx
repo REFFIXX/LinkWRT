@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
-import { type Change, getConfig } from '@/lib/api/uci';
+import { bool, type Change, getConfig } from '@/lib/api/uci';
 import { formatBitrate, formatBytes, formatDuration, formatNumber } from '@/lib/format';
 import { packagesThere } from '@/lib/packages-there';
 import { href } from '@/lib/router';
@@ -25,13 +25,13 @@ import { errorMessage } from '@/lib/utils';
 import { fetchBlockedLog } from '../content-filtering/api';
 import { getUsage } from '../data-statistics/api';
 import { deviceStatus, getStatus, pause, resume } from '../device-control/api';
-import { syncSmartQueue, withSqmSync } from '../sqm/sync';
+import { syncDeviceLimits, withSqmSync } from '../sqm/sync';
 import { loadClient } from '../vpn-client/api';
 import { summary, toChanges } from '../vpn-client/model';
 import { bySite } from './blocked';
 import type { ClientsData, Device } from './api';
 import { formatFirstSeen } from './first-seen';
-import { type Limit, limitChanges, limitError, limitOf } from './limits';
+import { type Limit, limitChanges, limitConflict, limitError, limitOf } from './limits';
 import { connectionText, deviceLabel, placeLabel } from './model';
 import { formatLiveSpeed } from './speed';
 import { throughVpn, withVpn } from './vpn-share';
@@ -41,15 +41,28 @@ type Save = ReturnType<typeof useApply>['apply'];
 function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Save }): ReactElement {
   const { data, error, reload } = useLoad(useCallback(() => getConfig('milkflint'), []));
   const { data: there, reload: lookAgain } = useLoad(useCallback(() => packagesThere('speed-limit'), []));
+  const { data: firewall, error: firewallError, reload: reloadFirewall } = useLoad(useCallback(() => getConfig('firewall'), []));
+  const defaults = firewall?.find((s) => s['.type'] === 'defaults');
+  const [turnOff, setTurnOff] = useState(false);
   const [edit, setEdit] = useState<Limit>();
-  const saved = data === undefined ? undefined : limitOf(data, mac);
+  const conflict = data !== undefined && limitConflict(data, mac);
+  const saved = data === undefined || conflict ? undefined : limitOf(data, mac);
   const form = edit ?? saved ?? { down: '', up: '' };
   const errors = { down: limitError(form.down), up: limitError(form.up) };
-  const changes = data === undefined ? [] : limitChanges(data, mac, form);
+  const changes = data === undefined || conflict ? [] : limitChanges(data, mac, form);
   const dirty = saved !== undefined && (form.down !== saved.down || form.up !== saved.up);
+  const requested = dirty && (form.down !== '' || form.up !== '');
+  const offload = requested && bool(defaults, 'flow_offloading_hw');
+  const blocked = requested && (firewall === undefined || (offload && !turnOff));
   const save = async (list: Change[]): Promise<void> => {
-    // hardware offload goes around a limit: the router turns it off while there is one
-    if (await apply(list, { after: syncSmartQueue })) {
+    if (blocked) return;
+    const batch: Change[] =
+      offload && defaults !== undefined
+        ? [{ op: 'set', config: 'firewall', section: defaults['.name'], values: { flow_offloading_hw: '0' } }, ...list]
+        : list;
+    if (await apply(batch, { after: syncDeviceLimits })) {
+      setTurnOff(false);
+      reloadFirewall();
       setEdit(undefined);
       reload();
     }
@@ -59,7 +72,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
     <Card>
       <CardHeading
         title="Speed limit"
-        action={<Badge variant={limited ? 'info' : 'outline'}>{limited ? 'Limited' : 'No limit'}</Badge>}
+        action={<Badge variant={limited ? 'info' : 'outline'}>{conflict ? 'Conflict' : limited ? 'Limited' : 'No limit'}</Badge>}
       />
       <CardContent className="flex flex-col gap-4">
         {there === false && (
@@ -93,6 +106,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
                   disabled={saved === undefined || there === false}
                   aria-invalid={errors[way] !== undefined}
                   onChange={(e) => {
+                    setTurnOff(false);
                     setEdit({ ...form, [way]: e.target.value.trim() });
                   }}
                 />
@@ -101,11 +115,41 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
             </Field>
           ))}
         </div>
+        {offload && (
+          <div className="flex flex-col items-start gap-2 text-sm text-warning">
+            {turnOff
+              ? 'Saving will turn off hardware flow offloading for the whole router.'
+              : 'Hardware flow offloading bypasses device speed limits. Software offloading can stay on.'}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setTurnOff(!turnOff);
+              }}
+            >
+              {turnOff ? 'Keep hardware offloading on' : 'Turn hardware offloading off when I save'}
+            </Button>
+          </div>
+        )}
+        {requested && firewallError !== undefined && (
+          <p role="alert" className="text-sm text-destructive">
+            Could not check hardware offloading.{' '}
+            <Button type="button" size="sm" variant="outline" onClick={reloadFirewall}>
+              Try again
+            </Button>
+          </p>
+        )}
+        {conflict && (
+          <p role="alert" className="text-sm text-destructive">
+            A different rule already uses the name for this speed limit.
+          </p>
+        )}
         {error !== undefined && <p className="text-sm text-destructive">{errorMessage(error)}</p>}
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            disabled={busy || !dirty || errors.down !== undefined || errors.up !== undefined}
+            disabled={busy || blocked || conflict || !dirty || errors.down !== undefined || errors.up !== undefined}
             onClick={() => {
               void save(changes);
             }}

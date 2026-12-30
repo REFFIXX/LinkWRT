@@ -67,10 +67,9 @@ test('one CAKE where multi-queue was saved, or the other way round', () => {
     ['Uploads run multi-queue CAKE, not one CAKE as saved.'],
   );
   // multi-queue: either for the upload, as only a device with several send queues gets it.
-  // use_mq_egress, which queues from before 3.2.6 have, is read by nothing
   for (const upload of [multi('eth1', 60000), [cake('eth1', 60000)]])
-    for (const old of [{}, { use_mq_egress: '0' }])
-      assert.deepEqual(shapingProblems(queue(old), [...multi('ifb4eth1', 800000), ...upload]), []);
+    for (const choice of [{}, { use_mq_egress: '1' }])
+      assert.deepEqual(shapingProblems(queue(choice), [...multi('ifb4eth1', 800000), ...upload]), []);
 });
 
 test('the speed: an old one still running is reported; an estimated one isn’t compared', () => {
@@ -121,4 +120,15 @@ test('the download’s ifb as sqm names it: cut to a device name’s 15 characte
   const pppoe = queue({ interface: 'pppoe-wan' });
   assert.deepEqual(shapingProblems(pppoe, [...multi('ifb4pppoe-wan', 800000), cake('pppoe-wan', 60000)]), []);
   assert.deepEqual(shapingProblems(pppoe, [...multi('ifb4eth1', 800000), cake('eth1', 60000)]).length, 2, 'still on the port');
+});
+
+test('an explicit upload choice overrides the download setting independently', () => {
+  assert.deepEqual(
+    shapingProblems(queue({ use_mq: '1', use_mq_egress: '0' }), [...multi('ifb4eth1', 800000), ...multi('eth1', 60000)]),
+    ['Uploads run multi-queue CAKE, not one CAKE as saved.'],
+  );
+  assert.deepEqual(
+    shapingProblems(queue({ use_mq: '0', use_mq_egress: '1' }), [cake('ifb4eth1', 800000), ...multi('eth1', 60000)]),
+    [],
+  );
 });

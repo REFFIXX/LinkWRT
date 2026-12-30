@@ -29,8 +29,34 @@ function any_on() {
 // A device with a speed limit (features/device-limits): tc does not see its hardware-offloaded traffic either.
 function limits_on() {
 	let on = false;
-	cursor().foreach('milkflint', 'device_limit', () => { on = true; });
+	cursor().foreach('milkflint', 'device_limit', function(s) {
+		if (+s.down > 0 || +s.up > 0)
+			on = true;
+	});
 	return on;
+}
+
+function offload(on) {
+	const cur = uci_get('firewall.@defaults[0].flow_offloading_hw');
+	const was = uci_get('milkflint.sqm.hw_was');
+	if (on || limits_on()) {
+		if (cur == '1') {
+			sh('uci -q set milkflint.sqm=sqm');
+			sh("uci -q set milkflint.sqm.hw_was='1'");
+			sh("uci -q set firewall.@defaults[0].flow_offloading_hw='0'");
+			sh('uci -q commit milkflint');
+			sh('uci -q commit firewall');
+			sh('/etc/init.d/firewall reload');
+		}
+	} else if (was == '1') {
+		if (uci_get('firewall.@defaults[0].flow_offloading') == '1') {
+			sh("uci -q set firewall.@defaults[0].flow_offloading_hw='1'");
+			sh('uci -q commit firewall');
+			sh('/etc/init.d/firewall reload');
+		}
+		sh('uci -q delete milkflint.sqm.hw_was');
+		sh('uci -q commit milkflint');
+	}
 }
 
 return {
@@ -52,37 +78,17 @@ return {
 				}
 			}
 		},
+		limits: {
+			call: function() {
+				offload(any_on());
+				return { ok: system('/usr/libexec/milkflint/device-limits >/dev/null 2>&1') == 0 };
+			}
+		},
 		sync: {
 			call: function() {
 				const on = any_on();
-				const cur = uci_get('firewall.@defaults[0].flow_offloading_hw');
-				const was = uci_get('milkflint.sqm.hw_was');
-				if (on || limits_on()) {
-					if (cur == '1') {
-						sh('uci -q set milkflint.sqm=sqm');
-						sh("uci -q set milkflint.sqm.hw_was='1'");
-						sh("uci -q set firewall.@defaults[0].flow_offloading_hw='0'");
-						sh('uci -q commit milkflint');
-						sh('uci -q commit firewall');
-						sh('/etc/init.d/firewall reload');
-					}
-				} else if (was == '1') {
-					if (uci_get('firewall.@defaults[0].flow_offloading') == '1') {
-						sh("uci -q set firewall.@defaults[0].flow_offloading_hw='1'");
-						sh('uci -q commit firewall');
-						sh('/etc/init.d/firewall reload');
-					}
-					sh('uci -q delete milkflint.sqm.hw_was');
-					sh('uci -q commit milkflint');
-				}
-				if (on) {
-					sh('/etc/init.d/sqm enable');
-					sh('/etc/init.d/sqm restart');
-				} else {
-					sh('/etc/init.d/sqm stop');
-					sh('/etc/init.d/sqm disable');
-				}
-				return { enabled: on };
+				offload(on);
+				return { enabled: on, ok: system('/usr/libexec/milkflint/sqm-sync >/dev/null 2>&1') == 0 };
 			}
 		}
 	}

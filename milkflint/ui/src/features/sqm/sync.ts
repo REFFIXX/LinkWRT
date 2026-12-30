@@ -11,9 +11,10 @@ export function touchesSqm(changes: readonly Change[]): boolean {
   return changes.some((c) => c.config === 'sqm');
 }
 
-/** Enable and restart sqm when any queue is on; stop and disable it when none are. */
-export function syncSmartQueue(): Promise<void> {
-  return call('milkflint.sqm', 'sync', {}, z.object({ enabled: z.boolean() })).then(() => undefined);
+/** Start the first queue, reload active ones or stop after the last is removed. */
+export async function syncSmartQueue(): Promise<void> {
+  const { ok } = await call('milkflint.sqm', 'sync', {}, z.object({ enabled: z.boolean(), ok: z.boolean().optional() }));
+  if (ok === false) throw new Error('The router could not apply the Smart Queue settings.');
 }
 
 /** The follow-up a save needs when it wrote a queue, and nothing when it did not. */
@@ -25,4 +26,9 @@ export function afterSqm(changes: readonly Change[]): (() => Promise<void>) | un
 export function withSqmSync(changes: readonly Change[], options: ApplyOptions = {}): ApplyOptions {
   const after = afterSqm(changes);
   return after === undefined ? options : { ...options, after };
+}
+
+export async function syncDeviceLimits(): Promise<void> {
+  const { ok } = await call('milkflint.sqm', 'limits', {}, z.object({ ok: z.boolean() }));
+  if (!ok) throw new Error('The router could not apply the device speed limits.');
 }

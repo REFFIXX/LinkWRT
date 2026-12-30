@@ -460,21 +460,8 @@ function apply() {
 	for (let cfg in SERVICE_CONFIGS)
 		system([ 'ubus', 'call', 'service', 'event',
 			sprintf('%J', { type: 'config.change', data: { package: cfg } }) ]);
-	if (access('/etc/init.d/sqm')) {
-		let sqm_on = false;
-		cursor().foreach('sqm', 'queue', (q) => {
-			if (q.enabled == '1')
-				sqm_on = true;
-		});
-		if (sqm_on) {
-			system('/etc/init.d/sqm enable >/dev/null 2>&1');
-			system('/etc/init.d/sqm restart >/dev/null 2>&1');
-		}
-		else {
-			system('/etc/init.d/sqm stop >/dev/null 2>&1');
-			system('/etc/init.d/sqm disable >/dev/null 2>&1');
-		}
-	}
+	if (access('/etc/init.d/sqm') && access('/usr/libexec/milkflint/sqm-sync'))
+		system('/usr/libexec/milkflint/sqm-sync >/dev/null 2>&1');
 	// a restart in access point mode disables miniupnpd: its switch decides here too
 	if (access('/etc/init.d/milkflint-upnp'))
 		system('/etc/init.d/milkflint-upnp start >/dev/null 2>&1');

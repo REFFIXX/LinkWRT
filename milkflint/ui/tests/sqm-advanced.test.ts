@@ -173,6 +173,15 @@ test('DSCP options: written when changed, left to Keep devices’ priorities whe
   );
 });
 
+test('choosing the download setting clears the separate upload option', () => {
+  const data = advancedData(queue({ use_mq_egress: '0' }), [], false);
+  assert.equal(data.form.mqEgress, '0');
+  assert.deepEqual(
+    save(data, (f) => ({ ...f, mqEgress: '' })),
+    [{ op: 'unset', config: 'sqm', section: 'wan', options: ['use_mq_egress'] }],
+  );
+});
+
 test('what can’t be saved', () => {
   const data = advancedData(queue(), [], false);
   const errors = (over: (f: AdvancedForm) => AdvancedForm): string[] => Object.keys(validateAdvanced(over(data.form), data));

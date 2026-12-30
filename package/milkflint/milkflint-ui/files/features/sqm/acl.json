@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"milkflint.sqm": [ "sync", "measure" ]
+				"milkflint.sqm": [ "sync", "limits", "measure" ]
 			}
 		}
 	}

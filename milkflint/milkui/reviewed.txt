@@ -47,7 +47,7 @@ packages/uci-defaults                                          87cbf613b25c  not
 packages/upgrade.sh                                            55ec425851cd  saves the list of added packages
 packages/apk-hook                                              565fac0d5970  keeps a copy of a package that was installed from a file; reads only, and never stops apk
 schedules/uci-defaults                                         870c05b6e1f7  not packed
-sqm/uci-defaults                                               0d6c7750b002  not packed; it changes SQM
+sqm/uci-defaults                                               7ce41fd854b2  Keeps WAN migration and starts only a queue service enabled by saved configuration.
 startup/init                                                   ed147992978c  Runs only known, enabled services from the one-shot post-upgrade list.
 startup/uci-defaults-upgrade                                   74a1d6d40ef3  Restores only installed services with saved settings. Skips automatic NFS shares.
 tailscale/uci-defaults                                         5c2da29840cd  not packed; it turns Tailscale off, and sets the firewall mode that Multi-WAN needs

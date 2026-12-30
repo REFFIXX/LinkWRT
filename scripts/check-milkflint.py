@@ -1191,7 +1191,9 @@ def check_contracts() -> None:
             "/etc/init.d/miniupnpd enable",
             "/etc/init.d/miniupnpd disable",
         ],
-        "package/milkflint/milkflint-ui/files/features/sqm/rpcd.uc": [
+        "package/milkflint/milkflint-ui/files/features/sqm/rpcd.uc": ["/usr/libexec/milkflint/sqm-sync"],
+        "package/milkflint/milkflint-ui/files/features/sqm/bin/sqm-sync": [
+            "/etc/init.d/sqm reload",
             "/etc/init.d/sqm enable",
             "/etc/init.d/sqm disable",
         ],

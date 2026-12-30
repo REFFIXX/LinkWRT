@@ -1,0 +1,83 @@
+Subject: [PATCH] Report all failed directions before publishing SQM state
+
+Route LinkWRT's existing failed-add check through the same cleanup
+path as the script's return value. Handle failed state writes there too.
+Preserve an unrelated ingress qdisc on an upload-only queue.
+
+--- a/src/start-sqm
++++ b/src/start-sqm
+@@ -68,20 +68,26 @@
+ fi
+ 
+ ret=$?
++if [ "$QDISC_FAILED" -eq 1 ]; then
++    sqm_error "${SCRIPT} failed to start on ${IFACE}: a queue could not be added, so a direction is not shaped"
++    ret=1
++fi
++if [ "$ret" -eq 0 ]; then
++    write_state_file "${STATE_FILE}.tmp" && mv -f "${STATE_FILE}.tmp" "${STATE_FILE}" || ret=1
++fi
+ if [ "$ret" -ne 0 ]; then
+     sqm_error "${SCRIPT} failed to start on ${IFACE} (exit ${ret})"
+-    # Take down what it set up: with no state file, no stop would, and
+-    # downloads mustn't be redirected to an ifb that doesn't shape them.
+-    CUR_IFB=${DEV:-$(ifb_name ${IFACE})}
+-    SILENT=1 $TC qdisc del dev ${IFACE} ingress
+-    SILENT=1 $TC qdisc del dev ${IFACE} root
++    rm -f "${STATE_FILE}.tmp"
++    # No state file means stop-sqm cannot do this for us. Leave
++    # directions not configured by this queue alone.
++    CUR_IFB=
++    if [ "$DOWNLINK" -ne 0 ]; then
++        CUR_IFB=${DEV:-$(ifb_name "$IFACE")}
++        SILENT=1 $TC qdisc del dev "$IFACE" ingress
++    fi
++    [ "$UPLINK" -eq 0 ] || SILENT=1 $TC qdisc del dev "$IFACE" root
+     sqm_cleanup 1
+     exit "$ret"
+-fi
+-write_state_file "${STATE_FILE}" || exit 1
+-if [ "$QDISC_FAILED" -eq 1 ]; then
+-    sqm_error "${SCRIPT} failed to start on ${IFACE}: a queue could not be added, so a direction is not shaped"
+-    exit 1
+ fi
+ sqm_log "${SCRIPT} was started on ${IFACE} successfully"
+ 
+--- a/src/stop-sqm
++++ b/src/stop-sqm
+@@ -39,6 +39,7 @@
+ # make sure to only delete the ifb associated with the current interface
+ [ -d "/sys/class/net/${IFACE}" ] && CUR_IFB=$( get_ifb_associated_with_if ${IFACE} )
+ [ -z "$CUR_IFB" ] && CUR_IFB=$( ifb_name ${IFACE} )
++[ "$DOWNLINK" -ne 0 ] || CUR_IFB=
+ 
+ if [ ! -f "${SQM_LIB_DIR}/$SCRIPT" ]; then
+     sqm_error "SQM script ${SCRIPT} not found!"
+--- a/src/functions.sh
++++ b/src/functions.sh
+@@ -467,7 +467,7 @@
+     verify_qdisc $QDISC || return 1
+     sqm_debug "sqm_start_default: Starting ${SCRIPT}"
+ 
+-    [ -z "$DEV" ] && DEV=$( get_ifb_for_if ${IFACE} )
++    [ "$DOWNLINK" -ne 0 ] && [ -z "$DEV" ] && DEV=$( get_ifb_for_if ${IFACE} )
+ 
+     if [ "${UPLINK}" -ne 0 ];
+     then
+@@ -481,7 +481,6 @@
+         sqm_debug "sqm_start_default: egress shaping activated"
+     else
+         sqm_debug "sqm_start_default: egress shaping deactivated"
+-        SILENT=1 $TC qdisc del dev ${IFACE} root
+     fi
+     if [ "${DOWNLINK}" -ne 0 ];
+     then
+@@ -496,8 +495,6 @@
+         sqm_debug "sqm_start_default: ingress shaping activated"
+     else
+         sqm_debug "sqm_start_default: ingress shaping deactivated"
+-        SILENT=1 $TC qdisc del dev ${DEV} root
+-        SILENT=1 $TC qdisc del dev ${IFACE} ingress
+     fi
+ 
+     return 0

@@ -89,13 +89,14 @@ export function TuningPage(): ReactElement {
             ...(ccChanged ? { tcpCc: form.tcpCc ?? '' } : {}),
             ...(ctChanged ? { setConntrack: true, conntrackSetting: form.conntrackSetting ?? '' } : {}),
           },
-          schema,
+          z.union([schema, z.object({ error: z.string() })]),
         ),
       );
+      if ('error' in next) throw new Error(next.error);
       setLatest(next);
       setEdit(undefined);
       const msgs: string[] = [];
-      if (next.blocked === true) msgs.push('Hardware flow offload stays off while Smart Queue is on.');
+      if (next.blocked === true) msgs.push('Hardware flow offloading stays off while a queue or device speed limit is active.');
       if (next.warnings !== undefined && next.warnings.length > 0) msgs.push(...next.warnings);
       if (next.flowActive !== undefined && next.flowActive !== next.flow) {
         msgs.push('Flow offloading doesn’t match the saved setting yet. Reload, or check Firewall logs.');
@@ -207,7 +208,8 @@ export function TuningPage(): ReactElement {
                 <Alert>
                   <AlertTitle>Smart Queue is on</AlertTitle>
                   <AlertDescription>
-                    Hardware flow offloading stays off, because CAKE must see the traffic. To use it, turn Smart Queue off first.
+                    Hardware flow offloading bypasses traffic shaping. Turn off Smart Queue and device speed limits before using
+                    it.
                   </AlertDescription>
                 </Alert>
               )}

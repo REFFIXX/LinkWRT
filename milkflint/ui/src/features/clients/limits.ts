@@ -28,9 +28,18 @@ export function limitError(v: string): string | undefined {
   return n < 0.1 || n > 10_000 ? 'From 0.1 to 10000 Mbit/s, or empty.' : undefined;
 }
 
+export function limitConflict(milkflint: readonly Section[], mac: string): boolean {
+  const name = limitSection(mac);
+  return milkflint.some(
+    (s) => s['.name'] === name && (s['.type'] !== 'device_limit' || str(s, 'mac')?.toLowerCase() !== mac.toLowerCase()),
+  );
+}
+
 export function limitChanges(milkflint: readonly Section[], mac: string, limit: Limit): Change[] {
   const name = limitSection(mac);
-  const exists = milkflint.some((x) => x['.name'] === name);
+  const section = milkflint.find((x) => x['.name'] === name);
+  if (limitConflict(milkflint, mac)) throw new Error('A different rule already uses the name for this speed limit.');
+  const exists = section !== undefined;
   if (limit.down === '' && limit.up === '') return exists ? [{ op: 'delete', config: 'milkflint', section: name }] : [];
   const kbit = (v: string): string => String(Math.round(Number(v === '' ? '0' : v) * 1000));
   const values = { mac: mac.toLowerCase(), down: kbit(limit.down), up: kbit(limit.up) };

@@ -7,21 +7,65 @@
 # bridges, where the software fast path passes too. Only what the router
 # routes counts: a frame that has the bridge's own address on its other end.
 # So the internet is limited, and copying between two computers at home is not.
-# Hardware offload would go around it: milkflint.sqm sync turns that off.
+# Hardware offload would go around it: milkflint.sqm limits turns that off.
 PREF=40
 LIST=/var/run/milkflint-device-limits
 
-exec 9>/var/lock/milkflint-device-limits
-flock 9
-
-for dev in $(cat $LIST 2>/dev/null); do
-	for way in ingress egress; do
-		tc filter del dev "$dev" $way pref $PREF 2>/dev/null
-		tc filter del dev "$dev" $way pref $((PREF - 1)) 2>/dev/null
+exec 9>/var/lock/milkflint-device-limits || exit 1
+flock 9 || exit 1
+if [ "$1" != stop ]; then
+	config=$(uci -q show milkflint) || exit 1
+	limits=$(printf '%s\n' "$config" | sed -n 's/^milkflint\.\(limit_[0-9a-f]\{12\}\)=device_limit$/\1/p')
+	# Do not remove working filters after a read error or a malformed rule.
+	rules=
+	for limit in $limits; do
+		mac=$(uci -q get "milkflint.$limit.mac") || exit 1
+		[ "${#mac}" = 17 ] && printf '%s\n' "$mac" | grep -Eq '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$' || exit 1
+		[ "$limit" = "limit_$(printf '%s' "$mac" | tr -d : | tr 'A-F' 'a-f')" ] || exit 1
+		down=0 up=0
+		if printf '%s\n' "$config" | grep -q "^milkflint\.$limit\.down="; then
+			down=$(uci -q get "milkflint.$limit.down") || exit 1
+		fi
+		if printf '%s\n' "$config" | grep -q "^milkflint\.$limit\.up="; then
+			up=$(uci -q get "milkflint.$limit.up") || exit 1
+		fi
+		for rate in "$down" "$up"; do
+			case "$rate" in '' | *[!0-9]* | 0[0-9]*) exit 1 ;; esac
+			[ "${#rate}" -le 8 ] && [ "$rate" -le 10000000 ] || exit 1
+		done
+		[ "$down" -gt 0 ] || [ "$up" -gt 0 ] || exit 1
+		rules="${rules}$mac $down $up
+"
 	done
-done
-: >$LIST
+fi
+
+# A port can have filters from other packages at the same priority.
+# Delete only the handles we added. Hotplug may have removed the port.
+if [ -r "$LIST" ]; then
+	while read -r dev way pref proto handle; do
+		[ -n "$handle" ] || continue
+		tc filter del dev "$dev" "$way" pref "$pref" protocol "$proto" handle "$handle" flower 2>/dev/null
+	done <"$LIST"
+fi
+: >"$LIST" || exit 1
 [ "$1" = stop ] && exit 0
+[ -n "$limits" ] || exit 0
+
+failed=0
+handle=40000
+add_filter() {
+	local way="$1" pref="$2" proto="$3"
+	shift 3
+	handle=$((handle + 1))
+	if tc filter add dev "$dev" "$way" pref "$pref" protocol "$proto" handle "$handle" flower "$@"; then
+		echo "$dev $way $pref $proto $handle" >>"$LIST" || {
+			tc filter del dev "$dev" "$way" pref "$pref" protocol "$proto" handle "$handle" flower
+			failed=1
+		}
+	else
+		failed=1
+	fi
+}
 
 # RATE in kbit/s: a quarter of a second may go at once: with less, TCP gets only half of
 # the rate
@@ -31,8 +75,6 @@ police() {
 	echo "action police rate ${1}kbit burst $burst mtu 65535 conform-exceed drop/continue"
 }
 
-limits=$(uci -q show milkflint | sed -n 's/^milkflint\.\(limit_[0-9a-f]*\)=device_limit$/\1/p')
-[ -n "$limits" ] || exit 0
 for bridge in /sys/class/net/*/brif; do
 	[ -d "$bridge" ] || continue
 	name=${bridge%/brif}
@@ -43,27 +85,30 @@ for bridge in /sys/class/net/*/brif; do
 		[ -e "$port" ] || continue
 		# bridger and the DHCP helper may have it already
 		tc qdisc add dev "$dev" clsact 2>/dev/null
-		echo "$dev" >>$LIST
-		for limit in $limits; do
-			mac=$(uci -q get "milkflint.$limit.mac")
-			down=$(uci -q get "milkflint.$limit.down")
-			up=$(uci -q get "milkflint.$limit.up")
-			case "$mac" in *[!0-9a-fA-F:]* | '') continue ;; esac
-			case "$down$up" in *[!0-9]*) continue ;; esac
+		while read -r mac down up; do
+			[ -n "$mac" ] || continue
 			# the router's own files and pages are not the internet
 			for ip in $ips; do
-				tc filter add dev "$dev" egress pref $((PREF - 1)) protocol ip flower \
+				add_filter egress $((PREF - 1)) ip \
 					dst_mac "$mac" src_ip "$ip" ip_proto tcp action pass
-				tc filter add dev "$dev" ingress pref $((PREF - 1)) protocol ip flower \
+				add_filter ingress $((PREF - 1)) ip \
 					src_mac "$mac" dst_ip "$ip" ip_proto tcp action pass
 			done
 			if [ "${down:-0}" -gt 0 ]; then
-				tc filter add dev "$dev" egress pref $PREF protocol all flower \
+				add_filter egress $PREF all \
 					src_mac "$own" dst_mac "$mac" $(police "$down")
 			fi
-			[ "${up:-0}" -gt 0 ] && tc filter add dev "$dev" ingress pref $PREF protocol all flower \
+			[ "${up:-0}" -gt 0 ] && add_filter ingress $PREF all \
 				src_mac "$mac" dst_mac "$own" $(police "$up")
-		done
+		done <<-RULES
+		$rules
+		RULES
 	done
 done
-exit 0
+[ -s "$LIST" ] || failed=1
+if [ "$(uci -q get 'firewall.@defaults[0].flow_offloading')" = 1 ] &&
+   [ "$(uci -q get 'firewall.@defaults[0].flow_offloading_hw')" = 1 ]; then
+	logger -t milkflint-device-limits 'Hardware flow offloading bypasses device speed limits.'
+	failed=1
+fi
+exit "$failed"

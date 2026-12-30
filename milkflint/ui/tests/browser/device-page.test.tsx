@@ -16,6 +16,9 @@ interface Router {
   calls: { object: string; method: string; params: unknown }[];
   paused: Record<string, number>;
   measured: unknown[];
+  limitFailed?: boolean;
+  hardware?: boolean;
+  firewallFailed?: boolean;
 }
 const router = vi.hoisted((): Router => ({ staged: [], calls: [], paused: {}, measured: [] }));
 
@@ -35,7 +38,14 @@ vi.mock('@/features/clients/api', async (importOriginal) => ({
 }));
 vi.mock('@/lib/api/uci', async (importOriginal) => ({
   ...(await importOriginal<typeof Uci>()),
-  getConfig: () => Promise.resolve([]),
+  getConfig: (config: string) => {
+    if (config === 'firewall' && router.firewallFailed === true) return Promise.reject(new Error('unavailable'));
+    return Promise.resolve(
+      config === 'firewall' && router.hardware === true
+        ? [{ '.type': 'defaults', '.name': 'fw', flow_offloading: '1', flow_offloading_hw: '1' }]
+        : [],
+    );
+  },
   stage: (changes: unknown[]) => {
     router.staged.push(...changes);
     return Promise.resolve();
@@ -71,6 +81,8 @@ vi.mock('@/lib/ubus', async (importOriginal) => ({
             reason: 'FilteredBlackList',
           })),
         });
+      case 'milkflint.sqm limits':
+        return Promise.resolve({ ok: router.limitFailed !== true });
       case 'milkflint.sqm sync':
         return Promise.resolve({ enabled: false });
       case 'milkflint.sqm measure':
@@ -85,6 +97,9 @@ vi.mock('@/lib/ubus', async (importOriginal) => ({
 
 beforeEach(() => {
   router.staged = [];
+  router.limitFailed = false;
+  router.hardware = false;
+  router.firewallFailed = false;
   router.calls = [];
   router.paused = {};
   window.location.hash = `#/clients/${mac}`;
@@ -124,7 +139,7 @@ test('a speed limit is saved, and the router makes it work with the offload', as
   await screen.getByLabelText('Download').fill('25');
   await screen.getByRole('button', { name: 'Save limit' }).click();
   await vi.waitFor(() => {
-    expect(router.calls.some((c) => c.object === 'milkflint.sqm' && c.method === 'sync')).toBe(true);
+    expect(router.calls.filter((c) => c.object === 'milkflint.sqm').map((c) => c.method)).toEqual(['limits']);
   });
   expect(router.staged).toEqual([
     {
@@ -163,4 +178,41 @@ test('a measurement suggests limits, and nothing is used before a press', async 
   expect(use).not.toHaveBeenCalled();
   await screen.getByRole('button', { name: 'Turn on with these limits' }).click();
   expect(use).toHaveBeenCalledWith('90', '18');
+});
+
+test('a filter install failure reaches the device page', async () => {
+  router.limitFailed = true;
+  const screen = await draw();
+  await screen.getByLabelText('Download').fill('12');
+  await screen.getByRole('button', { name: 'Save limit' }).click();
+  await expect.element(screen.getByText(/could not apply the device speed limits/)).toBeVisible();
+});
+
+test('a limit disables hardware flow offloading only with consent in the same save', async () => {
+  router.hardware = true;
+  const screen = await draw();
+  await screen.getByLabelText('Download').fill('12');
+  const save = screen.getByRole('button', { name: 'Save limit' });
+  await expect.element(save).toBeDisabled();
+  await screen.getByRole('button', { name: 'Turn hardware offloading off when I save' }).click();
+  await expect.element(save).toBeEnabled();
+  expect(router.staged).toEqual([]);
+  await save.click();
+  await vi.waitFor(() => {
+    expect(router.staged).toMatchObject([
+      { op: 'set', config: 'firewall', section: 'fw', values: { flow_offloading_hw: '0' } },
+      { op: 'add', config: 'milkflint', type: 'device_limit' },
+    ]);
+  });
+});
+test('a failed offload read blocks adding a limit until retry', async () => {
+  router.firewallFailed = true;
+  const screen = await draw();
+  await screen.getByLabelText('Upload').fill('5');
+  const save = screen.getByRole('button', { name: 'Save limit' });
+  await expect.element(screen.getByText(/Could not check hardware offloading/)).toBeVisible();
+  await expect.element(save).toBeDisabled();
+  router.firewallFailed = false;
+  await screen.getByRole('button', { name: 'Try again' }).click();
+  await expect.element(save).toBeEnabled();
 });

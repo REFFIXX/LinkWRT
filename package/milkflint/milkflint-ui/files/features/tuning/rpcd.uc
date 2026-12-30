@@ -20,10 +20,14 @@ function flag(expr) {
 	return sh('uci -q get ' + expr) == '1';
 }
 
-function sqm_on() {
+function shaping_on() {
 	let on = false;
 	cursor().foreach('sqm', 'queue', function(s) {
 		if (s.enabled == '1')
+			on = true;
+	});
+	cursor().foreach('milkflint', 'device_limit', function(s) {
+		if (+s.down > 0 || +s.up > 0)
 			on = true;
 	});
 	return on;
@@ -73,15 +77,33 @@ function flow_active() {
 	return match(out, /flowtable[ \t]+/) != null;
 }
 
-function ensure_tuning_section() {
-	if (!sh('uci -q get milkflint.tuning'))
-		system('uci -q set milkflint.tuning=tuning');
+// Commit each file only after all of its changes have succeeded.
+function save_options(config, section, kind, values) {
+	const c = cursor();
+	if (section == null) {
+		c.foreach(config, kind, (s) => { if (section == null) section = s['.name']; });
+		if (section == null)
+			section = c.add(config, kind);
+	}
+	else if (c.get(config, section) == null && !c.set(config, section, kind))
+		return false;
+	if (!section || c.get(config, section) != kind)
+		return false;
+	for (let key, value in values) {
+		if (value == null) {
+			if (c.get(config, section, key) != null && !c.delete(config, section, key))
+				return false;
+		}
+		else if (!c.set(config, section, key, value))
+			return false;
+	}
+	return c.commit(config);
 }
 
-function ensure_fw_defaults() {
-	if (!sh('uci -q get firewall.@defaults[0]'))
-		system('uci -q set firewall.defaults=defaults');
+function save_tuning(values) {
+	return save_options('milkflint', 'tuning', 'tuning', values);
 }
+
 
 // The memory, and the part of it that zram-swap keeps compressed; in MB.
 function memory() {
@@ -114,7 +136,7 @@ function status() {
 		conntrackMax: read_int('/proc/sys/net/netfilter/nf_conntrack_max'),
 		conntrackCount: read_int('/proc/sys/net/netfilter/nf_conntrack_count'),
 		conntrackSetting: match(ct_saved, /^[0-9]+$/s) ? ct_saved : '',
-		sqmOn: sqm_on(),
+		sqmOn: shaping_on(),
 		fan: fan.status(),
 		memory: memory(),
 	};
@@ -139,10 +161,7 @@ function set_governor(name) {
 	}
 	if (!wrote || governor() != name)
 		return false;
-	ensure_tuning_section();
-	system(`uci -q set milkflint.tuning.governor='${name}'`);
-	system('uci -q commit milkflint');
-	return true;
+	return save_tuning({ governor: name });
 }
 
 function set_tcp_cc(name) {
@@ -159,12 +178,11 @@ function set_tcp_cc(name) {
 		return false;
 	if (tcp_cc() != name)
 		return false;
-	ensure_tuning_section();
-	system(`uci -q set milkflint.tuning.tcp_cc='${name}'`);
-	system('uci -q commit milkflint');
+	if (!save_tuning({ tcp_cc: name }))
+		return false;
 	mkdir('/etc/sysctl.d', 0o755);
-	writefile('/etc/sysctl.d/99-milkflint-tuning.conf', `net.ipv4.tcp_congestion_control=${name}\n`);
-	return true;
+	const sysctl = 'net.ipv4.tcp_congestion_control=' + name + '\n';
+	return writefile('/etc/sysctl.d/99-milkflint-tuning.conf', sysctl) === length(sysctl);
 }
 
 function set_conntrack_max(raw) {
@@ -173,8 +191,8 @@ function set_conntrack_max(raw) {
 	remember_default_ct();
 	const v = trim(raw);
 	if (v == '') {
-		system('uci -q delete milkflint.tuning.conntrack_max');
-		system('uci -q commit milkflint');
+		if (!save_tuning({ conntrack_max: null }))
+			return false;
 		const def_v = read_int(CT_DEFAULT_PATH);
 		if (def_v > 0) {
 			if (system(`printf '%s' '${def_v}' > /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null`) != 0)
@@ -191,10 +209,7 @@ function set_conntrack_max(raw) {
 		return false;
 	if (read_int('/proc/sys/net/netfilter/nf_conntrack_max') != n)
 		return false;
-	ensure_tuning_section();
-	system(`uci -q set milkflint.tuning.conntrack_max='${n}'`);
-	system('uci -q commit milkflint');
-	return true;
+	return save_tuning({ conntrack_max: '' + n });
 }
 
 return {
@@ -214,14 +229,8 @@ return {
 					return { error: 'temperatures' };
 				if (!fan.set(temps))
 					return { error: 'fan' };
-				const c = cursor();
-				if (c.get('milkflint', 'tuning') == null)
-					c.set('milkflint', 'tuning', 'tuning');
-				if (join(' ', temps) == join(' ', fan.own()))
-					c.delete('milkflint', 'tuning', 'fan');
-				else
-					c.set('milkflint', 'tuning', 'fan', join(' ', temps));
-				if (!c.commit('milkflint'))
+				const setting = join(' ', temps) == join(' ', fan.own()) ? null : join(' ', temps);
+				if (!save_tuning({ fan: setting }))
 					return { error: 'write' };
 				return { ok: true, fan: fan.status() };
 			}
@@ -230,7 +239,7 @@ return {
 			args: { flow: false, flowHw: false, steering: '', governor: '', tcpCc: '', conntrackSetting: '', setConntrack: false },
 			call: function(req) {
 				const warnings = [];
-				const sqm = sqm_on();
+				const sqm = shaping_on();
 				const flow = req.args.flow == true;
 				let hw = (flow && req.args.flowHw == true) ? '1' : '0';
 				let blocked = false;
@@ -238,23 +247,21 @@ return {
 					hw = '0';
 					blocked = true;
 				}
-				ensure_fw_defaults();
-				system(`uci -q set firewall.@defaults[0].flow_offloading='${flow ? '1' : '0'}'`);
-				system(`uci -q set firewall.@defaults[0].flow_offloading_hw='${hw}'`);
-				system('uci -q commit firewall');
+				if (!save_options('firewall', null, 'defaults', {
+					flow_offloading: flow ? '1' : '0', flow_offloading_hw: hw
+				}))
+					return { error: 'Could not save firewall settings.' };
 				// Clear stale SQM hardware-offload restore marker if user explicitly turned flow/hw off.
-				if (!flow || req.args.flowHw != true) {
-					system('uci -q delete milkflint.sqm.hw_was');
-					system('uci -q commit milkflint');
-				}
+				if ((!flow || req.args.flowHw != true) && cursor().get('milkflint', 'sqm', 'hw_was') != null &&
+				    !save_options('milkflint', 'sqm', 'sqm', { hw_was: null }))
+					push(warnings, 'Could not clear the previous hardware offloading preference.');
 				if (system('/etc/init.d/firewall reload >/dev/null 2>&1') != 0)
 					push(warnings, 'Firewall reload returned a non-zero exit code.');
 				const steer = req.args.steering;
 				if (steer == '0' || steer == '1' || steer == '2') {
-					system('uci -q get network.@globals[0] >/dev/null 2>&1 || uci -q set network.globals=globals');
-					system(`uci -q set network.@globals[0].packet_steering='${steer}'`);
-					system('uci -q commit network');
-					if (system('/etc/init.d/packet_steering reload >/dev/null 2>&1') != 0)
+					if (!save_options('network', null, 'globals', { packet_steering: steer }))
+						push(warnings, 'Could not save packet steering.');
+					else if (system('/etc/init.d/packet_steering reload >/dev/null 2>&1') != 0)
 						push(warnings, 'Could not apply packet steering.');
 				}
 				if (req.args.governor && !set_governor(req.args.governor))

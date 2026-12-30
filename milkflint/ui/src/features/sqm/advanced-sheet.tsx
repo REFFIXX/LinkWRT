@@ -341,6 +341,30 @@ function DirectionTab({
           </Row>
         </Group>
       )}
+      {!down && (
+        <Group title="Queues">
+          <Row
+            id={fid('mq')}
+            label="Upload multi-queue"
+            opt="use_mq_egress"
+            changed={f.mqEgress !== data.form.mqEgress}
+            hint="Choose one CAKE if the device sends all uploads through one queue. Devices with a single transmit queue always use one CAKE."
+          >
+            <Pick
+              id={fid('mq')}
+              value={f.mqEgress}
+              options={[
+                { value: '', label: mq ? 'Use download setting (on)' : 'Use download setting (off)' },
+                { value: '1', label: 'On (cake_mq)' },
+                { value: '0', label: 'Off (one CAKE)' },
+              ]}
+              onChange={(v) => {
+                set('mqEgress', v);
+              }}
+            />
+          </Row>
+        </Group>
+      )}
       <Group title="Tins and fairness">
         <Row
           id={fid('diffserv')}

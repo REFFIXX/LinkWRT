@@ -74,3 +74,12 @@ test('the limits are 90% of what was measured, and the advice follows the delay'
   assert.match(advice({ ...m, up_ms: 10 }), /leave Smart Queue off/);
   assert.equal(addedDelay({ ...m, idle_ms: null }), undefined);
 });
+
+test('a speed limit cannot overwrite or delete another section with the same name', () => {
+  for (const inUse of [
+    section('custom', 'limit_02aabbccddee', {}),
+    section('device_limit', 'limit_02aabbccddee', { mac: other }),
+  ]) {
+    for (const down of ['', '5']) assert.throws(() => limitChanges([inUse], mac, { down, up: '' }), /different rule/i);
+  }
+});

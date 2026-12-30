@@ -27,7 +27,7 @@
 			"ubus": {
 				"milkflint": [ "signal_process" ],
 				"milkflint.luci": [ "enable", "disable" ],
-				"milkflint.sqm": [ "sync" ],
+				"milkflint.sqm": [ "sync", "limits" ],
 				"milkflint.tuning": [ "apply" ],
 				"milkflint.usb": [ "mount", "eject", "forget", "folder_list", "share_save", "share_pause", "share_delete", "format", "save_account", "delete_account" ],
 				"milkflint.firewalllog": [ "sync", "geoip", "set_key" ],
