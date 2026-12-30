@@ -13,7 +13,7 @@ import { rowClick } from '../firewall/forms';
 import { HeadRow, RowButton } from '../firewall/table-parts';
 import type { Device } from './api';
 import { DEVICE_ICONS } from './icons';
-import { connectionText, deviceLabel, reservedIp } from './model';
+import { connectionText, deviceLabel, placeLabel, reservedIp } from './model';
 import { displaySpeed } from './speed';
 
 const columns = [
@@ -62,7 +62,16 @@ function Connection({ d, vlanLabels }: { d: Device; vlanLabels?: Readonly<Record
         aria-hidden="true"
         className={cn('size-2 shrink-0 rounded-full', d.online ? 'bg-success' : 'border border-muted-foreground')}
       />
-      <span className="truncate">{connectionText(d, vlanLabels)}</span>
+      {d.wifi?.linkFrequencies !== undefined && d.wifi.linkFrequencies.length > 0 ? (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span>{d.wifi.band}</span>
+          <span className="text-xs wrap-anywhere text-muted-foreground">
+            {[d.wifi.ssid, placeLabel(d.network, vlanLabels), d.wifi.node].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+      ) : (
+        <span className="truncate">{connectionText(d, vlanLabels)}</span>
+      )}
     </span>
   );
 }

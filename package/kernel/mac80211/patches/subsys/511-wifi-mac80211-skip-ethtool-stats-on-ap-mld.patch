@@ -5,25 +5,26 @@ ethtool -S ap-mld0 walks ieee80211_get_stats() into sta_set_sinfo()
 with no station for that netdev. On mt7996e that NULL-derefs and
 panic-loops the Flint 4 when the Wi-Fi log asks for MU counters.
 
-Skip AP-MLD netdevs (survey only). sta_set_sinfo() is not patched:
-later OpenWrt hunks already move that function, and the ethtool walk
-never calls it for these devices.
+The interface name is configurable. Check the driver flag as well and
+take the wiphy lock before jumping to the survey path. Keep the original
+fallback for interfaces using the ap-mld prefix.
 
 ---
 --- a/net/mac80211/ethtool.c	2026-12-12 06:07:56.810774121 +0000
 +++ b/net/mac80211/ethtool.c	2026-12-12 06:07:56.810774121 +0000
-@@ -85,6 +85,10 @@
+@@ -108,6 +108,11 @@
  
- 	memset(data, 0, sizeof(u64) * STA_STATS_LEN);
+ 	guard(wiphy)(local->hw.wiphy);
  
-+	/* ap-mld* has no station of its own. Survey stats still apply. */
-+	if (!strncmp(dev->name, "ap-mld", 6))
++	/* AP MLDs have no single link for the station counters. */
++	if (!strncmp(dev->name, "ap-mld", 6) ||
++	    (sdata->vif.type == NL80211_IFTYPE_AP && ieee80211_vif_is_mld(&sdata->vif)))
 +		goto do_survey;
 +
- #define ADD_STA_STATS(sta)					\
- 	do {							\
- 		data[i++] += sinfo.rx_packets;			\
-@@ -139,7 +143,7 @@
+ 	if (sdata->vif.type == NL80211_IFTYPE_STATION) {
+ 		sta = sta_info_get_bss(sdata, sdata->vif.cfg.ap_addr);
+ 
+@@ -139,7 +144,7 @@
  	} else {
  		list_for_each_entry(sta, &local->sta_list, list) {
  			/* Make sure this station belongs to the proper dev */

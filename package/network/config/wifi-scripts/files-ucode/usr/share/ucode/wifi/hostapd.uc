@@ -69,12 +69,14 @@ function device_log_append(config) {
 function device_country_code(config) {
 	let status = global.ubus.call('network.wireless', 'status');
 	for (let name, radio in status) {
-		if (!radio.config.country)
+		// 00 selects the kernel's world domain. It is not a country
+		// code that hostapd can advertise in an 802.11d information element.
+		if (!radio.config.country || radio.config.country == '00')
 			continue;
 		config.country_code = radio.config.country;
 	}
 
-	if (!exists(config, 'country_code'))
+	if (!exists(config, 'country_code') || config.country_code == '00')
 		return;
 
 	if (config.hw_mode != 'a')

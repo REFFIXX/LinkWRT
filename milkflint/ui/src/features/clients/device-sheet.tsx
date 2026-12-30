@@ -35,6 +35,8 @@ export function DeviceSheet({
   onClose: () => void;
   onSave: (changes: Change[]) => void;
 }): ReactElement {
+  const associated = device.wifi?.associationFrequency;
+  const otherLinks = device.wifi?.linkFrequencies?.filter((freq) => freq !== associated) ?? [];
   const [name, setName] = useState(startName(device.name));
   const [icon, setIcon] = useState(device.icon ?? '');
   const [reserve, setReserve] = useState(reservedIp(device.reservation) !== undefined);
@@ -97,6 +99,12 @@ export function DeviceSheet({
         )}
         {device.wifi !== undefined && (
           <>
+            {associated !== undefined && <InfoRow label={'Association frequency'}>{String(associated)} MHz</InfoRow>}
+            {otherLinks.length > 0 && (
+              <InfoRow label={associated === undefined ? 'Link frequencies' : 'Other links'}>
+                {otherLinks.map((freq) => `${String(freq)} MHz`).join(', ')}
+              </InfoRow>
+            )}
             <InfoRow label="Signal">
               <SignalReading dbm={device.wifi.signal} snr={device.wifi.snr} empty="—" className="justify-end" />
             </InfoRow>

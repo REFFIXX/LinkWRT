@@ -1323,6 +1323,7 @@ HELD_PINS = {
 # The three fixes of 3.2.5 are in this mt76. A local patch that must not get lost goes here.
 MT76_LOCAL_PATCHES: tuple[str, ...] = (
     "100-wifi-mt76-mt7996-disable-pp-when-unpunctured.patch",
+    "101-mt7996-short-tx-free.patch",
 )
 
 
