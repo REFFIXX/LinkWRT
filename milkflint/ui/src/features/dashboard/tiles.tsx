@@ -163,7 +163,9 @@ export function InternetTile({ d, ap }: { d: Dashboard; ap: boolean }): ReactEle
         tone={g.tone}
         value={g.value}
         lines={
-          online ? [`Via ${gateway}`, `This router ${ipv4(d.lan)?.split('/')[0] ?? 'has no IPv4'}`] : ['No address from it yet']
+          online
+            ? [`Via ${gateway}`, `This router ${ipv4(d.lan)?.split('/')[0] ?? 'has no IPv4'}`]
+            : ['Waiting for an IP address']
         }
         times={times}
       />
@@ -487,7 +489,7 @@ export function BusiestTile({ d }: { d: Dashboard }): ReactElement {
         />
       </h2>
       {shown.length === 0 ? (
-        <p className="flex flex-1 items-center px-5 pb-4 text-sm text-muted-foreground">No devices on the Wi-Fi now</p>
+        <p className="flex flex-1 items-center px-5 pb-4 text-sm text-muted-foreground">No Wi-Fi devices connected</p>
       ) : (
         <ul {...list} aria-label="Busiest first" className="flex min-h-0 flex-1 flex-col gap-1.5 px-5 pt-3 pb-4 text-sm">
           {shown.map((c) => (

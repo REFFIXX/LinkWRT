@@ -21,14 +21,14 @@ export interface Credentials {
 
 export function validateCredentials(c: Credentials): Partial<Record<keyof Credentials, string>> {
   const e: Partial<Record<keyof Credentials, string>> = {};
-  if (!USER.test(c.user)) e.user = 'Letters, digits and . _ @ -, up to 64.';
+  if (!USER.test(c.user)) e.user = 'Use up to 64 letters, digits or these characters: . _ @ -';
   else if (c.user === API_USER) e.user = 'LinkWRT uses that name itself. Choose another.';
   // bcrypt uses 72 bytes of a password; golang's refuses longer ones
   const bytes = new TextEncoder().encode(c.password).length;
   if (c.password.length < 8) e.password = 'At least 8 characters.';
   else if (bytes > 72) e.password = 'At most 72 bytes (fewer characters with accents or emoji).';
-  else if (/[\r\n]/.test(c.password)) e.password = 'On one line.';
-  if (c.again !== c.password) e.again = 'The two don’t match.';
+  else if (/[\r\n]/.test(c.password)) e.password = 'Remove line breaks from the password.';
+  if (c.again !== c.password) e.again = 'The passwords do not match.';
   return e;
 }
 
@@ -155,7 +155,7 @@ export function networkRows(
   return [...(networks ?? [])]
     .sort((a, b) => (order(a) !== order(b) ? order(a) - order(b) : a.interface.localeCompare(b.interface)))
     .map((n) => ({
-      label: n.zone === 'lan' ? 'Home network' : n.zone === 'wg_in' ? 'WireGuard' : (guestLabel(n.zone) ?? n.interface),
+      label: n.zone === 'lan' ? 'Home network' : n.zone === 'wg_in' ? 'WireGuard Server' : (guestLabel(n.zone) ?? n.interface),
       subnets: [...n.ipv4.map(networkOf), ...n.ipv6],
     }))
     .filter((r) => r.subnets.length > 0);

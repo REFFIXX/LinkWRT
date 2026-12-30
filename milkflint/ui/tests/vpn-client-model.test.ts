@@ -370,10 +370,10 @@ test('its address can’t be inside one of the router’s networks, and IPv4 is 
   };
   assert.equal(check(['10.64.12.7/32']), undefined);
   assert.equal(check(['10.64.12.7']), undefined);
-  assert.match(check(['192.168.1.77/32']) ?? '', /192\.168\.1\.77 is inside/);
-  assert.match(check(['192.168.9.2/32']) ?? '', /inside/);
+  assert.match(check(['192.168.1.77/32']) ?? '', /192\.168\.1\.77 overlaps a local network/);
+  assert.match(check(['192.168.9.2/32']) ?? '', /overlaps a local network/);
   // a provider's wide network that holds the home network
-  assert.match(check(['192.168.1.2/16']) ?? '', /inside/);
+  assert.match(check(['192.168.1.2/16']) ?? '', /overlaps a local network/);
   assert.notEqual(check(['fd00::7/128']), undefined);
   assert.notEqual(check([]), undefined);
   assert.equal(check(['10.64.12.7/32', ' ', 'fd00::7/128']), undefined);
@@ -470,35 +470,38 @@ test('VPN DNS: stored in milkflint.vpn_client, validated, and IPv6-only requires
     summary(form({ useVpnDns: false }), form({ useVpnDns: true, dns: ['10.64.0.1'] }), data()).join(' '),
     /10\.64\.0\.1/,
   );
-  assert.match(summary(form({ useVpnDns: true }), form({ useVpnDns: false }), data()).join(' '), /this router’s DNS/);
+  assert.match(summary(form({ useVpnDns: true }), form({ useVpnDns: false }), data()).join(' '), /the router’s DNS servers/);
 });
 
-test('their DNS: with Use VPN’s DNS on, through the tunnel to the VPN’s DNS; off, falls back to router DNS', () => {
-  const line = (f: ClientForm, adguard: ClientData['adguard']): { ok: boolean; text: string } | undefined =>
-    describe(f, data(f, { adguard })).find((l) => l.text.startsWith('Their DNS lookups'));
+test('the DNS summary identifies the chosen servers, route and fallback when the VPN disconnects', () => {
+  const line = (f: ClientForm, adguard: ClientData['adguard']): { ok: boolean; text: string } | undefined => {
+    const lines = describe(f, data(f, { adguard })).filter((l) => l.text.includes('DNS'));
+    assert.equal(lines.length, 1);
+    return lines[0];
+  };
 
-  // Use VPN's DNS ON
+  // Use VPN DNS enabled
   assert.equal(line(form({ useVpnDns: true, dns: ['10.64.0.1'] }), undefined)?.ok, true);
   assert.match(
     line(form({ useVpnDns: true, dns: ['10.64.0.1'] }), undefined)?.text ?? '',
-    /VPN’s DNS \(10\.64\.0\.1\).*nowhere else/,
+    /VPN DNS servers \(10\.64\.0\.1\) through the tunnel only/,
   );
   assert.equal(line(form({ useVpnDns: true, dns: ['10.64.0.1'] }), 'automatic')?.ok, true);
   assert.match(
     line(form({ useVpnDns: true, dns: ['10.64.0.1'] }), 'automatic')?.text ?? '',
-    /AdGuard Home.*VPN’s DNS \(10\.64\.0\.1\)/,
+    /AdGuard Home.*VPN DNS servers \(10\.64\.0\.1\)/,
   );
   assert.equal(line(form({ useVpnDns: true, dns: [] }), undefined)?.ok, false);
 
-  // Use VPN's DNS OFF
+  // Use VPN DNS disabled
   const off = (over: Partial<ClientForm> = {}): ClientForm => form({ useVpnDns: false, ...over });
   assert.equal(line(off(), 'tunnel')?.ok, true);
-  assert.match(line(off(), 'tunnel')?.text ?? '', /through the tunnel.*nowhere else/);
-  assert.match(line(off({ killSwitch: false }), 'tunnel')?.text ?? '', /directly while the tunnel is down/);
+  assert.match(line(off(), 'tunnel')?.text ?? '', /through the tunnel only/);
+  assert.match(line(off({ killSwitch: false }), 'tunnel')?.text ?? '', /directly if the VPN disconnects/);
   assert.equal(line(off(), 'automatic')?.ok, false);
-  assert.match(line(off(), 'automatic')?.text ?? '', /Turn on “Use VPN’s DNS”/);
+  assert.match(line(off(), 'automatic')?.text ?? '', /Enable “Use VPN DNS”/);
   assert.equal(line(off(), undefined)?.ok, false);
-  assert.match(line(off(), undefined)?.text ?? '', /don’t go through the VPN/);
+  assert.match(line(off(), undefined)?.text ?? '', /DNS requests bypass the VPN/);
 });
 
 test('who uses it, in a few words for the answer', () => {
@@ -506,13 +509,13 @@ test('who uses it, in a few words for the answer', () => {
     guestZones: [{ id: 'guest' as const, label: 'Guest Wi-Fi' }],
     vlanZones: [{ id: 'vlan44', label: 'Homelab Network' }],
   };
-  assert.equal(whoSummary(form(), zones), 'Every home device');
+  assert.equal(whoSummary(form(), zones), 'All LAN devices');
   assert.equal(whoSummary(form({ who: 'only', macs: [MAC] }), zones), 'Only 1 device');
-  assert.equal(whoSummary(form({ who: 'except', macs: [MAC, 'aa:bb:cc:dd:ee:02'] }), zones), 'Every home device but 2 devices');
+  assert.equal(whoSummary(form({ who: 'except', macs: [MAC, 'aa:bb:cc:dd:ee:02'] }), zones), 'All LAN devices except 2 devices');
   assert.equal(whoSummary(form({ who: 'none', guests: ['guest'] }), zones), 'Guest Wi-Fi');
   assert.equal(whoSummary(form({ who: 'only', macs: [MAC], guests: ['guest'] }), zones), 'Only 1 device and Guest Wi-Fi');
   assert.equal(whoSummary(form({ who: 'none', vlans: ['vlan44'] }), zones), 'Homelab Network');
-  assert.equal(whoSummary(form({ who: 'none' }), zones), 'No one');
+  assert.equal(whoSummary(form({ who: 'none' }), zones), 'No devices selected');
 });
 
 test('per-VLAN VPN routing emits forwarding, MARK, and kill-switch leak rules for custom VLAN zones', () => {
@@ -556,9 +559,9 @@ test('per-VLAN VPN routing emits forwarding, MARK, and kill-switch leak rules fo
   assert.equal(forwardSection('lab-zone'), 'wg_out_lab_zone');
   assert.equal(markSection('lab-zone'), 'wg_out_mark_lab_zone');
   assert.equal(leakSection('lab-zone'), 'wg_out_leak_lab_zone');
-  assert.deepEqual(managerOf('wg_out_vlan44'), { page: 'vpn-client', title: 'Send Through a VPN' });
-  assert.deepEqual(managerOf('wg_out_mark_vlan44'), { page: 'vpn-client', title: 'Send Through a VPN' });
-  assert.deepEqual(managerOf('wg_out_leak_vlan44'), { page: 'vpn-client', title: 'Send Through a VPN' });
+  assert.deepEqual(managerOf('wg_out_vlan44'), { page: 'vpn-client', title: 'WireGuard Client' });
+  assert.deepEqual(managerOf('wg_out_mark_vlan44'), { page: 'vpn-client', title: 'WireGuard Client' });
+  assert.deepEqual(managerOf('wg_out_leak_vlan44'), { page: 'vpn-client', title: 'WireGuard Client' });
 });
 
 test('the devices to pick from: home-network ones, not the router’s own or what’s beyond it', () => {

@@ -169,10 +169,7 @@ export function LcdSetupPage(): ReactElement {
 
             <Card>
               <CardContent className="flex flex-col gap-1 pt-5">
-                <CardHeading
-                  title="Panel power"
-                  description="Turn the panel on or off, or lock it now. A schedule can do the same."
-                />
+                <CardHeading title="Panel power" description="Turn the display on or off, lock it or schedule these actions." />
                 <Field
                   id="lcd-power"
                   label="Right now"
@@ -220,7 +217,7 @@ export function LcdSetupPage(): ReactElement {
             <div className="grid gap-6 xl:grid-cols-2">
               <Card>
                 <CardContent className="flex flex-col gap-1 pt-5">
-                  <CardHeading title="Display behavior" description="Brightness and what the panel does while idle." />
+                  <CardHeading title="Display behavior" description="Set the brightness and choose when the display sleeps." />
                   <Field
                     id="lcd-brightness"
                     label="Brightness"

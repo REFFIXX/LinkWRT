@@ -106,7 +106,7 @@ test('responsiveness: the latest ping, the hour, and a word for how it compares'
 
   // a few lost in the last five minutes
   const lossy = hour.map((s, i) => (s.t > now - 300 && i % 10 === 0 ? { ...s, internet: null } : s));
-  assert.deepEqual(responsiveness(lossy, now).state, { tone: 'warning', label: 'Losing pings' });
+  assert.deepEqual(responsiveness(lossy, now).state, { tone: 'warning', label: 'Packet loss' });
 
   // one lost isn't worth a warning
   const one = hour.map((s, i) => (i === hour.length - 3 ? { ...s, internet: null } : s));
@@ -168,7 +168,7 @@ test('the path: shared steps, then the last hop, each with what is measured', ()
       ['Router', 'ok', 'OK'],
     ],
   );
-  assert.deepEqual(shared[0]?.figure, { label: 'Download now', value: '2 Mbit/s' });
+  assert.deepEqual(shared[0]?.figure, { label: 'Current download', value: '2 Mbit/s' });
   assert.equal(shared[1]?.route, 'sqm');
   assert.deepEqual(
     last.map((s) => [s.name, s.state, s.figure?.value]),
@@ -189,20 +189,20 @@ test('a band with no network switched on is off by choice, not down: no red flag
   assert.ok(off !== undefined);
   assert.equal(off.state, 'off');
   assert.equal(off.status, 'Off');
-  assert.deepEqual(off.lines, ['No network switched on']);
+  assert.deepEqual(off.lines, ['All networks are off']);
 });
 
 test('the path’s delays: only where the router measures them', () => {
   const { shared, last } = pathSteps(base);
   // past the gateway: the internet ping less the gateway's; the gateway itself as the first hop
-  assert.deepEqual(shared[0]?.delays, [{ label: 'Past the gateway, adds about', value: '7.5 ms' }]);
-  assert.ok(shared[0].lines.includes('To the gateway 1.5 ms'));
+  assert.deepEqual(shared[0]?.delays, [{ label: 'Estimated delay beyond gateway', value: '7.5 ms' }]);
+  assert.ok(shared[0].lines.includes('Gateway ping 1.5 ms'));
   // nothing measured inside the router, on the Wi-Fi or the cables
   for (const s of [shared[2], ...last]) assert.deepEqual(s?.delays, []);
   // a gateway that doesn't answer: the whole ping, no difference
   const silent = pathSteps({ ...base, probe: { internet: 9, gateway: undefined, gatewaySilent: true } }).shared[0];
   assert.deepEqual(silent?.delays, []);
-  assert.ok(silent.lines.includes('Ping 9 ms; the gateway doesn’t answer pings'));
+  assert.ok(silent.lines.includes('Ping 9 ms · no reply from the gateway'));
   // Network Quality off: no delay at all
   const off = pathSteps({ ...base, probe: undefined }).shared[0];
   assert.deepEqual(off?.delays, []);
@@ -232,7 +232,7 @@ test('the path flags a busy core, a full shaped line, and a link that is down', 
     { label: 'Queue up', value: '0.4 ms' },
   ]);
   assert.ok(busy.shared[1].lines.includes('Peaks 5 ms down'));
-  assert.ok(busy.shared[1].lines.includes('At 88% of its limit'));
+  assert.ok(busy.shared[1].lines.includes('88% of the limit in use'));
 
   const offline = pathSteps({ ...base, online: false });
   assert.equal(offline.shared[0]?.state, 'down');

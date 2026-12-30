@@ -61,7 +61,7 @@ export function NeedsPackage({
       }
       setBusy(false);
       if (s.ok) done();
-      else setError(s.error === '' ? 'The install did not finish. Try again.' : s.error);
+      else setError(s.error === '' ? 'Installation failed. Try again.' : s.error);
     };
     timer = window.setTimeout(() => void look(), 1500);
     return () => {
@@ -86,9 +86,9 @@ export function NeedsPackage({
   return (
     <Alert>
       <PackageIcon />
-      <AlertTitle>{name} is not on your router yet</AlertTitle>
+      <AlertTitle>{name} is not installed</AlertTitle>
       <AlertDescription>
-        <p>{what} It comes from your firmware’s own packages. Nothing else on your router changes.</p>
+        <p>{what} The router installs this package from the repository configured for your firmware.</p>
         {error !== '' && (
           <pre role="alert" className="mt-2 max-h-40 overflow-auto font-mono text-xs whitespace-pre-wrap text-destructive">
             {error}
@@ -96,7 +96,7 @@ export function NeedsPackage({
         )}
         <Button size="sm" className="mt-3" disabled={busy} onClick={() => void install()}>
           {busy ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
-          {busy ? 'Installing… this can take a minute' : `Install ${name}`}
+          {busy ? 'Installing… This can take a minute.' : `Install ${name}`}
         </Button>
       </AlertDescription>
     </Alert>

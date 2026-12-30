@@ -61,7 +61,7 @@ function WifiOffNotice({ forms, onTurnOn }: { forms: readonly RadioForm[]; onTur
           <p>Every band is on below. Check each one’s network name and password, then save.</p>
         ) : (
           <>
-            <p>Your Wi-Fi network is off on every band. Turn it on, give it a name and a password, and save.</p>
+            <p>Wi-Fi is off on all bands. Enable a band, set a network name and password, then save your changes.</p>
             <Button size="sm" onClick={onTurnOn}>
               <WifiIcon />
               Turn on Wi-Fi
@@ -139,7 +139,7 @@ export function WifiPage(): ReactElement {
     !forms.some((f) => f.enabled && f.band === '2g') &&
     forms.some((f, i) => f.band !== saved[i]?.band)
   )
-    warnings.push('No radio is left on 2.4 GHz. Smart plugs, bulbs and older devices often have only that band.');
+    warnings.push('No 2.4 GHz radio will remain active. Some smart home devices and older devices only support this band.');
   const turningOff = impacts.filter((im) => im.kind === 'off').map(radioLabel);
   const confirm: SaveConfirm | undefined =
     turningOff.length === 0
@@ -148,12 +148,12 @@ export function WifiPage(): ReactElement {
         ? {
             title: 'Turn off Wi-Fi?',
             description:
-              'Every band turns off when you save. Devices on Wi-Fi lose their connection, this one too if it’s on Wi-Fi. Then only a cable reaches the router.',
+              'Saving disables all Wi-Fi bands and disconnects every wireless device. You will need an Ethernet connection to access the router.',
             action: 'Turn off Wi-Fi',
           }
         : {
             title: `Turn off ${turningOff.join(' and ')}?`,
-            description: `Devices on ${turningOff.join(' and ')} lose Wi-Fi when you save, this one too if it’s connected there. It then reaches the router over another band or a cable.`,
+            description: `Saving disconnects devices on ${turningOff.join(' and ')}. If you are connected to one of these bands, reconnect on another band or use Ethernet.`,
             action: `Turn off ${turningOff.join(' and ')}`,
           };
 
@@ -205,7 +205,7 @@ export function WifiPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Networks & Radios" description="Your Wi-Fi network on each band: its name, password and radio." />
+      <PageHeader title="Networks & Radios" description="Set the network name, security and radio options for each band." />
       <div className="flex flex-col gap-4">
         {data !== undefined && data.forms.length > 0 && data.forms.every((f) => !f.enabled) && !data.mlo.enabled && (
           <WifiOffNotice

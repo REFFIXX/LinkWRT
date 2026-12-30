@@ -161,7 +161,7 @@ export function WeeklyReportPage(): ReactElement {
     <>
       <PageHeader
         title="Weekly Report"
-        description="What your network did, week by week. The router keeps 12 weeks, and nothing leaves it."
+        description="Review weekly network activity. Reports stay on the router for 12 weeks."
         actions={
           report !== undefined && (
             <PowerSwitch

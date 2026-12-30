@@ -72,7 +72,7 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
         ? {
             value: 'Your provider',
             encrypted: false,
-            text: 'Your internet provider’s DNS servers. Your provider sees every lookup.',
+            text: 'Your provider’s DNS servers receive every DNS request.',
           }
         : {
             value: capital(backup === undefined ? shortName(main) : `${shortName(main)} and ${shortName(backup)}`),
@@ -82,7 +82,7 @@ export function dnsAnswer(f: DnsForm, routerIp: string, adguard: boolean, outsid
 
   const size = f.cacheSize === '' ? DEFAULT_CACHE_SIZE : f.cacheSize;
   const cache = !f.cacheOn
-    ? 'Every lookup goes out to the DNS server.'
+    ? 'The router forwards each request to the DNS server.'
     : `Keeps up to ${Number(size).toLocaleString(LOCALE)} answers${f.quick ? `, and reuses expired ones for up to ${keepLabel(f.keepHours)}` : ''}.`;
   const caught = f.devices.own
     ? undefined
@@ -121,7 +121,7 @@ export function outsideNote(o: OutsideDns, mode: Mode): { title: string; text: s
       (mode === 'auto'
         ? 'If you choose servers here, dnsmasq splits lookups between both. '
         : 'dnsmasq splits lookups between it and the servers chosen here. ') +
-      `Change where lookups go in ${name} itself, or remove it first.`,
+      `Change the DNS settings in ${name} or remove it first.`,
   };
 }
 

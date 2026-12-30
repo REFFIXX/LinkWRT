@@ -94,7 +94,7 @@ export function ThemesPage(): ReactElement {
     <>
       <PageHeader
         title="Themes"
-        description="How the interface looks on every device. Light or dark is each device’s own choice."
+        description="The theme applies to all devices. Each device can select light or dark mode."
         actions={<SchemePicker />}
       />
       <div className="flex flex-col gap-8">

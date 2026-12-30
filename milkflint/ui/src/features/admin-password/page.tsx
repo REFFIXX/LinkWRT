@@ -116,7 +116,7 @@ function PasswordCard({ password, onResult }: { password: AdminPassword; onResul
     <Card className="scroll-mt-6">
       <CardHeading
         title={none ? 'Set the admin password' : 'Change the admin password'}
-        description="Used for LinkWRT and SSH (the root account). A few random words work well."
+        description="This password applies to the root account in LinkUI and SSH. Use a unique passphrase."
       />
       <form
         className="flex flex-col gap-4"
@@ -145,7 +145,7 @@ function PasswordCard({ password, onResult }: { password: AdminPassword; onResul
               }}
             />
           </Field>
-          <Field id="pw-again" label="Type it again" error={mismatch ? 'The two don’t match.' : undefined}>
+          <Field id="pw-again" label="Type it again" error={mismatch ? 'The passwords do not match.' : undefined}>
             <Input
               id="pw-again"
               type="password"
@@ -186,7 +186,7 @@ export function RouterAccessPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Router Access" description="Who can sign in to LinkWRT and SSH, HTTPS, and Dropbear’s keys." />
+      <PageHeader title="Router Access" description="Manage the administrator password, HTTPS, SSH access and authorized keys." />
       <div className="flex flex-col gap-4">
         {h.state.phase === 'moved' ? (
           <Moved url={h.state.url} fingerprint={h.fingerprint} />

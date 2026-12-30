@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'adguardhome',
   title: 'AdGuard Home',
-  description: 'Network-wide ad and tracker blocking.',
+  description: 'Block ads and trackers with AdGuard Home.',
   icon: ShieldBanIcon,
   group: 'security',
   order: 40,

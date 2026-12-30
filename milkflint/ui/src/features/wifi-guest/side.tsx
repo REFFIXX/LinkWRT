@@ -86,7 +86,7 @@ export function WhatItGets({
   const zones = `${href('firewall')}/zones`;
   return (
     <Card>
-      <CardHeading title="What its devices get" />
+      <CardHeading title="Network access" />
       <CardContent className="flex flex-col gap-4">
         <ul className="flex flex-col gap-2">
           <Can yes={access.internet}>

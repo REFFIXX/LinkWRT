@@ -524,7 +524,7 @@ test('its address: private, a host, and on no other network', () => {
     errors(form({ ipaddr }), others, d)['guest-ip'];
   for (const a of ['192.168.50.1', '10.1.2.3', '172.16.0.1', '172.31.0.1']) assert.equal(ip(a), undefined, a);
   for (const a of ['8.8.8.8', '172.32.0.1', '192.167.0.1', 'x', '']) assert.notEqual(ip(a), undefined, a);
-  for (const a of ['192.168.50.0', '192.168.50.255']) assert.match(ip(a) ?? '', /1 to 254/, a);
+  for (const a of ['192.168.50.0', '192.168.50.255']) assert.match(ip(a) ?? '', /between 1 and 254/, a);
   assert.match(ip('192.168.1.9') ?? '', /main network/);
   assert.match(ip('192.168.7.1', [], data({ lan: range('192.168.0.1', 16) })) ?? '', /main network/);
   assert.match(ip('192.168.70.1', [], data({ taken: [range('192.168.70.5', 24, 'WAN')] })) ?? '', /\(WAN\)/);
@@ -592,7 +592,7 @@ test('what the overview says: the name on its bands, each band’s own, or off',
   const radios = data().radios;
   assert.equal(networkSummary(form(), radios), 'Visitors on 2.4 GHz and 5 GHz');
   assert.equal(networkSummary(form({ enabled: false }), radios), 'Off');
-  assert.equal(networkSummary(form({ bands: { radio0: false, radio1: false } }), radios), 'On no band');
+  assert.equal(networkSummary(form({ bands: { radio0: false, radio1: false } }), radios), 'No band selected');
   const own = {
     radio0: { ssid: 'G24', encryption: 'psk2', cipher: '', key: 'password-two-four' },
     radio1: { ssid: 'G5', encryption: 'sae', cipher: '', key: 'password-five' },
@@ -623,10 +623,10 @@ test('the QR codes to join: one when the bands are the same, one per band when n
 
 test('More settings in a line: what’s set there, so nothing hides behind the fold', () => {
   const radios = data().radios;
-  assert.equal(moreSummary(form(), radios), 'Devices kept apart · 192.168.9.1');
+  assert.equal(moreSummary(form(), radios), 'Client isolation on · 192.168.9.1');
   assert.equal(
     moreSummary(form({ isolate: false, same: false, downMbit: '50', upMbit: '' }), radios),
-    'Each band its own name · Devices can reach each other · Limited to 50 down Mbit/s · 192.168.9.1',
+    'Separate Wi-Fi names · Client isolation off · Limit: 50 Mbit/s down · 192.168.9.1',
   );
 });
 
@@ -644,18 +644,20 @@ test('what saving does to devices on networks on air now', () => {
   const second = form({ id: 'guest2', label: 'Smart home', ipaddr: '192.168.10.1' });
   // a new network and an unchanged one: nothing
   assert.deepEqual(saveWarnings([on, second], [on], radios), []);
-  assert.deepEqual(saveWarnings([form({ enabled: false })], [on], radios), ['Guests goes off the air, and its devices lose it.']);
+  assert.deepEqual(saveWarnings([form({ enabled: false })], [on], radios), [
+    'Turning off “Guests” will disconnect all devices on this network.',
+  ]);
   assert.deepEqual(saveWarnings([form({ shared: { ...on.shared, key: 'another-long-key' } })], [on], radios), [
-    'Devices on Guests have to join again with its new password.',
+    'Devices on Guests must reconnect using the new password.',
   ]);
   assert.deepEqual(saveWarnings([form({ shared: { ...on.shared, ssid: 'New name', key: 'another-long-key' } })], [on], radios), [
-    'Devices on Guests have to join again with its new name and password.',
+    'Devices on Guests must reconnect using the new name and password.',
   ]);
   assert.deepEqual(saveWarnings([form({ isolate: false })], [on], radios), [
-    'Guests’s Wi-Fi restarts where it changes. Its devices reconnect within a few seconds.',
+    'Wi-Fi will restart on the affected bands for “Guests”. Devices should reconnect within a few seconds.',
   ]);
   assert.deepEqual(saveWarnings([form({ bands: { radio0: true, radio1: false } })], [on], radios), [
-    'Guests’s Wi-Fi restarts where it changes. Its devices reconnect within a few seconds.',
+    'Wi-Fi will restart on the affected bands for “Guests”. Devices should reconnect within a few seconds.',
   ]);
   // a speed limit or a label: its devices stay
   assert.deepEqual(saveWarnings([form({ downMbit: '20', label: 'Visitors' })], [on], radios), []);

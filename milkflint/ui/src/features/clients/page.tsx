@@ -154,7 +154,10 @@ export function ClientsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="All Devices" description="Open a device for its data, speed limit, VPN and schedule." />
+      <PageHeader
+        title="All Devices"
+        description="Select a device to see data usage, set a speed limit or manage VPN access and schedules."
+      />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         {error !== undefined && data === undefined ? (

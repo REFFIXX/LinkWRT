@@ -34,8 +34,8 @@ function LightsCard({ on, onDone }: { on: boolean; onDone: (c: Controls) => void
       <CardContent className="flex flex-col gap-4">
         <Field
           id="controls-lights"
-          label="Lights on the router"
-          {...explain('Off keeps them dark, also after a restart. They still blink while the router starts.', [
+          label="Router LEDs"
+          {...explain('This setting persists after a restart. The LEDs may still flash during startup.', [
             'system.@system[0].leds_off',
           ])}
         >
@@ -58,7 +58,7 @@ function LightsCard({ on, onDone }: { on: boolean; onDone: (c: Controls) => void
           />
         </Field>
         <p className="text-sm text-muted-foreground">
-          Dark only at night? <a href="#/schedules">Scheduled Tasks</a> can turn them off and on at set times.
+          To turn the LEDs off overnight, use <a href="#/schedules">Scheduled Tasks</a> to set the off and on times.
         </p>
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
       </CardContent>
@@ -91,13 +91,13 @@ function SwitchCard({
   };
   return (
     <Card>
-      <CardHeading title="Switch on the side" />
+      <CardHeading title="Side switch" />
       <CardContent className="flex flex-col gap-4">
         <Field
           id="controls-switch"
-          label="It turns on and off"
+          label="Switch action"
           {...explain(
-            'The router follows the switch right away, and again after each restart. Wi-Fi leaves the connection to a hotel or phone alone, and turns back on only what the switch turned off.',
+            'The switch position takes effect immediately and at startup. The Wi-Fi action leaves the wireless internet connection active and restores only the networks the switch disabled.',
             ['milkflint.controls.switch'],
             { recommended: 'VPN' },
           )}
@@ -113,7 +113,7 @@ function SwitchCard({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="nothing">Nothing</SelectItem>
+              <SelectItem value="nothing">No action</SelectItem>
               {ACTIONS.map((a) => (
                 <SelectItem key={a} value={a} disabled={!choices[a] && state.action !== a}>
                   {ACTION_TEXT[a].label}
@@ -134,7 +134,7 @@ function SwitchCard({
               save(state.action, !state.swap);
             }}
           >
-            Swap the two sides
+            Reverse switch positions
           </Button>
         )}
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
@@ -164,7 +164,7 @@ export function ControlsPage(): ReactElement {
           {now.lights !== null && <LightsCard on={now.lights.on} onDone={done} />}
           {now.fan !== null && <FanCard key={now.fan.temps.join(' ')} fan={now.fan} onSaved={done} />}
           {now.switch === null && now.lights === null && now.fan === null && (
-            <p className="text-sm text-muted-foreground">This router has no fan, lights, or switch that LinkWRT can set.</p>
+            <p className="text-sm text-muted-foreground">LinkWRT can’t control the fan, LEDs or side switch on this model.</p>
           )}
         </div>
       )}

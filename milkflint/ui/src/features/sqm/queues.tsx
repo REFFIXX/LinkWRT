@@ -133,7 +133,7 @@ export function QueuesCard({
     <Card>
       <CardHeading
         title="Queues and processors"
-        description="Where CAKE runs, every 2 s"
+        description="Active CAKE queues, updated every two seconds"
         action={
           net.cpus.some((c) => c.network !== undefined) && (
             <Badge variant="secondary" className="tabular">

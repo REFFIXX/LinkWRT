@@ -103,7 +103,7 @@ export function responsiveness(all: readonly ProbeSample[], now: number): Respon
   let state: Responsiveness['state'];
   if (recentSamples.length === 0) state = { tone: 'info', label: 'Measuring' };
   else if (recent.answered === 0) state = { tone: 'destructive', label: 'Not answering' };
-  else if (recent.loss > 0.02) state = { tone: 'warning', label: 'Losing pings' };
+  else if (recent.loss > 0.02) state = { tone: 'warning', label: 'Packet loss' };
   else if (
     recent.answered >= MIN_ROUNDS &&
     hour.answered >= 5 * MIN_ROUNDS &&
@@ -366,14 +366,14 @@ const delay = (us: number | undefined): string => (us === undefined ? '—' : `$
 /** The internet step's delays: past the gateway (the internet ping less the gateway's), and the gateway itself. */
 function internetDelays(probe: PathInput['probe']): { delays: PathStep['delays']; lines: string[] } {
   if (probe === undefined) return { delays: [], lines: ['Delay not measured: Network Quality is off'] };
-  if (probe.internet === undefined) return { delays: [], lines: ['No ping answered in the last 5 minutes'] };
+  if (probe.internet === undefined) return { delays: [], lines: ['No ping replies in the last 5 minutes'] };
   if (probe.gatewaySilent || probe.gateway === undefined) {
     // the whole way only: no first hop to take off
-    return { delays: [], lines: [`Ping ${ms(probe.internet)}; the gateway doesn’t answer pings`] };
+    return { delays: [], lines: [`Ping ${ms(probe.internet)} · no reply from the gateway`] };
   }
   return {
-    delays: [{ label: 'Past the gateway, adds about', value: ms(Math.max(0, probe.internet - probe.gateway)) }],
-    lines: [`To the gateway ${ms(probe.gateway)}`],
+    delays: [{ label: 'Estimated delay beyond gateway', value: ms(Math.max(0, probe.internet - probe.gateway)) }],
+    lines: [`Gateway ping ${ms(probe.gateway)}`],
   };
 }
 
@@ -395,7 +395,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
       status: p.online ? 'Connected' : 'Not connected',
       delays: [],
       figure: undefined,
-      lines: p.online ? [`Via ${p.gateway ?? 'the LAN'}`] : ['No address from it yet'],
+      lines: p.online ? [`Via ${p.gateway ?? 'the LAN'}`] : ['Waiting for an IP address'],
     });
   } else {
     const measured = p.online ? internetDelays(p.probe) : { delays: [], lines: [] };
@@ -406,7 +406,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
       state: p.online ? (p.lineBusy ? 'busy' : 'ok') : 'down',
       status: p.noWan ? 'Not set up' : p.online ? (p.lineBusy ? 'Busy' : 'Online') : 'Offline',
       delays: measured.delays,
-      figure: p.online && p.wanDown !== undefined ? { label: 'Download now', value: formatBitrate(p.wanDown) } : undefined,
+      figure: p.online && p.wanDown !== undefined ? { label: 'Current download', value: formatBitrate(p.wanDown) } : undefined,
       lines: p.online
         ? [...measured.lines, ...(p.wanUp === undefined ? [] : [`Upload ${formatBitrate(p.wanUp)}`])]
         : [p.noWan ? 'No internet connection set up' : 'The WAN link is down'],
@@ -430,7 +430,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
             status: 'Off',
             delays: [],
             figure: undefined,
-            lines: ['Keeps latency low when the line is busy'],
+            lines: ['Reduces delays when the connection is busy'],
           }
         : {
             key: 'sqm',
@@ -444,9 +444,9 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
             ),
             figure: undefined,
             lines: [
-              `Limits ${limit(down)} down, ${limit(up)} up`,
+              `Download limit ${limit(down)} · upload limit ${limit(up)}`,
               ...(peaks.length > 0 ? [`Peaks ${peaks.join(', ')}`] : []),
-              ...(busy ? [`At ${formatPercent(Math.max(shapingShare(down), shapingShare(up)))} of its limit`] : []),
+              ...(busy ? [`${formatPercent(Math.max(shapingShare(down), shapingShare(up)))} of the limit in use`] : []),
             ],
           },
     );
@@ -464,7 +464,7 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
     figure: p.cpu === undefined ? undefined : { label: 'CPU', value: formatPercent(p.cpu) },
     lines: [
       ...(p.cores.length > 0 ? [`${formatNumber(p.cores.length)} core${p.cores.length === 1 ? '' : 's'}`] : []),
-      ...(p.cores.length > 1 ? [`Busiest core ${formatPercent(busiest)}`] : []),
+      ...(p.cores.length > 1 ? [`Busiest core at ${formatPercent(busiest)}`] : []),
     ],
   });
 
@@ -478,13 +478,13 @@ export function pathSteps(p: PathInput): { shared: PathStep[]; last: PathStep[] 
     figure: r.up ? { label: 'Devices', value: formatNumber(r.clients) } : undefined,
     lines:
       r.off === true
-        ? ['No network switched on']
+        ? ['All networks are off']
         : r.up
           ? [
               [r.channel === undefined ? undefined : `Channel ${String(r.channel)}`, r.htmode].filter(Boolean).join(' · '),
               ...(r.rateDown === undefined ? [] : [`Download ${formatBitrate(r.rateDown)}`]),
             ].filter((l) => l !== '')
-          : ['No broadcast'],
+          : ['Enabled but not broadcasting'],
   }));
   last.push({
     key: 'wired',

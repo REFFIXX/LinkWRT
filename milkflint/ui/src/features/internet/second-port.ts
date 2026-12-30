@@ -44,7 +44,7 @@ export function secondPortChanges(c: SecondPortConfigs, board: readonly string[]
     return no(`The connection “${taken['.name']}” already uses that port. Move or delete it on Network Devices first.`);
   }
   if (c.network.some((s) => s['.type'] === 'bridge-vlan' && list(s, 'ports').some((p) => onPort(p.split(':')[0], port)))) {
-    return no('A VLAN set up by hand on the bridge uses that port. Take it out there first.');
+    return no('A manually configured VLAN on this bridge uses the port. Remove the port from that VLAN first.');
   }
   const zones = c.firewall.filter((s) => s['.type'] === 'zone');
   const zone = zones.find((s) => str(s, 'name') === 'wan') ?? zones.find((s) => list(s, 'network').includes('wan'));

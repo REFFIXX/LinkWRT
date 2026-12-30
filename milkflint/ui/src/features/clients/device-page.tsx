@@ -66,7 +66,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
           <NeedsPackage
             page="speed-limit"
             name="Speed limits"
-            what="A small part of the kernel holds back one device, so that the others keep their speed."
+            what="Set a bandwidth limit for this device to leave more capacity for other devices."
             onDone={lookAgain}
           />
         )}
@@ -78,9 +78,9 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
               label={way === 'down' ? 'Download' : 'Upload'}
               error={errors[way]}
               {...explain(
-                'The most this device gets from the internet. Copying between devices at home is not limited. Empty means no limit. While any device has a limit, hardware flow offloading is off, so a very fast line uses more of the router’s CPU.',
+                'Limit this device’s internet speed. Local transfers are unaffected. Leave the field blank for no limit. Setting a limit on any device disables hardware flow offloading, which can increase CPU usage on fast connections.',
                 [`milkflint.@device_limit.${way}`],
-                { recommended: 'Empty' },
+                { recommended: 'Leave blank' },
               )}
             >
               <div className="flex items-center gap-2">
@@ -135,18 +135,18 @@ function VpnCard({ device, busy, apply }: { device: Device; busy: boolean; apply
   const { mac, network } = device;
   const on = data !== undefined && throughVpn(data.form, mac, network);
   const other = data === undefined ? undefined : withVpn(data.form, mac, network, !on);
-  let text: ReactNode = 'Reading…';
+  let text: ReactNode = 'Checking VPN status…';
   if (error !== undefined) text = errorMessage(error);
   else if (data !== undefined) {
-    if (!data.exists) text = 'No VPN is set up.';
-    else if (!data.form.enabled) text = 'The VPN is off.';
+    if (!data.exists) text = 'No WireGuard client is configured.';
+    else if (!data.form.enabled) text = 'The WireGuard client is off.';
     else if (other === undefined)
       text = on
         ? network === undefined || network === 'lan'
-          ? 'This is the only device in the VPN. Turn the VPN off on its own page.'
-          : 'Its whole network goes through the VPN.'
-        : 'Its network does not go through the VPN.';
-    else text = on ? 'Its internet goes through the VPN.' : 'Its internet goes straight out.';
+          ? 'This is the only device using the VPN. To disconnect it, disable the VPN on the WireGuard Client page.'
+          : 'All devices on this network use the VPN.'
+        : 'Devices on this network bypass the VPN.';
+    else text = on ? 'This device uses the VPN for internet access.' : 'This device connects to the internet directly.';
   }
   return (
     <Card>
@@ -156,7 +156,7 @@ function VpnCard({ device, busy, apply }: { device: Device; busy: boolean; apply
           other !== undefined &&
           data !== undefined && (
             <Switch
-              aria-label="Send this device through the VPN"
+              aria-label="Route this device’s traffic through the VPN"
               checked={on}
               disabled={busy}
               onCheckedChange={() => {
@@ -171,7 +171,7 @@ function VpnCard({ device, busy, apply }: { device: Device; busy: boolean; apply
       />
       <CardContent className="flex flex-col gap-2">
         <p className="text-sm">{text}</p>
-        <GoLink href={href('vpn-client')}>Send Through a VPN</GoLink>
+        <GoLink href={href('vpn-client')}>WireGuard Client</GoLink>
       </CardContent>
     </Card>
   );
@@ -203,10 +203,10 @@ function ControlCard({ mac }: { mac: string }): ReactElement {
         <p className="text-sm" aria-live="polite">
           {data === undefined
             ? error === undefined
-              ? 'Reading…'
+              ? 'Checking access rules…'
               : errorMessage(error)
             : is === undefined
-              ? 'Always allowed: no schedule and no pause.'
+              ? 'Internet access is unrestricted. No schedule or pause is active.'
               : `${is.who === undefined ? '' : `${is.who} · `}${is.text}${is.next === undefined ? '' : `. ${is.next}`}.`}
         </p>
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
@@ -264,13 +264,13 @@ function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply:
   const sites = bySite(blocked.data ?? []);
   return (
     <>
-      <Answer columns={3} label="This device in short">
+      <Answer columns={3} label="Device overview">
         <AnswerCell
           title="Now"
           value={<Badge variant={device.online ? 'success' : 'outline'}>{device.online ? 'Online' : 'Offline'}</Badge>}
         >
           {formatLiveSpeed(device.down, device.up, formatBitrate) ??
-            (device.online ? 'No live speed for this device' : 'Not connected')}
+            (device.online ? 'Current speed unavailable' : 'Not connected')}
         </AnswerCell>
         <AnswerCell
           title="Data this period"
@@ -280,15 +280,15 @@ function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply:
           {used.data === undefined
             ? used.error === undefined
               ? 'Reading…'
-              : 'Data usage is not counted now'
+              : 'Data usage tracking is off'
             : `${formatBytes(used.data.down)} down, ${formatBytes(used.data.up)} up`}
         </AnswerCell>
         <AnswerCell
-          title="Blocked lately"
+          title="Recently blocked"
           value={<Figure>{blocked.data === undefined ? '—' : formatNumber(blocked.data.length)}</Figure>}
           action={<GoLink href={href('content-filtering')}>Content Filtering</GoLink>}
         >
-          {sites.length === 0 ? 'Nothing' : `${formatNumber(sites.length)} ${sites.length === 1 ? 'site' : 'sites'}`}
+          {sites.length === 0 ? 'None' : `${formatNumber(sites.length)} ${sites.length === 1 ? 'site' : 'sites'}`}
         </AnswerCell>
       </Answer>
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -300,7 +300,7 @@ function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply:
           <CardContent>
             {blocked.error !== undefined && <p className="text-sm text-destructive">{errorMessage(blocked.error)}</p>}
             {blocked.data !== undefined && sites.length === 0 && (
-              <p className="text-sm text-muted-foreground">Nothing lately. AdGuard Home lists what it blocks when it is on.</p>
+              <p className="text-sm text-muted-foreground">No recent blocks. AdGuard Home records blocked sites when enabled.</p>
             )}
             {sites.slice(0, 12).map((s) => (
               <InfoRow key={s.domain} label={s.domain}>

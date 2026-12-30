@@ -334,7 +334,7 @@ export function Ipv6Page(): ReactElement {
 
   return (
     <>
-      <PageHeader title="IPv6" description="IPv6 from your provider, and how devices get their addresses." />
+      <PageHeader title="IPv6" description="Configure your IPv6 connection and how devices receive their addresses." />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
         <Ipv6Answer saved={data?.form} />

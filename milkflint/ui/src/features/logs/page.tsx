@@ -318,7 +318,7 @@ export function LogsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader title="Logs" description="What the router has logged, newest at the bottom, updated live." />
+      <PageHeader title="Logs" description="Live log entries appear in chronological order, with the newest at the bottom." />
       <div className="flex flex-col gap-4">
         <Card className="gap-0 pt-4 pb-5">
           <div className="px-5">
@@ -417,7 +417,7 @@ export function LogsPage(): ReactElement {
                     ))}
                     {data !== undefined && shown.length === 0 && (
                       <div className="text-muted-foreground">
-                        {data.lines.length === 0 ? 'Nothing logged yet.' : 'No lines match the filter.'}
+                        {data.lines.length === 0 ? 'No entries yet.' : 'No entries match this filter.'}
                       </div>
                     )}
                   </pre>

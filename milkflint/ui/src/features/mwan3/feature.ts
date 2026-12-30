@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'mwan3',
   title: 'Multi-WAN',
-  description: 'Failover, load balancing, and health checks across WAN links.',
+  description: 'Monitor multiple internet connections and configure failover, load balancing and traffic rules.',
   icon: SplitIcon,
   group: 'network',
   order: 49,

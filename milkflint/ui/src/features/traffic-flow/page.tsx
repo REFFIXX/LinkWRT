@@ -288,7 +288,7 @@ export function TrafficFlowPage(): ReactElement {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Live Traffic"
-        description="World flows, device streams, ports, and blocked probes."
+        description="View active connections by location, device and port, and review blocked traffic."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={paused ? 'secondary' : stale ? 'warning' : 'success'}>

@@ -31,7 +31,7 @@ export interface ParsedReservations {
   error?: string;
 }
 
-const ARCHIVE = 'This looks like a backup archive. Open it and choose etc/config/dhcp.';
+const ARCHIVE = 'This file appears to be a backup archive. Extract it and select etc/config/dhcp.';
 
 function stripComment(value: string): string {
   let quote: string | undefined;
@@ -104,7 +104,7 @@ function parseJson(text: string): ParsedReservations {
   try {
     data = JSON.parse(text) as unknown;
   } catch {
-    return { hosts: [], error: 'This is not a DHCP config or a JSON list.' };
+    return { hosts: [], error: 'Select a DHCP configuration file or a JSON list.' };
   }
   const rows = Array.isArray(data)
     ? data

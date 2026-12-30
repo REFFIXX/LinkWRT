@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'wifi-iot',
   title: 'IoT Wi-Fi',
-  description: 'Isolated networks for smart-home plugs, bulbs, cameras, and hubs.',
+  description: 'Connect smart home devices to a separate Wi-Fi network.',
   icon: CpuIcon,
   group: 'wifi',
   order: 25,

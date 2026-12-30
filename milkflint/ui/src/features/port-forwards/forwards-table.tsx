@@ -179,7 +179,7 @@ function RowAction({ r, actions }: { r: Redirect; actions: Actions }): ReactElem
           body:
             managed === undefined
               ? 'This deletes it for good. Turn it off instead to keep it for later.'
-              : `The ${managed.title} page made it, and adds it back when you next save there.`,
+              : `The next time you save changes on the ${managed.title} page, the router will recreate this rule.`,
           action: 'Delete',
           changes: [{ op: 'delete', config: 'firewall', section: r.section }],
         });
@@ -231,7 +231,7 @@ function upnpEmpty(data: FirewallData, mappings: readonly UpnpMapping[] | undefi
   if (data.upnp !== true)
     return 'UPnP is off. Games and consoles can’t open the ports they need themselves, and may report a strict NAT type.';
   if (mappings === undefined) return 'Loading…';
-  return mappings.length === 0 ? 'No device has opened a port right now.' : undefined;
+  return mappings.length === 0 ? 'No temporary ports are open.' : undefined;
 }
 
 const upnpLeft = (m: UpnpMapping): string =>

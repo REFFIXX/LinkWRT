@@ -4,8 +4,8 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'why-slow',
-  title: 'Why Is It Slow?',
-  description: 'One answer: the internet line, the Wi-Fi, a full line, DNS, or the router.',
+  title: 'Performance Diagnostics',
+  description: 'Check for slow internet, weak Wi-Fi, network congestion, DNS delays and high CPU usage.',
   icon: TurtleIcon,
   group: 'speed',
   order: 5,

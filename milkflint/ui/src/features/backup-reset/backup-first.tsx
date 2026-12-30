@@ -24,7 +24,7 @@ export function BackupFirst(): ReactElement {
         Download a backup first
       </Button>
       <span role="status" className={cn('text-xs', typeof state === 'object' ? 'text-destructive' : 'text-muted-foreground')}>
-        {state === 'done' ? 'Saved to your downloads.' : typeof state === 'object' ? `Backup failed: ${state.error}` : ''}
+        {state === 'done' ? 'Saved to your downloads.' : typeof state === 'object' ? `Backup failed. ${state.error}` : ''}
       </span>
     </div>
   );

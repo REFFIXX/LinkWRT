@@ -101,7 +101,7 @@ export function SearchSelect({
           className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
         >
           {shown.length === 0 ? (
-            <div className="px-2 py-1.5 text-sm text-muted-foreground">No match</div>
+            <div className="px-2 py-1.5 text-sm text-muted-foreground">No results</div>
           ) : (
             shown.map((o, i) => (
               <div

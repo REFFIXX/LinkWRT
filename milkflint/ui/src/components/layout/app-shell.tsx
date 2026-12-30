@@ -150,7 +150,7 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
             className="fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-sidebar-border shadow-lg outline-none data-[state=open]:animate-[mf-drawer-in_var(--mf-duration-slow)_var(--mf-ease-enter)] lg:hidden"
           >
             <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">Pages of the router interface</DialogPrimitive.Description>
+            <DialogPrimitive.Description className="sr-only">Router settings</DialogPrimitive.Description>
             <Sidebar
               active={route}
               board={board}
@@ -171,7 +171,9 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
           <Alert variant="info" className="mb-6">
             <EyeIcon />
             <AlertTitle>Look only</AlertTitle>
-            <AlertDescription>These pages show your router. It refuses every change, so nothing is saved.</AlertDescription>
+            <AlertDescription>
+              This interface is read-only. You can view the router’s settings, but changes won’t be saved.
+            </AlertDescription>
           </Alert>
         )}
         {password !== 'set' && <PasswordBar password={password} />}

@@ -78,7 +78,7 @@ export function BanipPage(): ReactElement {
   const header = (
     <PageHeader
       title="banIP"
-      description="Blocks connections from addresses known for attacks, and to addresses your devices should never reach."
+      description="Block incoming and outgoing connections using IP address lists."
       actions={
         c?.installed === true && c.mode !== 'ap' ? (
           <Button

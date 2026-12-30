@@ -201,9 +201,10 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
   },
   vpn: {
     category: 'anonymizers',
-    text: 'VPN providers’ addresses, both ways.',
+    text: 'Block incoming and outgoing traffic to known VPN providers.',
     risk: 'high',
-    riskText: 'Your devices can’t use a VPN service, and VPN users can’t reach you.',
+    riskText:
+      'Devices on your network may lose access to VPN services. Connections from listed VPN addresses will also be blocked.',
   },
   vpndc: {
     category: 'anonymizers',

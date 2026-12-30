@@ -116,7 +116,7 @@ export function AirtimeSection({
     <Card>
       <CardHeading
         title="Airtime fairness"
-        description="Where it’s on, a device with a poor link gets a smaller share of the air while others want it."
+        description="When devices compete for bandwidth, airtime fairness limits how long slower devices can occupy the channel."
       />
       <CardContent className="flex flex-col gap-4">
         <div>
@@ -646,7 +646,7 @@ export function GroupSection({ forms, set }: Omit<SectionProps, 'options'>): Rea
     <Card>
       <CardHeading
         title="Group traffic and priorities"
-        description="How multicast reaches devices, and what each DSCP mark gets on Wi-Fi."
+        description="Set how Wi-Fi handles multicast traffic and maps DSCP values to priorities."
       />
       <CardContent>
         <BandTable

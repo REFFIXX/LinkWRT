@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'mesh',
   title: 'Mesh',
-  description: 'Access points around your main router, by cable or over Wi-Fi (802.11s, mesh11sd).',
+  description: 'Connect access points over Ethernet or an 802.11s wireless mesh.',
   icon: WaypointsIcon,
   group: 'wifi',
   order: 30,

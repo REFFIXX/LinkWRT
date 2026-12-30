@@ -798,7 +798,7 @@ export function RuleSheet({
             )}
             <p className="text-xs text-muted-foreground">
               {Object.keys(errors).length > 0
-                ? 'Fix what’s marked to save.'
+                ? 'Correct the highlighted settings before saving.'
                 : changes.length === 0
                   ? 'No changes yet.'
                   : `${String(changes.length)} change${changes.length === 1 ? '' : 's'} to apply.`}

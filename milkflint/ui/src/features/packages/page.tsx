@@ -300,7 +300,7 @@ export function PackagesPage(): ReactElement {
           <Card>
             <CardHeading
               title="Install a package"
-              description="Searches OpenWrt’s apk feeds. If you find nothing, update the index first."
+              description="Search OpenWrt’s apk feeds. Update the package index if no packages appear."
             />
             <CardContent className="flex flex-col gap-4">
               <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => void runSearch(e)}>

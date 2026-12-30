@@ -82,7 +82,7 @@ function UpgradeCountdown({ since, phase }: { since: number; phase: RestartPhase
             {phase === 'back'
               ? 'Sign in again to see the new firmware.'
               : left > 0
-                ? 'Usually back in about 2 minutes.'
+                ? 'The router usually reconnects in about two minutes.'
                 : 'Taking a little longer than usual. Still checking.'}
           </span>
         </div>
@@ -368,7 +368,11 @@ export function UpgradePage(): ReactElement {
           <CardContent className="flex flex-col gap-4">
             {stage.kind === 'upgrading' ? (
               <>
-                <Note tone="info" icon={<LoaderCircleIcon className="animate-spin" />} title="Upgrading… don’t unplug the router">
+                <Note
+                  tone="info"
+                  icon={<LoaderCircleIcon className="animate-spin" />}
+                  title="Installing firmware. Keep the router connected to power."
+                >
                   This takes about 2 minutes. The lights may flash. The page reloads when the router is back
                   {keep ? '' : ' (at http://192.168.1.1/, with factory settings)'}.
                 </Note>
@@ -398,12 +402,14 @@ export function UpgradePage(): ReactElement {
                   </Detail>
                 </dl>
                 {ready.validation.valid ? (
-                  <Note tone="success" icon={<CheckCircle2Icon />} title="The image fits this router">
+                  <Note tone="success" icon={<CheckCircle2Icon />} title="Image validation passed">
                     {ORIGINS[ready.from]}
                   </Note>
                 ) : (
-                  <Note tone="destructive" icon={<XCircleIcon />} title="This image doesn’t look right for this router">
-                    {failedTests.length > 0 ? `Failed checks: ${failedTests.join(', ')}.` : 'It failed the image checks.'}
+                  <Note tone="destructive" icon={<XCircleIcon />} title="Image validation failed">
+                    {failedTests.length > 0
+                      ? `Failed checks: ${failedTests.join(', ')}.`
+                      : 'The image did not pass the compatibility checks.'}
                     {ready.check.test_output !== undefined && ready.check.test_output !== '' && (
                       <pre className="mt-1 max-h-32 overflow-auto font-mono text-xs whitespace-pre-wrap">
                         {ready.check.test_output}
@@ -463,7 +469,7 @@ export function UpgradePage(): ReactElement {
                   </Note>
                 )}
                 {erasing && (
-                  <Note tone="warning" icon={<TriangleAlertIcon />} title="Installing this erases every setting">
+                  <Note tone="warning" icon={<TriangleAlertIcon />} title="Installing will erase all settings">
                     {erasedText(ready.choice.kind)}
                   </Note>
                 )}
@@ -483,7 +489,7 @@ export function UpgradePage(): ReactElement {
                 >
                   <CloudUploadIcon className={cn('size-6 text-muted-foreground', dragging && 'text-primary')} aria-hidden />
                   <span className="text-sm font-medium">
-                    {dragging ? 'Drop it to upload' : 'Choose a firmware file, or drop it here'}
+                    {dragging ? 'Drop the file to upload it' : 'Choose a firmware image or drop it here'}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     The router checks the file after the upload. Nothing is installed yet.
@@ -524,7 +530,9 @@ export function UpgradePage(): ReactElement {
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{erasing ? 'Install and erase every setting?' : 'Install and keep your settings?'}</DialogTitle>
+            <DialogTitle>
+              {erasing ? 'Install firmware and erase all settings?' : 'Install firmware and keep settings?'}
+            </DialogTitle>
             <DialogDescription>
               The router installs <span className="font-mono text-xs break-all text-foreground">{ready?.name}</span> and restarts.
               It’s offline for about 2 minutes. Don’t unplug it while it upgrades.
@@ -532,7 +540,7 @@ export function UpgradePage(): ReactElement {
           </DialogHeader>
           <div className="flex flex-col gap-4 text-sm">
             {erasing ? (
-              <Note tone="destructive" icon={<TriangleAlertIcon />} title="All settings are erased">
+              <Note tone="destructive" icon={<TriangleAlertIcon />} title="All settings will be erased">
                 {erasedText(ready?.choice.kind ?? 'unknown')} A backup brings them back, on{' '}
                 <a href={href('backup-reset')} className="font-medium link">
                   Backup &amp; reset
@@ -540,8 +548,8 @@ export function UpgradePage(): ReactElement {
                 .
               </Note>
             ) : (
-              <Note tone="success" icon={<CheckCircle2Icon />} title="Settings are kept">
-                It comes back with the same address, admin password and Wi-Fi.
+              <Note tone="success" icon={<CheckCircle2Icon />} title="Current settings will be kept">
+                The router will keep its address, admin password and Wi-Fi settings.
               </Note>
             )}
             {force && (

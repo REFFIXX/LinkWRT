@@ -69,10 +69,10 @@ test('VPN: a chosen device goes into the tunnel, the others straight out', () =>
 test('VPN: the kill switch stops them when the tunnel drops, without it they go straight out', () => {
   const kept = vpnScene({ ...vpn, killSwitch: true }, vpnData, true);
   assert.equal(kept.links.find((l) => l.from === 'vpn')?.blocked, true);
-  assert.match(kept.text, /no other way/);
+  assert.match(kept.text, /kill switch blocks internet access for your devices/);
   const spilled = vpnScene({ ...vpn, killSwitch: false }, vpnData, true);
   assert.deepEqual(to(spilled, 'home'), ['direct']);
-  assert.match(spilled.text, /your own address/);
+  assert.match(spilled.text, /exposes the WAN IP address/);
 });
 
 const cfg = parseFirewall([

@@ -1,7 +1,5 @@
-// The VPN pages on Home: Send through a VPN (its tunnel, wg_out) and Remote
-// access (wg_in, a peer per device). Both read WireGuard's live state, only
-// while they're on Home, every 10 s; Remote access reads its devices' names
-// once.
+// The WireGuard client (wg_out) and server (wg_in) widgets share a status
+// check every 10 seconds on Home. The server reads peer names once.
 import type { ReactElement } from 'react';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
@@ -19,7 +17,7 @@ import { Dot, OffNote, StateBadge, Way, Widget, WidgetLink } from './widget';
 
 const WG_MS = 10_000;
 
-// one call for the VPN and Remote access widgets (and any repeat of either): they read the same status
+// one call for the WireGuard client and server widgets (and any repeat of either): they read the same status
 const readTunnels = sharedCall(getWgStatus);
 
 function useTunnel(name: string): {
@@ -52,11 +50,11 @@ function Row({ label, children }: { label: string; children: ReactElement | stri
 
 export function VpnCard(): ReactElement {
   const { iface, now, ready, failed, client } = useTunnel(CLIENT);
-  const link = <WidgetLink href={href('vpn-client')}>VPN</WidgetLink>;
+  const link = <WidgetLink href={href('vpn-client')}>WireGuard Client</WidgetLink>;
   if (!ready) {
     return (
       <Widget aside={failed ? link : undefined}>
-        <OffNote action={null}>{failed ? 'The router didn’t say how its VPN is.' : 'Reading the VPN’s state…'}</OffNote>
+        <OffNote action={null}>{failed ? 'Couldn’t load the WireGuard client status.' : 'Checking the VPN connection…'}</OffNote>
       </Widget>
     );
   }
@@ -64,8 +62,8 @@ export function VpnCard(): ReactElement {
   if (iface === undefined || peer === undefined) {
     return (
       <Widget aside={<StateBadge tone="off">Off</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('vpn-client')}>Send Through a VPN</WidgetLink>}>
-          Sends your devices’ traffic through a VPN provider’s server.
+        <OffNote action={<WidgetLink href={href('vpn-client')}>WireGuard Client</WidgetLink>}>
+          Choose which devices use your VPN provider’s connection.
         </OffNote>
       </Widget>
     );
@@ -79,15 +77,15 @@ export function VpnCard(): ReactElement {
     <Widget
       aside={
         <>
-          <StateBadge tone={up ? 'success' : 'warning'}>{up ? 'Connected' : 'Not answering'}</StateBadge>
+          <StateBadge tone={up ? 'success' : 'warning'}>{up ? 'Connected' : 'No response'}</StateBadge>
           {link}
         </>
       }
     >
       <dl className="flex flex-1 flex-col gap-1.5 px-5 text-sm">
         {profile !== undefined && profile !== null && profile !== '' && <Row label="Profile">{profile}</Row>}
-        <Row label="Server">{peer.endpoint === null ? 'Not known yet' : splitEndpoint(peer.endpoint).host}</Row>
-        <Row label="Last answer">{ago(now, peer.latest_handshake)}</Row>
+        <Row label="Server">{peer.endpoint === null ? 'Unknown' : splitEndpoint(peer.endpoint).host}</Row>
+        <Row label="Last handshake">{ago(now, peer.latest_handshake)}</Row>
         {dead !== undefined && (
           <p data-fit className="text-xs text-muted-foreground">
             {dead.text}
@@ -95,7 +93,7 @@ export function VpnCard(): ReactElement {
         )}
         {/* what went through it since it came up, at the widget's foot */}
         <div data-fit className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 border-t pt-2">
-          <dt className="text-muted-foreground">Through it</dt>
+          <dt className="text-muted-foreground">VPN traffic</dt>
           <dd className="ml-auto flex gap-3 font-medium whitespace-nowrap tabular">
             <span>
               <Way dir="down" /> {formatBytes(peer.rx_bytes)}
@@ -110,7 +108,7 @@ export function VpnCard(): ReactElement {
   );
 }
 
-/** Each device's name on Remote access, by its public key (the page keeps them as the peers' descriptions). */
+/** Each device's name on the WireGuard server, by its public key (the page keeps them as the peers' descriptions). */
 async function peerNames(): Promise<Map<string, string>> {
   const sections = await getConfig('network');
   return new Map(
@@ -124,30 +122,32 @@ async function peerNames(): Promise<Map<string, string>> {
   );
 }
 
-// one call for every Remote access widget on Home
+// one call for every WireGuard server widget on Home
 const readPeerNames = sharedCall(peerNames);
 
 export function RemoteAccessCard(): ReactElement {
   const { iface, now, ready, failed } = useTunnel(SERVER);
   const { data: names } = useLoad(readPeerNames);
-  const link = <WidgetLink href={href('remote-access')}>WireGuard</WidgetLink>;
+  const link = <WidgetLink href={href('remote-access')}>WireGuard Server</WidgetLink>;
   if (!ready) {
     return (
       <Widget aside={failed ? link : undefined}>
-        <OffNote action={null}>{failed ? 'The router didn’t say how WireGuard is.' : 'Reading WireGuard’s state…'}</OffNote>
+        <OffNote action={null}>
+          {failed ? 'Couldn’t load the WireGuard server status.' : 'Checking the WireGuard server…'}
+        </OffNote>
       </Widget>
     );
   }
   if (iface === undefined) {
     return (
       <Widget aside={<StateBadge tone="off">Off</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('remote-access')}>Set up WireGuard</WidgetLink>}>
-          Reach your home network from your phone or laptop, wherever you are.
+        <OffNote action={<WidgetLink href={href('remote-access')}>Set up WireGuard server</WidgetLink>}>
+          Connect to your home network when you’re away.
         </OffNote>
       </Widget>
     );
   }
-  const peers = iface.peers.map((p) => ({ p, up: isConnected(p, now), name: names?.get(p.public_key) ?? 'A device' }));
+  const peers = iface.peers.map((p) => ({ p, up: isConnected(p, now), name: names?.get(p.public_key) ?? 'Unknown device' }));
   const connected = peers.filter((x) => x.up);
   // connected first, then the most recently seen
   const shown = [...peers].sort((a, b) => (a.up === b.up ? b.p.latest_handshake - a.p.latest_handshake : a.up ? -1 : 1));
@@ -168,7 +168,7 @@ export function RemoteAccessCard(): ReactElement {
         </span>
       </div>
       {shown.length > 0 && (
-        <ul className={cn('mt-auto flex flex-col gap-1 px-5 text-sm', EMPTY_GOES)} aria-label="Its devices">
+        <ul className={cn('mt-auto flex flex-col gap-1 px-5 text-sm', EMPTY_GOES)} aria-label="Connected devices">
           {shown.slice(0, 3).map(({ p, up, name }) => (
             <li key={p.public_key} data-fit className="flex items-center justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2">

@@ -94,15 +94,15 @@ export function channelState(radar: Radar | undefined, channels: readonly number
   return { kind: 'unchecked' };
 }
 
-/** "2 checked with no radar heard, 1 off limits after radar and 3 not checked yet." */
+/** "2 clear, 1 unavailable after radar detection and 3 unscanned." */
 export function radarSummary(radar: Radar | undefined, options: readonly BlockOption[]): string {
   if (radar === undefined) return 'Couldn’t read radar channels from the router.';
   const states = options.map((o) => channelState(radar, o.channels).kind);
   const count = (kind: ChannelState['kind']): number => states.filter((k) => k === kind).length;
   const parts = [
-    count('checked') > 0 ? `${String(count('checked'))} checked with no radar heard` : undefined,
-    count('off-limits') > 0 ? `${String(count('off-limits'))} off limits after radar` : undefined,
-    count('unchecked') > 0 ? `${String(count('unchecked'))} not checked yet` : undefined,
+    count('checked') > 0 ? `${String(count('checked'))} clear` : undefined,
+    count('off-limits') > 0 ? `${String(count('off-limits'))} unavailable after radar detection` : undefined,
+    count('unchecked') > 0 ? `${String(count('unchecked'))} unscanned` : undefined,
   ].filter((p) => p !== undefined);
   if (parts.length === 0) return 'This radio has no radar channels in this country.';
   const blocks = `${String(options.length)} block${options.length === 1 ? '' : 's'}`;
@@ -113,8 +113,9 @@ export function radarSummary(radar: Radar | undefined, options: readonly BlockOp
 export function scanPlan(blocks: number, seconds: number): { ok: boolean; text: string; total: number } {
   const valid = Number.isFinite(seconds) && seconds >= MIN_S && seconds <= MAX_S;
   const total = blocks * (valid ? seconds : 0);
-  if (blocks === 0) return { ok: false, text: 'Pick at least one block.', total };
+  if (blocks === 0) return { ok: false, text: 'Select at least one channel block.', total };
   if (!valid) return { ok: false, text: `Choose between ${String(MIN_S)} and ${String(MAX_S)} seconds.`, total };
-  if (total > MAX_TOTAL_S) return { ok: false, text: 'At most two hours in all. Pick fewer blocks or a shorter time.', total };
+  if (total > MAX_TOTAL_S)
+    return { ok: false, text: 'The scan cannot exceed two hours. Select fewer blocks or reduce the scan duration.', total };
   return { ok: true, text: `The 5 GHz network will be off for about ${minutes(total)}.`, total };
 }

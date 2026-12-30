@@ -4,8 +4,8 @@ import type { Feature } from '../types';
 
 export const feature = {
   id: 'vpn-client',
-  title: 'Send Through a VPN',
-  description: 'Send chosen devices’ internet traffic through a VPN provider’s WireGuard server.',
+  title: 'WireGuard Client',
+  description: 'Route selected devices and networks through a WireGuard or AmneziaWG tunnel.',
   icon: RouteIcon,
   group: 'vpn',
   order: 20,

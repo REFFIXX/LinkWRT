@@ -354,7 +354,7 @@ export function BurrowVpnPage(): ReactElement {
     <Card>
       <CardHeading
         title="VPN accounts"
-        description="Add provider accounts and manage their sign-in. Burrow stores the credentials, and they are not sent back to LinkWRT."
+        description="Manage VPN provider accounts. Burrow stores the credentials and never sends them back to LinkUI."
       />
       <CardContent className="flex flex-col gap-4 pt-4">
         <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -701,7 +701,7 @@ export function BurrowVpnPage(): ReactElement {
     <Card>
       <CardHeading
         title="Add a tunnel"
-        description="Name it, choose the account, and connect it above. Each tunnel has its own settings."
+        description="Name the tunnel and select an account. Each tunnel has separate settings. Use the controls above to connect."
       />
       <CardContent className="flex flex-col gap-4 pt-4">
         <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -1513,7 +1513,7 @@ export function BurrowVpnPage(): ReactElement {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Burrow VPN"
-        description="Sign in to your VPN provider, and choose which networks go through each tunnel."
+        description="Sign in to your VPN provider and select the networks that use each tunnel."
         actions={
           <Button variant="outline" disabled={refreshing} onClick={refresh}>
             <RefreshCwIcon className={refreshing ? 'animate-spin' : undefined} />

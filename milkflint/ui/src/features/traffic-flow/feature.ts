@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'traffic-flow',
   title: 'Live Traffic',
-  description: 'World flows, device streams, ports, and blocked probes.',
+  description: 'See active connections by country, device and port, along with traffic the firewall blocked.',
   icon: GlobeIcon,
   group: 'speed',
   order: 15,

@@ -92,7 +92,7 @@ function Frame({ badge, description, children }: { badge: ReactNode; description
 /** The probe is off: what it does and costs, and how to turn it on. */
 export function QualityOff(): ReactElement {
   return (
-    <Frame badge={<Badge variant="outline">Off</Badge>} description="Nothing is measured">
+    <Frame badge={<Badge variant="outline">Off</Badge>} description="Monitoring is off">
       <p className="max-w-prose text-sm">
         Turn Network Quality on at the top of the page and save. Each round pings the gateway and the internet target and sends a
         DNS query to each DNS server. Once a minute, the router also pings three test servers.

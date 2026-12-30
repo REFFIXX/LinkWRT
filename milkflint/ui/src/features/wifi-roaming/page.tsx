@@ -147,7 +147,7 @@ export function WifiRoamingPage(): ReactElement {
         <Card>
           <CardHeading
             title="Smooth roaming"
-            description="Phones and laptops keep their connection when you walk from one access point to the next."
+            description="Help compatible devices stay connected as they move between access points."
           />
           <CardContent className="flex flex-col gap-1">
             <Field
@@ -429,7 +429,7 @@ export function WifiRoamingPage(): ReactElement {
         <Card>
           <CardHeading
             title="Your other access points"
-            description="What to set on each of them, and which ones this router sees."
+            description="Review detected access points and the settings each one needs."
           />
           <CardContent className="flex flex-col gap-4 text-sm">
             <ol className="list-decimal space-y-2 pl-5 text-muted-foreground">

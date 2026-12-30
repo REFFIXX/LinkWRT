@@ -198,7 +198,7 @@ export function DeviceControlPage(): ReactElement {
     <>
       <PageHeader
         title="Device Control"
-        description="When your devices may use the internet, one at a time or in groups."
+        description="Set internet access schedules for individual devices or groups."
         actions={<GoLink href={href('content-filtering')}>Content Filtering</GoLink>}
       />
       <div className="flex flex-col gap-4">

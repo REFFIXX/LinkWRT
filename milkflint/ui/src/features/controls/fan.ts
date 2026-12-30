@@ -33,19 +33,19 @@ export function fanModeOf(temps: readonly number[], own: readonly number[]): str
 export function fanError(temps: readonly string[], own: readonly number[]): string | undefined {
   const least = Math.min(45, own[0] ?? 45);
   const n = temps.map((t) => (/^\d{2,3}$/.test(t) ? Number(t) : NaN));
-  if (n.length !== 3 || n.some((t) => Number.isNaN(t))) return 'Three whole numbers in °C.';
+  if (n.length !== 3 || n.some((t) => Number.isNaN(t))) return 'Enter three whole numbers in °C.';
   const [low = 0, medium = 0, high = 0] = n;
-  if (low < least) return `Low starts at ${String(least)} °C or more.`;
+  if (low < least) return `Set the low-speed threshold to at least ${String(least)} °C.`;
   const late = n.findIndex((t, i) => t > (own[i] ?? 0));
-  if (late >= 0) return `${FAN_SPEEDS[late] ?? ''} starts at ${String(own[late])} °C or less.`;
-  if (medium < low + 5 || high < medium + 5) return 'Each speed starts at least 5 °C above the one before.';
+  if (late >= 0) return `The maximum threshold for ${FAN_SPEEDS[late] ?? ''} is ${String(own[late])} °C.`;
+  if (medium < low + 5 || high < medium + 5) return 'Set each threshold at least 5 °C above the previous one.';
   return undefined;
 }
 
 const ERRORS: Record<string, string> = {
-  temperatures: 'The router refused these temperatures.',
-  fan: 'The fan did not take these temperatures. It has its normal ones.',
-  write: 'The router could not save this.',
+  temperatures: 'The router rejected the fan thresholds.',
+  fan: 'The router couldn’t apply the new thresholds and restored the factory defaults.',
+  write: 'Couldn’t save the fan settings.',
 };
 
 export async function saveFan(temps: readonly number[]): Promise<Fan> {
@@ -56,6 +56,6 @@ export async function saveFan(temps: readonly number[]): Promise<Fan> {
     { low, medium, high },
     z.object({ error: z.string().optional(), fan: fanSchema.nullish() }),
   );
-  if (r.fan === undefined || r.fan === null) throw new Error(ERRORS[r.error ?? ''] ?? 'The router could not change the fan.');
+  if (r.fan === undefined || r.fan === null) throw new Error(ERRORS[r.error ?? ''] ?? 'Couldn’t adjust the fan.');
   return r.fan;
 }

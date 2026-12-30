@@ -183,7 +183,7 @@ function historyChart(span: Span, history: History | undefined, loading: boolean
     source: { history },
     note:
       history.days === 0
-        ? 'History is off (milkflint.netquality.history_days).'
+        ? 'History is disabled in milkflint.netquality.history_days.'
         : history.buckets.length === 0
           ? `No history yet. A point is added every ${history.step % 900 === 0 ? '15 minutes' : 'minute'}.`
           : undefined,
@@ -213,7 +213,7 @@ function Routes({
     <Card>
       <CardHeading
         title="Routes"
-        description="A server each in the UK, Europe and the US, pinged once a minute. Not part of the score."
+        description="The router pings servers in the UK, continental Europe and the US once a minute. These results do not affect the score."
         action={<div className="hidden sm:block">{picker}</div>}
       />
       <CardContent>
@@ -392,7 +392,7 @@ export function NetworkQualityPage(): ReactElement {
     <>
       <PageHeader
         title="Network Quality"
-        description="Latency to your gateway, the internet and DNS, measured continuously."
+        description="Track latency to your gateway, internet destinations and DNS servers."
         actions={
           form !== undefined && (
             <PowerSwitch
@@ -424,7 +424,7 @@ export function NetworkQualityPage(): ReactElement {
           <LoadError error={error} retry={reload} />
         ) : loading || form === undefined ? null : (
           <Card>
-            <CardHeading title="Settings" description="What to measure, and how often." />
+            <CardHeading title="Settings" description="Choose the tests and how often to run them." />
             <CardContent className="divide-y">
               <Field
                 id="nq-target"

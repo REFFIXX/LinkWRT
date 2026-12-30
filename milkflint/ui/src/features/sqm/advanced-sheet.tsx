@@ -341,7 +341,7 @@ function DirectionTab({
           </Row>
         </Group>
       )}
-      <Group title="Tins and fairness">
+      <Group title="Traffic classes and fairness">
         <Row
           id={fid('diffserv')}
           label="Priority tins"
@@ -472,7 +472,7 @@ function DirectionTab({
           hint={
             down
               ? 'Drops acknowledgements a newer one has replaced. Meant for the upload.'
-              : 'Drops acknowledgements a newer one has replaced, so they take less of the upload. Aggressive drops more, and can confuse some connections.'
+              : 'Reduce upload traffic by removing redundant TCP acknowledgements. Aggressive filtering removes more packets and can cause connection problems.'
           }
         >
           <Pick
@@ -550,7 +550,7 @@ function DirectionTab({
             />
             <SwitchField
               id={fid('autorate')}
-              label="Estimate the line’s speed"
+              label="Estimate download speed"
               opt="autorate-ingress"
               checked={d.autorate}
               changed={ch('autorate')}
@@ -642,7 +642,7 @@ function DirectionTab({
       <Group title="More">
         <Row
           id={fid('fwmark')}
-          label="Tin from firewall mark"
+          label="Class by firewall mark"
           opt="fwmark"
           changed={ch('fwmark')}
           error={errors[`${dir}.fwmark`]}
@@ -665,7 +665,7 @@ function DirectionTab({
           opt={down ? 'iqdisc_opts' : 'eqdisc_opts'}
           changed={ch('extra')}
           error={errors[`${dir}.extra`]}
-          hint="Any other CAKE keywords, as tc takes them: conservative, raw, mpu 64, overhead 18 …"
+          hint="Additional CAKE options accepted by tc, such as conservative, raw, mpu 64 or overhead 18."
         >
           <Input
             id={fid('extra')}
@@ -753,7 +753,7 @@ function LineTab({
             opt="overhead"
             changed={f.overhead !== was.overhead}
             error={errors['overhead']}
-            hint="Bytes each packet gains on the line."
+            hint="Extra bytes sent with each packet."
           >
             <Input
               id={`${id}-overhead`}
@@ -768,7 +768,7 @@ function LineTab({
           </Row>
           <Row
             id={`${id}-mpu`}
-            label="Smallest packet"
+            label="Minimum packet size"
             opt="tcMPU"
             changed={f.mpu !== was.mpu}
             error={errors['mpu']}
@@ -898,7 +898,7 @@ function QueueTab({
           opt="debug_logging"
           checked={f.debug}
           changed={f.debug !== was.debug}
-          hint="sqm-scripts writes every command it runs to /var/run/sqm/, for troubleshooting."
+          hint="Record every command run by sqm-scripts in /var/run/sqm/ for troubleshooting."
           onChange={(v) => {
             set('debug', v);
           }}
@@ -1022,7 +1022,7 @@ export function AdvancedSheet({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-6 py-3">
           <p className="text-xs text-muted-foreground">
             {invalid
-              ? 'Fix what’s marked to save.'
+              ? 'Correct the highlighted settings before saving.'
               : options === 0
                 ? 'No changes yet.'
                 : `${String(options)} option${options === 1 ? '' : 's'} to change. Smart Queue restarts for a moment.`}

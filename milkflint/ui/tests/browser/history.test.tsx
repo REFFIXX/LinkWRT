@@ -65,11 +65,11 @@ for (const [width, name] of [
     await page.viewport(width, 800);
     router.steps = steps;
     await draw();
-    await expect.element(page.getByText('Changed outside this page')).toBeVisible();
+    await expect.element(page.getByText('Unknown source')).toBeVisible();
     const titles = [...document.querySelectorAll('li button[aria-expanded] .font-medium')].map((e) => e.textContent);
-    expect(titles).toEqual(['Networks & Radios', 'Firewall', 'Changed outside this page']);
+    expect(titles).toEqual(['Networks & Radios', 'Firewall', 'Unknown source']);
     await page.getByRole('button', { expanded: false }).first().click();
-    await expect.element(page.getByText('changed (not shown)')).toBeVisible();
+    await expect.element(page.getByText('value hidden')).toBeVisible();
     await expect.element(page.getByText('was ACCEPT')).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   });
@@ -78,11 +78,11 @@ test('going back asks first, and says how much goes with it', async () => {
   router.steps = steps;
   router.back = { ok: true, configs: ['firewall'], seconds: 60 };
   await draw();
-  await page.getByRole('button', { name: /Go back to before Firewall/ }).click();
-  await expect.element(page.getByText(/This undoes the change and the newer change above it/)).toBeVisible();
+  await page.getByRole('button', { name: /Restore settings from before Firewall/ }).click();
+  await expect.element(page.getByText(/This undoes the selected change and one newer change/)).toBeVisible();
   expect(router.calls.some((c) => c.startsWith('go_back'))).toBe(false);
-  await page.getByRole('button', { name: 'Go back', exact: true }).last().click();
-  await expect.element(page.getByText(/back as they were/)).toBeVisible();
+  await page.getByRole('button', { name: 'Restore', exact: true }).last().click();
+  await expect.element(page.getByText(/Settings restored\./)).toBeVisible();
   expect(router.calls).toContain('go_back {"id":2}');
 });
 
@@ -90,13 +90,13 @@ test('the router says why it can not', async () => {
   router.steps = steps;
   router.back = { error: 'This step is from before the last upgrade. Its settings may not fit this version.' };
   await draw();
-  await page.getByRole('button', { name: /Go back to before Networks/ }).click();
-  await page.getByRole('button', { name: 'Go back', exact: true }).last().click();
+  await page.getByRole('button', { name: /Restore settings from before Networks/ }).click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).last().click();
   await expect.element(page.getByText(/before the last upgrade/)).toBeVisible();
 });
 
 test('nothing yet', async () => {
   router.steps = [];
   await draw();
-  await expect.element(page.getByText('Nothing changed yet')).toBeVisible();
+  await expect.element(page.getByText('No changes recorded')).toBeVisible();
 });

@@ -73,7 +73,7 @@ test('before the router answers, nobody says that Network Quality is off', () =>
 test('no internet comes before everything else', () => {
   const all = { device: phone(-88, 6), dns: dns(undefined, 1, 0), cores: [1, 1, 1, 1] };
   assert.equal(answer({ ...all, wanUp: false, line: undefined })?.go?.page, 'internet');
-  assert.match(answer({ ...all, line: line(12, 12, 1) })?.text ?? '', /Nothing on the internet has answered/);
+  assert.match(answer({ ...all, line: line(12, 12, 1) })?.text ?? '', /No internet monitoring target responded/);
 });
 
 test('a line under another name that works is not called down', () => {
@@ -84,20 +84,20 @@ test('the line loses data', () => {
   // one answer left of thirty is a bad line, and not one that was hardly measured
   assert.match(
     answer({ line: { ...line(12), recent: { ...dns(12, 29 / 30, 1), current: null } } })?.text ?? '',
-    /loses data: 97%/,
+    /Packet loss over the last five minutes: 97%/,
   );
-  assert.match(answer({ line: line(12, 12, 5) })?.text ?? '', /loses data: 2\d%/);
+  assert.match(answer({ line: line(12, 12, 5) })?.text ?? '', /Packet loss over the last five minutes: 2\d%/);
 });
 
-test('slow answers: a full line is ours, a quiet line is the provider’s', () => {
+test('high latency with and without heavy local traffic', () => {
   const quiet = answer({ line: line(12, 90) });
   assert.equal(quiet?.id, 'internet');
-  assert.match(quiet.advice ?? '', /outside your home/);
+  assert.match(quiet.advice ?? '', /Local traffic is low/);
   const full = answer({ line: line(12, 90), down: 95e6, busiest: { name: 'Xbox', rate: 90e6 } });
   assert.equal(full?.id, 'busy');
-  assert.match(full.text, /fills the download .*Xbox uses the most Wi-Fi/);
+  assert.match(full.text, /Heavy download traffic .*Highest Wi-Fi usage: Xbox/);
   assert.equal(full.go?.page, 'sqm');
-  assert.match(answer({ line: line(12, 90), up: 20e6 })?.text ?? '', /fills the upload/);
+  assert.match(answer({ line: line(12, 90), up: 20e6 })?.text ?? '', /Heavy upload traffic/);
 });
 
 test('a busy line that answers as fast as ever is no problem', () => {
@@ -106,19 +106,22 @@ test('a busy line that answers as fast as ever is no problem', () => {
 
 test('Smart Queue at its limit', () => {
   const queues = [{ download: true, rate: 95e6, bandwidth: 100e6 }];
-  assert.match(answer({ queues, down: 95e6 })?.advice ?? '', /shares it fairly/);
-  assert.match(answer({ queues, down: 95e6, line: line(12, 90) })?.advice ?? '', /too high/);
+  assert.match(answer({ queues, down: 95e6 })?.advice ?? '', /Smart Queue shares bandwidth/);
+  assert.match(answer({ queues, down: 95e6, line: line(12, 90) })?.advice ?? '', /lowering the corresponding Smart Queue limit/);
 });
 
 test('a bad cable to the modem', () => {
-  assert.match(answer({ wanPort: { mbit: 100, maxMbit: 10_000, half: false } })?.text ?? '', /only 100 Mbit\/s/);
-  assert.match(answer({ wanPort: { mbit: 1000, maxMbit: 10_000, half: true } })?.text ?? '', /not both at once/);
+  assert.match(answer({ wanPort: { mbit: 100, maxMbit: 10_000, half: false } })?.text ?? '', /negotiated 100 Mbit\/s/);
+  assert.match(
+    answer({ wanPort: { mbit: 1000, maxMbit: 10_000, half: true } })?.text ?? '',
+    /half-duplex.*send and receive data at the same time/,
+  );
   assert.equal(answer({ wanPort: { mbit: 100, maxMbit: 100, half: false } }), undefined);
 });
 
 test('the Wi-Fi of the device', () => {
-  assert.match(answer({ device: phone(-84, 12) })?.text ?? '', /hardly hears/);
-  assert.match(answer({ device: phone(-45, 24) })?.text ?? '', /close, but its link is slow/);
+  assert.match(answer({ device: phone(-84, 12) })?.text ?? '', /Weak Wi-Fi signal.*-84 dBm/);
+  assert.match(answer({ device: phone(-45, 24) })?.text ?? '', /signal is strong, but the Wi-Fi link rate is low/);
   assert.equal(answer({ device: { ...phone(0, 0), wifi: undefined } }), undefined);
   const unknown = diagnose({
     ...good,
@@ -135,7 +138,7 @@ test('a limit that a person set is the answer, not the Wi-Fi', () => {
 test('DNS: slow, losing, silent', () => {
   assert.match(answer({ dns: dns(400) })?.text ?? '', /400 ms/);
   assert.match(answer({ dns: dns(10, 0.4, 18) })?.text ?? '', /40%/);
-  assert.match(answer({ dns: dns(undefined, 1, 0) })?.text ?? '', /doesn’t answer/);
+  assert.match(answer({ dns: dns(undefined, 1, 0) })?.text ?? '', /DNS server is not responding/);
 });
 
 test('a core is full only when it stays full', () => {

@@ -141,9 +141,9 @@ export function SqmPage(): ReactElement {
     data === undefined
       ? 'Loading…'
       : data.queue === undefined
-        ? 'Turn Smart Queue on and save first.'
+        ? 'Enable Smart Queue and save your changes first.'
         : dirty
-          ? 'Save or revert the changes on this page first.'
+          ? 'Save or discard your pending changes first.'
           : state.phase === 'applying'
             ? 'Saving…'
             : undefined;
@@ -173,7 +173,7 @@ export function SqmPage(): ReactElement {
     <>
       <PageHeader
         title="Smart Queue"
-        description="Keeps latency low when the line is busy (SQM with CAKE)."
+        description="Use Smart Queue Management (SQM) with CAKE to reduce latency when the connection is busy."
         actions={
           <>
             {form !== undefined && (
@@ -239,7 +239,7 @@ export function SqmPage(): ReactElement {
               >
                 <Alert variant="warning">
                   <TriangleAlertIcon />
-                  <AlertTitle>SQM isn&apos;t installed</AlertTitle>
+                  <AlertTitle>Smart Queue is unavailable</AlertTitle>
                   <AlertDescription>
                     This firmware has no sqm-scripts package. Install it with apk, or upgrade to a LinkWRT image.
                   </AlertDescription>
@@ -269,7 +269,7 @@ export function SqmPage(): ReactElement {
             {form.enabled && data.pppoe !== undefined && form.device !== data.pppoe && (
               <Alert variant="warning">
                 <TriangleAlertIcon />
-                <AlertTitle>Smart Queue shapes the port under PPPoE</AlertTitle>
+                <AlertTitle>Smart Queue is using the physical port</AlertTitle>
                 <AlertDescription>
                   Your internet connection is PPPoE, but Smart Queue shapes {form.device}, where CAKE sees only PPPoE frames and
                   can’t read the packets inside. Fair share per device, ECN marks, the upload ACK filter and priorities don’t work

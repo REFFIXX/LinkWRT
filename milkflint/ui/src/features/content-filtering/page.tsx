@@ -384,7 +384,7 @@ export function ContentFilteringPage(): ReactElement {
                     <CardHeading
                       icon={ShieldCheckIcon}
                       title="Network-wide policy"
-                      description="Applies to every home and guest device, unless a person’s profile is stricter."
+                      description="These rules apply to home and guest devices. A stricter rule in a personal profile takes precedence."
                     />
 
                     <SwitchRow
@@ -469,7 +469,7 @@ export function ContentFilteringPage(): ReactElement {
                     <CardHeading
                       icon={ListFilterIcon}
                       title="Blocked categories & apps"
-                      description="Block whole categories such as Social media or Games, or open the list to block single apps."
+                      description="Block a category such as Social media or Games, or expand it to select individual apps."
                     />
                     <CategoryAppPicker
                       categories={form.categories}
@@ -602,7 +602,7 @@ export function ContentFilteringPage(): ReactElement {
                       <CardHeading
                         icon={UsersIcon}
                         title="Per-person profiles"
-                        description="The people and devices come from Device Control."
+                        description="Manage people and their devices in Device Control."
                       />
                       <GoLink href={href('device-control')}>Manage people &amp; bedtimes</GoLink>
                     </div>
@@ -699,7 +699,7 @@ export function ContentFilteringPage(): ReactElement {
                       <CardHeading
                         icon={ActivityIcon}
                         title="Blocked activity"
-                        description="Recently blocked sites and apps. You can allow one that you need."
+                        description="Review recently blocked sites and apps and allow exceptions."
                       />
                       <Button
                         type="button"
@@ -818,7 +818,7 @@ export function ContentFilteringPage(): ReactElement {
                     <CardHeading
                       icon={ShieldCheckIcon}
                       title="Anti-bypass enforcement"
-                      description="Stops apps, browsers and phones from getting past the filtering with encrypted DNS or Private Relay."
+                      description="Limit the use of encrypted DNS and Private Relay to bypass filtering."
                     />
 
                     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">

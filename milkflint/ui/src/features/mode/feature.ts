@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'mode',
   title: 'Operating Mode',
-  description: "LinkWRT as your main router, or as an access point on another router's network.",
+  description: 'Choose router mode to manage your network or access point mode to extend an existing network.',
   icon: RouterIcon,
   group: 'advanced',
   order: 15,

@@ -279,9 +279,7 @@ export function LookupResult({
         </p>
       )}
       {result.stale === true && (
-        <p className="text-sm text-muted-foreground">
-          banIP is reading its updated lists again. Look again in a moment to be sure.
-        </p>
+        <p className="text-sm text-muted-foreground">banIP is reloading the updated lists. Check the status again in a moment.</p>
       )}
       {results.map((r) => (
         <AddressResult key={r.address} r={r} conntrack={conntrack} onChanged={onChanged} redo={redo} />

@@ -50,15 +50,18 @@ function OpenCard({ onOpen }: { onOpen: (name: string) => Promise<void> }): Reac
   };
   return (
     <Card>
-      <CardHeading title="No bench is open" description="Open one, and several of your devices can test the network together" />
+      <CardHeading
+        title="The test bench is closed"
+        description="Open the test bench to run network tests from multiple devices at once."
+      />
       <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
         <ol className="flex flex-col gap-4">
-          <Step n={1} title="Open a bench here">
+          <Step n={1} title="Open the test bench">
             This device joins and coordinates. It picks the plan and starts runs.
           </Step>
           <Step n={2} title="Add your other devices">
-            Each scans the bench’s QR code, or types its code on the router’s sign-in page. They don’t need the admin password,
-            and can do nothing on the router but take part.
+            On each device, scan the QR code or enter the test code on the router’s sign-in page. The code only grants access to
+            the test. No admin password is needed.
           </Step>
           <Step n={3} title="Run a plan">
             Every device runs its part at the same moment. Nothing runs until you press Start. Any device can stop a run, and
@@ -70,7 +73,7 @@ function OpenCard({ onOpen }: { onOpen: (name: string) => Promise<void> }): Reac
           className="flex flex-col gap-3 self-start border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8"
         >
           <div className="flex flex-col gap-2">
-            <Label htmlFor="bench-name">The bench’s name</Label>
+            <Label htmlFor="bench-name">Test bench name</Label>
             <Input
               id="bench-name"
               value={name}
@@ -196,7 +199,7 @@ export function TestBenchPage(): ReactElement {
   const header = (
     <PageHeader
       title="Test Bench"
-      description="Test the network from several devices at once: latency under load, speeds, device to device, DNS, and what the router does meanwhile."
+      description="Test speed, latency and DNS from several devices while monitoring the router."
       actions={
         bench !== undefined && bench !== null ? (
           <CloseButton

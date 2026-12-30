@@ -110,7 +110,7 @@ function barLabel(band: string, segments: readonly Segment[]): string {
         ? `${s.label} ${percent(s.share)}, ${airtimeLabel(s.device.class, s.device.paced).toLowerCase()}`
         : `${s.label.toLowerCase()} ${percent(s.share)}`,
     );
-  return `The air on ${band} in the last second: ${parts.join('; ')}.`;
+  return `Airtime on ${band} in the last second: ${parts.join('; ')}.`;
 }
 
 /**
@@ -224,7 +224,7 @@ function ClassBadge({ cls, paced, applied }: { cls: AirtimeClass; paced: boolean
       <Badge
         variant="outline"
         className="border-dashed font-normal text-muted-foreground"
-        title="What the policy would make of its link. It’s off on this band."
+        title="This estimate shows how the policy would affect this device. The policy is off on this band."
       >
         {label}
       </Badge>
@@ -343,7 +343,7 @@ function DeviceRow({
             {held !== undefined && d.held > 0.5 && (
               <span
                 className="flex items-center gap-1 text-xs text-muted-foreground"
-                title="Its traffic waited for most of the last second, so that devices with a good link could use the air"
+                title="The router delayed most of this device’s traffic during the last second to give faster connections more airtime."
               >
                 <HourglassIcon className="size-3" aria-hidden />
                 held back
@@ -389,7 +389,7 @@ function DeviceRow({
       <div className="order-3 col-span-2 flex flex-col gap-1 @min-[36rem]:order-none @min-[36rem]:col-span-1">
         <div
           role="meter"
-          aria-label={`Share of the air for ${d.name ?? d.mac}`}
+          aria-label={`Airtime share for ${d.name ?? d.mac}`}
           aria-valuemin={0}
           aria-valuemax={AIRTIME_FULL_WEIGHT}
           aria-valuenow={d.weight}
@@ -620,7 +620,7 @@ function RadioPanel({ radio, band, now }: { radio: AirtimeRadio; band: string; n
       {(radio.devices.length > 0 || radio.busy !== null) && (
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">
-            <h5 className={heading}>The air right now</h5>
+            <h5 className={heading}>Current airtime use</h5>
             <span className="text-xs text-muted-foreground tabular">
               {radio.busy === null ? `${percent(Math.min(1, ours))} used by this band’s devices` : `${percent(1 - free)} in use`}
             </span>
@@ -682,13 +682,13 @@ export function AirtimeLive(): ReactElement {
   return (
     <div className="@container flex flex-col gap-4">
       {data === undefined ? (
-        <p className="text-sm text-muted-foreground">Reading the air…</p>
+        <p className="text-sm text-muted-foreground">Reading airtime data…</p>
       ) : !data.running ? (
         <p className="text-sm text-muted-foreground">
           Nothing to show yet. The measuring has only just started, or the airtime service isn’t running.
         </p>
       ) : radios.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No band is on air.</p>
+        <p className="text-sm text-muted-foreground">No Wi-Fi bands are active.</p>
       ) : (
         <div className="flex flex-col divide-y">
           {radios.map((r) => (

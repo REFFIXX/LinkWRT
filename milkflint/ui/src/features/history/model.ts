@@ -9,7 +9,7 @@ const NAMES: Record<string, string> = {
   firewall: 'Firewall',
   dhcp: 'DHCP and DNS',
   system: 'System',
-  uhttpd: 'Web page of the router',
+  uhttpd: 'Web interface',
   dropbear: 'SSH',
   sqm: 'Smart Queue',
   mwan3: 'Multi-WAN',
@@ -38,9 +38,9 @@ export function configsText(configs: readonly string[]): string {
 
 /** Who made a step. `title` gives a page's title, or undefined when it is not one of ours. */
 export function stepTitle(step: Pick<Step, 'page'>, title: (id: string) => string | undefined): string {
-  if (step.page === 'history') return 'Went back in time';
-  if (step.page === 'undo') return 'Undone by the router';
-  return title(step.page) ?? 'Changed outside this page';
+  if (step.page === 'history') return 'Settings restored';
+  if (step.page === 'undo') return 'Automatic rollback';
+  return title(step.page) ?? 'Unknown source';
 }
 
 /** Steps by day, in the order they came. */
@@ -65,7 +65,7 @@ export function byDay<T extends Pick<Step, 'at'>>(steps: readonly T[], now: Date
 }
 
 export function optionText(o: SectionChange['options'][number]): string {
-  if (o.secret) return 'changed (not shown)';
+  if (o.secret) return 'value hidden';
   if (o.from === null) return o.to ?? '';
   if (o.to === null) return `was ${o.from}`;
   return `${o.from} → ${o.to}`;

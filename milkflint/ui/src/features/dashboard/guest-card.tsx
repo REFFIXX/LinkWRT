@@ -48,7 +48,7 @@ export function GuestCard(): ReactElement {
     return (
       <Widget aside={error === undefined ? undefined : link}>
         <OffNote action={null}>
-          {error === undefined ? 'Reading the guest networks…' : 'The guest networks’ settings didn’t load.'}
+          {error === undefined ? 'Loading guest networks…' : 'The guest networks’ settings didn’t load.'}
         </OffNote>
       </Widget>
     );
@@ -57,8 +57,8 @@ export function GuestCard(): ReactElement {
   if (nets.length === 0) {
     return (
       <Widget aside={<StateBadge tone="off">None</StateBadge>}>
-        <OffNote action={<WidgetLink href={href('wifi-guest')}>Set one up</WidgetLink>}>
-          A network of its own for visitors, kept apart from your devices.
+        <OffNote action={<WidgetLink href={href('wifi-guest')}>Set up a network</WidgetLink>}>
+          Give visitors internet access on a separate Wi-Fi network.
         </OffNote>
       </Widget>
     );
@@ -84,7 +84,7 @@ export function GuestCard(): ReactElement {
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label={page === 1 ? 'The guest network before' : 'The guest networks before'}
+              aria-label={page === 1 ? 'Previous guest network' : 'Previous guest networks'}
               disabled={first === 0}
               onClick={() => {
                 setStart(Math.max(0, first - page));
@@ -96,7 +96,7 @@ export function GuestCard(): ReactElement {
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label={page === 1 ? 'The next guest network' : 'The next guest networks'}
+              aria-label={page === 1 ? 'Next guest network' : 'Next guest networks'}
               disabled={last >= nets.length}
               onClick={() => {
                 setStart(Math.min(nets.length - page, first + page));
@@ -182,7 +182,7 @@ function Network({
         </span>
       </div>
       <p className="truncate text-muted-foreground" title={code?.ssid}>
-        {code?.ssid ?? (f.enabled ? 'Not on the air' : 'Off the air')}
+        {code?.ssid ?? (f.enabled ? 'Not broadcasting' : 'Wi-Fi off')}
         {f.enabled && ` · ${devices === undefined ? '…' : `${formatNumber(devices)} device${devices === 1 ? '' : 's'}`}`}
       </p>
       {code !== undefined && (
@@ -208,7 +208,7 @@ function Network({
             size="icon"
             className="size-7 shrink-0"
             aria-label={`QR code to join ${f.label}`}
-            title="Join with a camera"
+            title="Scan to join Wi-Fi"
             onClick={() => {
               onJoin(code);
             }}

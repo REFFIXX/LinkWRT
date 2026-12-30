@@ -1,5 +1,4 @@
-// The picture of Send Through a VPN: which devices go into the tunnel, which go straight out, and what
-// the kill switch does to them when the tunnel drops.
+// WireGuard client routes and kill switch behavior when the tunnel disconnects.
 import type { Scene, SceneLink, SceneNode } from '@/components/live-picture/model';
 import { type ClientData, type ClientForm, pickerLabel } from './model';
 
@@ -57,10 +56,10 @@ export function vpnScene(f: ClientForm, d: Data, dropped: boolean): Scene {
       col: 1,
       icon: 'vpn',
       label: 'VPN tunnel',
-      sub: f.enabled ? (down ? 'not answering' : f.endpointHost) : 'off',
+      sub: f.enabled ? (down ? 'unavailable' : f.endpointHost) : 'off',
       tone: f.enabled ? (down ? 'destructive' : 'success') : 'muted',
     },
-    { id: 'direct', col: 1, icon: 'router', label: 'Straight out', sub: 'your own address', tone: 'info' },
+    { id: 'direct', col: 1, icon: 'router', label: 'Direct connection', sub: 'WAN IP address', tone: 'info' },
     { id: 'internet', col: 2, icon: 'internet', label: 'Internet', tone: 'primary' },
   ];
   const links: SceneLink[] = all.map((g): SceneLink => {
@@ -81,13 +80,13 @@ export function vpnScene(f: ClientForm, d: Data, dropped: boolean): Scene {
   const names = (list: readonly Group[]): string =>
     new Intl.ListFormat('en').format(list.map((g) => (g.node.id === 'home' ? g.node.label.toLowerCase() : g.node.label)));
   const text = !f.enabled
-    ? 'The VPN is off, so every device goes straight out.'
+    ? 'The VPN is off. All devices use the direct internet connection.'
     : tunnel.length === 0
-      ? 'The VPN is on, but no device uses it yet.'
+      ? 'The VPN is enabled, but no devices are selected.'
       : down
         ? spill
-          ? `The tunnel is down and the kill switch is off: ${names(tunnel)} go straight out, with your own address, until it is back.`
-          : `The tunnel is down and the kill switch is on: no internet for ${names(tunnel)} until it is back. They take no other way.`
-        : `Through the VPN: ${names(tunnel)}.${direct.length > 0 ? ` Straight out: ${names(direct)}.` : ''}`;
+          ? `VPN disconnected. With the kill switch off, traffic from ${names(tunnel)} uses the direct internet connection and exposes the WAN IP address.`
+          : `VPN disconnected. The kill switch blocks internet access for ${names(tunnel)} until the tunnel reconnects.`
+        : `Via VPN: ${names(tunnel)}.${direct.length > 0 ? ` Direct connection: ${names(direct)}.` : ''}`;
   return { nodes, links, text };
 }

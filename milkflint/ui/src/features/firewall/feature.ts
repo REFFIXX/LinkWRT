@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'firewall',
   title: 'Firewall',
-  description: 'Rules controlling inbound and outbound traffic.',
+  description: 'Control traffic between the internet, the router and your local networks.',
   icon: BrickWallIcon,
   group: 'security',
   order: 10,

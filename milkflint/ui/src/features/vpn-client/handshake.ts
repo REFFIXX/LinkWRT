@@ -46,10 +46,10 @@ export function deadTunnelCopy(killSwitch: boolean): { headline: string; text: s
   return killSwitch
     ? {
         headline: 'VPN server isn’t answering',
-        text: 'With the kill switch on, its devices have no internet or DNS until the server answers again.',
+        text: 'The kill switch blocks internet access and DNS for selected devices until the VPN reconnects.',
       }
     : {
         headline: 'VPN server isn’t answering',
-        text: 'With the kill switch off, its devices go out directly until the server answers again.',
+        text: 'The kill switch is off. Selected devices use the normal internet connection until the VPN reconnects.',
       };
 }

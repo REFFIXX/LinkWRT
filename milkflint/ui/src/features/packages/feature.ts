@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'packages',
   title: 'Software & Packages',
-  description: 'Search, install, and remove extra packages. Core packages stay locked.',
+  description: 'Find, install and remove optional packages. Core packages remain locked.',
   icon: PackageIcon,
   group: 'advanced',
   order: 25,

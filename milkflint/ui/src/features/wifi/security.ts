@@ -53,6 +53,6 @@ const saeModes: readonly string[] = ['sae', 'psk3', 'sae-mixed', 'psk3-mixed', '
 export function keyError(encryption: string, key: string): string | undefined {
   if (!needsPassword(encryption) || (key.length >= 8 && key.length <= 63)) return undefined;
   if (!/^[0-9a-fA-F]{64}$/.test(key)) return 'Use 8 to 63 characters.';
-  if (saeModes.includes(encryption)) return 'WPA3 needs 8 to 63 characters: a 64-digit hex key only works with WPA2.';
+  if (saeModes.includes(encryption)) return 'Use 8 to 63 characters for WPA3. Only WPA2 accepts a 64-digit hexadecimal key.';
   return undefined;
 }

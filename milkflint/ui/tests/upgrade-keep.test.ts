@@ -62,12 +62,12 @@ test('stock OpenWrt and GL.iNet images start with factory settings, and say why'
   assert.match(gl.reason, /GL\.iNet/);
 });
 
-test('a name that says nothing keeps nothing unless the user turns it on', () => {
+test('unrecognized firmware filenames require an explicit choice to keep settings', () => {
   const c = keepChoice({ running: 'MilkFlint', image: 'firmware.bin', allowBackup: true });
   assert.equal(c.keep, false);
   assert.equal(c.allowed, true);
   assert.equal(c.kind, 'unknown');
-  assert.match(c.reason, /doesn’t say/);
+  assert.match(c.reason, /does not identify the firmware.*LinkWRT image/);
 });
 
 test('an image that can’t keep settings can’t, whatever its name', () => {

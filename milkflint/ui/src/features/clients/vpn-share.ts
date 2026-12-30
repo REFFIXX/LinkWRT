@@ -1,5 +1,4 @@
-// Whether one device goes through the VPN (Send Through a VPN), and the
-// change that puts it in or takes it out.
+// Determine whether a device uses the WireGuard client and how to change its routing.
 import type { ClientForm } from '../vpn-client/model';
 
 type Form = Pick<ClientForm, 'enabled' | 'who' | 'macs' | 'guests' | 'vlans'>;

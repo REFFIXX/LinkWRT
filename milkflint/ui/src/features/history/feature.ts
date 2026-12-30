@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'history',
   title: 'History',
-  description: 'Every change of your settings, and the way back.',
+  description: 'Review configuration changes and restore earlier settings.',
   icon: HistoryIcon,
   group: 'system',
   order: 29,

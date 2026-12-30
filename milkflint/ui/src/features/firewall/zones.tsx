@@ -236,7 +236,7 @@ function ZoneSheet({
       : !/^[A-Za-z][A-Za-z0-9_]{0,10}$/.test(f.name)
         ? 'Up to 11 letters, digits and _, starting with a letter.'
         : data.cfg.zones.some((z) => z.name === f.name)
-          ? 'There’s a zone with that name already.'
+          ? 'A zone with this name already exists.'
           : undefined;
   const changes = nameError === undefined ? zoneChanges(f, zone, data) : [];
   const section = zone === undefined ? undefined : data.sections.find((s) => s['.name'] === zone.section);
@@ -271,11 +271,11 @@ function ZoneSheet({
           <SheetTitle className="pr-8">{zone === undefined ? 'New zone' : `Zone ${zone.name}`}</SheetTitle>
           <SheetDescription id={`${id}-desc`} className="mt-0.5 text-xs">
             {zone === undefined
-              ? 'A group of networks with the same rules, e.g. one for smart-home gadgets. It starts locked down.'
+              ? 'Group networks that need the same firewall rules, such as networks for smart home devices. The new zone starts with restrictive defaults.'
               : managed !== undefined
-                ? `${zoneTitle(zone.name, data.cfg)}, made by the ${managed.title} page.`
+                ? `${zoneTitle(zone.name, data.cfg)} is managed on the ${managed.title} page.`
                 : zoneTitle(zone.name, data.cfg) === zone.name
-                  ? 'A firewall zone: networks that share these rules.'
+                  ? 'A zone groups networks that share firewall rules.'
                   : `${zoneTitle(zone.name, data.cfg)}: networks that share these rules.`}
           </SheetDescription>
         </div>
@@ -301,7 +301,7 @@ function ZoneSheet({
                   ? nameError
                   : zone === undefined
                     ? 'Rules and forwards refer to zones by name.'
-                    : 'Fixed, because rules and forwards refer to it by name.'}
+                    : 'Rules and port forwards use this zone name, so it cannot be changed here.'}
               </p>
             </div>
             <div className="grid gap-1.5">
@@ -341,13 +341,13 @@ function ZoneSheet({
                       .filter((n) => elsewhere.has(n))
                       .map((n) => `${n} is also in ${elsewhere.get(n) ?? ''}`)
                       .join('; ')}. A network belongs in one zone only.`
-                  : 'The interfaces it covers. A green dot means the interface is up.'}
+                  : 'Select the interfaces in this zone. A green dot means the interface is up.'}
               </p>
             </div>
             <PolicyField
               label="Input"
               opt="input"
-              hint="Connections from this zone to the router itself (web page, DNS, DHCP)."
+              hint="Connections from this zone to services on the router, including the web interface, DNS and DHCP."
               value={f.input}
               onChange={(p) => {
                 set('input', p);
@@ -356,19 +356,21 @@ function ZoneSheet({
             {internet && f.input === 'ACCEPT' && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  Anyone on the internet could reach the router’s sign-in page and every service on it.
+                  Anyone on the internet could reach the router’s sign-in page and other services.
                 </AlertDescription>
               </Alert>
             )}
             {f.name === 'lan' && f.input !== 'ACCEPT' && (
               <Alert variant="warning">
-                <AlertDescription>Devices at home lose this page, DNS and DHCP unless rules allow them.</AlertDescription>
+                <AlertDescription>
+                  Devices on your LAN will lose access to the web interface, DNS and DHCP unless a rule allows it.
+                </AlertDescription>
               </Alert>
             )}
             <PolicyField
               label="Output"
               opt="output"
-              hint="Connections from the router into this zone. Usually Accept."
+              hint="Connections from the router to devices in this zone. The usual setting is Accept."
               value={f.output}
               onChange={(p) => {
                 set('output', p);
@@ -377,7 +379,7 @@ function ZoneSheet({
             <PolicyField
               label="Forward"
               opt="forward"
-              hint="Between the zone’s own networks, if it covers more than one. For other zones, use forwarding below."
+              hint="Traffic between networks in this zone. To allow traffic between zones, use Forwarding below."
               value={f.forward}
               onChange={(p) => {
                 set('forward', p);
@@ -394,7 +396,7 @@ function ZoneSheet({
                   Masquerading <Opt>masq</Opt>
                 </span>
               }
-              hint="Traffic leaving through this zone takes the router’s address (NAT), so your devices share one internet address. On for the internet zone."
+              hint="Use the router’s IP address for outgoing traffic (NAT) so devices can share one public IP address. Enabled by default for the internet zone."
             />
             <SwitchRow
               id={`${id}-mtu`}
@@ -407,7 +409,7 @@ function ZoneSheet({
                   MSS clamping <Opt>mtu_fix</Opt>
                 </span>
               }
-              hint="Fits TCP to links that carry smaller packets, like PPPoE or a VPN. On for the internet zone."
+              hint="Adjust the TCP segment size for links with a smaller MTU, such as PPPoE and VPN tunnels. Enabled by default for the internet zone."
             />
             <div className="flex flex-col gap-3 border-t pt-5">
               <div>
@@ -415,7 +417,8 @@ function ZoneSheet({
                   Forwarding <Opt>forwarding</Opt>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Between zones, one way each. Replies always come back. Anything else follows the defaults.
+                  Allow connections from one zone to another. Replies are allowed automatically. The default policies apply to
+                  other traffic.
                 </p>
               </div>
               <div className="grid gap-1.5">
@@ -454,7 +457,7 @@ function ZoneSheet({
         <div className="flex items-center justify-between gap-3 border-t px-6 py-3">
           <p className="text-xs text-muted-foreground">
             {nameError !== undefined
-              ? 'Give it a name to save.'
+              ? 'Enter a zone name.'
               : changes.length === 0
                 ? 'No changes yet.'
                 : `${String(changes.length)} change${changes.length === 1 ? '' : 's'} to apply.`}
@@ -586,7 +589,7 @@ function DefaultsSheet({
             <PolicyField
               label="Input"
               opt="input"
-              hint="To the router from networks in no zone."
+              hint="Traffic to the router from networks without a zone."
               value={f.input}
               onChange={(p) => {
                 set('input', p);
@@ -595,7 +598,7 @@ function DefaultsSheet({
             <PolicyField
               label="Output"
               opt="output"
-              hint="From the router to networks in no zone."
+              hint="Traffic from the router to networks without a zone."
               value={f.output}
               onChange={(p) => {
                 set('output', p);
@@ -608,7 +611,7 @@ function DefaultsSheet({
               'Limits how fast new connections may be opened to the router itself. Connections through the router to the internet aren’t counted.',
             )}
             <div className="grid gap-1.5">
-              <FieldLabel htmlFor={`${id}-synrate`} label="New connections a second" opt="synflood_rate" />
+              <FieldLabel htmlFor={`${id}-synrate`} label="New TCP connections per second" opt="synflood_rate" />
               <Input
                 id={`${id}-synrate`}
                 inputMode="numeric"
@@ -802,7 +805,7 @@ export function ZonesTab({
           <span className="font-mono text-xs font-medium">{z.name}</span>
         </span>
         <span className="text-xs text-muted-foreground">
-          {managed === undefined ? title : `${zoneTitle(z.name, cfg)} · ${managed.title} page`}
+          {managed === undefined ? title : `${zoneTitle(z.name, cfg)} · ${managed.title}`}
         </span>
       </span>
     );

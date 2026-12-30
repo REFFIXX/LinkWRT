@@ -5,7 +5,7 @@ import type { Feature } from '../types';
 export const feature = {
   id: 'controls',
   title: 'Fan & Lights',
-  description: 'The fan, the lights, and the switch on the side of the router.',
+  description: 'Adjust fan speeds, control the LEDs and assign an action to the side switch.',
   icon: FanIcon,
   group: 'system',
   order: 35,

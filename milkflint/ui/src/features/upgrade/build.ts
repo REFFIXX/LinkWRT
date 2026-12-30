@@ -285,7 +285,7 @@ export async function buildImage(
   };
   let hash: string | undefined;
   let silent = 0;
-  onStep('Asking the build service…');
+  onStep('Contacting the build service…');
   for (;;) {
     let answer: Response;
     try {
@@ -311,7 +311,7 @@ export async function buildImage(
     try {
       said = buildSchema.parse(JSON.parse(text));
     } catch {
-      if (answer.ok) throw new Error('OpenWrt’s build service gave an unknown answer.');
+      if (answer.ok) throw new Error('The OpenWrt build service returned an unexpected response.');
     }
     if (answer.status === 202) {
       hash = said.request_hash ?? hash;
@@ -326,7 +326,8 @@ export async function buildImage(
           : `The build service answered ${String(answer.status)}.`,
       );
     const image = pickImage(said.images ?? [], { target: offer.target, filesystem, efi: info.efi });
-    if (image === undefined || said.bin_dir === undefined) throw new Error('The answer has no image for this router.');
+    if (image === undefined || said.bin_dir === undefined)
+      throw new Error('The build service returned no firmware image for this router.');
     return { url: `${info.server}/store/${said.bin_dir}/${image.name}`, name: image.name, sha256: image.sha256 };
   }
 }

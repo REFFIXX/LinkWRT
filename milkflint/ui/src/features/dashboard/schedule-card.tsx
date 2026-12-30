@@ -21,9 +21,7 @@ export function ScheduleCard({ d }: { d: Dashboard }): ReactElement {
   if (tasks === undefined) {
     return (
       <Widget aside={error === undefined ? undefined : link}>
-        <OffNote action={null}>
-          {error === undefined ? 'Reading the scheduled tasks…' : 'The scheduled tasks didn’t load.'}
-        </OffNote>
+        <OffNote action={null}>{error === undefined ? 'Loading scheduled tasks…' : 'The scheduled tasks didn’t load.'}</OffNote>
       </Widget>
     );
   }

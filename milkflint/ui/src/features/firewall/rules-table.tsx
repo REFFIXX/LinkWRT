@@ -149,7 +149,7 @@ function matchText(r: Rule): string {
 function why(r: Rule, dc: DevctlRow | undefined): string | undefined {
   if (dc !== undefined) return dc.text;
   const managed = managerOf(r.section);
-  if (managed !== undefined) return `Made by the ${managed.title} page.`;
+  if (managed !== undefined) return `Managed on the ${managed.title} page.`;
   return r.name === undefined ? undefined : builtInRules[r.name];
 }
 

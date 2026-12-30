@@ -24,5 +24,5 @@ test('too many wrong passwords: wait a minute, not "restart the router"', async 
   const screen = await render(<LoginPage reason={undefined} />);
   await screen.getByLabelText('Admin password').fill('wrong');
   await screen.getByRole('button', { name: 'Sign in' }).click();
-  await expect.element(screen.getByText(/Too many wrong passwords from this device. Wait a minute/)).toBeVisible();
+  await expect.element(screen.getByText(/Too many unsuccessful sign-in attempts\. Wait a minute/)).toBeVisible();
 });

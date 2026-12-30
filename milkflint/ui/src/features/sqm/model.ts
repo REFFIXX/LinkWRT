@@ -338,7 +338,7 @@ export function validate(f: SqmForm, data: SqmData): SqmErrors {
       e[key] = 'Enter your line speed in Mbit/s, or 0 to leave that direction unshaped.';
     else if (v === 0) continue;
     else if (kbit(raw) < 1) e[key] = 'Too slow to shape. Use at least 0.001 Mbit/s, or 0 for unshaped.';
-    else if (v > 10_000) e[key] = 'That’s more than 10 Gbit/s.';
+    else if (v > 10_000) e[key] = 'Enter a speed of 10 Gbit/s or less.';
   }
   // Both at 0 shapes nothing. An existing off queue already saved that way is left alone.
   const bothZero = Number(f.downloadMbit) === 0 && Number(f.uploadMbit) === 0;
