@@ -94,7 +94,8 @@ function set_keys(req) {
 		return fail('add an SSH key before removing the last one while password logins are off');
 	const body = length(lines) == 0 ? '' : join('\n', lines) + '\n';
 	mkdir(KEYS_DIR, 0o700);
-	chmod(KEYS_DIR, 0o700);
+	if (!chmod(KEYS_DIR, 0o700))
+		return fail('write');
 	const tmp = `${KEYS}.tmp`;
 	const n = writefile(tmp, body);
 	if (n == null || n < length(body) || !chmod(tmp, 0o600) || system([ 'fsync', tmp ]) != 0 || !rename(tmp, KEYS)) {

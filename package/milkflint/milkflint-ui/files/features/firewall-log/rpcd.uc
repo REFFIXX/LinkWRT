@@ -343,10 +343,11 @@ return {
 				mkdir('/etc/milkflint', 0o700);
 				chmod('/etc/milkflint', 0o700);
 				if (key == '' && account == '') {
+					let removed = true;
 					for (let file in [ KEY, ACCOUNT ])
-						if (access(file))
-							unlink(file);
-					return { ok: true };
+						if (access(file) && !unlink(file))
+							removed = false;
+					return removed ? { ok: true } : { ok: false, error: 'write' };
 				}
 				if (account != '' && !account_ok(account))
 					return { ok: false, error: 'account' };

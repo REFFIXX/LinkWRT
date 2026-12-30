@@ -6,15 +6,14 @@
 // /usr/share/luci/menu.d/*.json.
 'use strict';
 
-import { access, lsdir, readfile, stat, unlink } from 'fs';
+import { lsdir, readfile, unlink } from 'fs';
 import { cursor } from 'uci';
+import { status, set_access } from '/usr/libexec/milkflint/luci-access.uc';
 
-const PREFIX = '/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc';
-// LinkUI's own (milkflint/milkui/files): there LuCI is the owner's, and can be the start page
-const START = '/usr/libexec/milkflint/start-page';
-const ADDON = access(START, 'x');
 const MENU_DIR = '/usr/share/luci/menu.d';
 const MAX_MINUTES = 10080;
+const LANG_WORKER = '/usr/libexec/milkflint/luci-language';
+const LANG_CODES = split('auto en ar bg bn ca cs da de el es fa fi fil fr ga he hi hu it ja ka ko lt lv ms nl no pl pt pt-br ro ru sk sv ta tr uk vi zh-cn zh-tw', ' ');
 const LANG_PID = '/var/run/milkflint-luci-language.pid';
 const LANG_OUT = '/tmp/milkflint-luci-language.log';
 
@@ -35,91 +34,12 @@ const CORE_MENUS = {
 	'luci-app-attendedsysupgrade.json': true,
 };
 
-function ensure_section(c) {
-	if (c.get('milkflint', 'luci') == null)
-		c.set('milkflint', 'luci', 'luci');
-}
-
-function start_page() {
-	return !ADDON ? null : cursor().get('milkflint', 'luci', 'start') == 'luci' ? 'luci' : 'milkflint';
-}
-
-function prefix_present() {
-	if (ADDON)
-		return start_page() == 'luci' || cursor().get('milkflint', 'luci', 'access') == '1';
-	const v = cursor().get('uhttpd', 'main', 'ucode_prefix');
-	if (type(v) == 'array') {
-		for (let item in v)
-			if (item == PREFIX)
-				return true;
-		return false;
-	}
-	return v == PREFIX;
-}
-
-function enabled() {
-	return cursor().get('milkflint', 'luci', 'access') == '1';
-}
-
-function until_ts() {
-	const v = cursor().get('milkflint', 'luci', 'until');
-	const n = (type(v) == 'string' && match(v, /^[0-9]+$/s)) ? +v : 0;
-	return n > 0 ? n : null;
-}
-
-function restart_uhttpd() {
-	// Reply first: a restart drops the connection this call is on.
-	system('(sleep 1; /etc/init.d/uhttpd restart) >/dev/null 2>&1 &');
-}
-
-function set_prefix(on) {
-	if (ADDON)
-		return system(`${START} apply`);
-	const c = cursor();
-	const cur = c.get('uhttpd', 'main', 'ucode_prefix');
-	const next = [];
-	if (type(cur) == 'array') {
-		for (let item in cur)
-			if (item != PREFIX)
-				push(next, item);
-	}
-	else if (type(cur) == 'string' && cur != '' && cur != PREFIX) {
-		push(next, cur);
-	}
-	if (on)
-		push(next, PREFIX);
-	if (length(next) > 0)
-		c.set('uhttpd', 'main', 'ucode_prefix', next);
-	else
-		c.delete('uhttpd', 'main', 'ucode_prefix');
-	c.commit('uhttpd');
-}
-
-function schedule_auto_off(until) {
-	const delay = until - time();
-	if (delay <= 0)
-		return;
-	// Detached check verifies milkflint.luci.until still matches before
-	// disabling, so changing the timer or disabling early never misfires.
-	const q = `'${PREFIX}'`;
-	system(`(sleep ${delay}; [ "$(uci -q get milkflint.luci.until)" = "${until}" ] && [ "$(uci -q get milkflint.luci.access)" = "1" ] && { uci -q set milkflint.luci.access='0'; uci -q delete milkflint.luci.until; uci -q commit milkflint; ${ADDON ? `${START} apply` : `uci -q del_list uhttpd.main.ucode_prefix=${q}; uci -q commit uhttpd`}; /etc/init.d/uhttpd restart; }) >/dev/null 2>&1 &`);
-}
-
-function set_access(on, until) {
-	const c = cursor();
-	ensure_section(c);
-	c.set('milkflint', 'luci', 'access', on ? '1' : '0');
-	if (on && until != null && until > 0)
-		c.set('milkflint', 'luci', 'until', `${until}`);
-	else
-		c.delete('milkflint', 'luci', 'until');
-	c.commit('milkflint');
-	set_prefix(on);
-	const applied = prefix_present();
-	restart_uhttpd();
-	if (on && applied && until != null && until > 0)
-		schedule_auto_off(until);
-	return applied;
+function update(on, until, start) {
+	const ok = set_access(on, until, null, start);
+	const next = status();
+	if (!ok)
+		next.error = 'Could not update LuCI access. Check the current settings.';
+	return next;
 }
 
 function discover_apps() {
@@ -173,7 +93,8 @@ function discover_apps() {
 function language() {
 	const pid = trim(readfile(LANG_PID) ?? '');
 	const out = trim(readfile(LANG_OUT) ?? '');
-	const busy = match(pid, /^[0-9]+$/s) != null && stat(`/proc/${pid}`) != null;
+	const args = match(pid, /^[0-9]+$/s) ? split(readfile(`/proc/${pid}/cmdline`) ?? '', chr(0)) : [];
+	const busy = args[0] == LANG_WORKER || args[1] == LANG_WORKER;
 	return {
 		code: replace(cursor().get('luci', 'main', 'lang') ?? 'auto', '_', '-'),
 		busy,
@@ -183,55 +104,28 @@ function language() {
 
 return {
 	'milkflint.luci': {
-		status: {
-			call: function() {
-				const on = enabled();
-				const until = until_ts();
-				const expired = on && until != null && time() >= until;
-				return { enabled: on, prefix: prefix_present(), until: on ? until : null, expired, start: start_page() };
-			}
-		},
+		status: { call: status },
 		enable: {
 			args: { minutes: 0 },
 			call: function(req) {
-				const raw = req.args?.minutes;
-				const mins = (raw == null) ? 0
-					: (type(raw) == 'int' || type(raw) == 'double') ? int(raw)
-					: -1;
-				if (mins < 0 || mins > MAX_MINUTES)
-					return { enabled: enabled(), prefix: prefix_present(), until: until_ts(), error: 'Invalid timer duration.' };
-				const until = mins > 0 ? (time() + mins * 60) : null;
-				const ok = set_access(true, until);
-				return {
-					enabled: enabled(),
-					prefix: ok,
-					until,
-					start: start_page(),
-					...(ok ? {} : { error: 'Could not update uhttpd configuration for LuCI access.' })
-				};
+				const mins = req.args?.minutes ?? 0;
+				if (type(mins) != 'int' || mins < 0 || mins > MAX_MINUTES)
+					return { ...status(), error: 'Invalid timer duration.' };
+				return update(true, mins > 0 ? time() + mins * 60 : null);
 			}
 		},
 		disable: {
 			call: function() {
-				set_access(false, null);
-				return { enabled: false, prefix: false, until: null, start: start_page() };
+				return update(false, null);
 			}
 		},
 		set_start: {
 			args: { start: '' },
 			call: function(req) {
 				const start = req.args.start;
-				if (!ADDON || !(start in [ 'milkflint', 'luci' ]))
-					return { enabled: enabled(), start: start_page(), error: 'This router has one start page.' };
-				const c = cursor();
-				ensure_section(c);
-				c.set('milkflint', 'luci', 'start', start);
-				c.set('milkflint', 'luci', 'access', '0');
-				c.delete('milkflint', 'luci', 'until');
-				c.commit('milkflint');
-				system(`${START} apply`);
-				restart_uhttpd();
-				return { enabled: false, prefix: prefix_present(), until: null, start: start_page() };
+				if (status().start == null || !(start in [ 'milkflint', 'luci' ]))
+					return { ...status(), error: 'This router has one start page.' };
+				return update(false, null, start);
 			}
 		},
 		language: {
@@ -241,14 +135,17 @@ return {
 			args: { code: '' },
 			call: function(req) {
 				const code = req.args.code;
-				if (type(code) != 'string' || !match(code, /^[a-z]{2,4}(-[a-z]{2})?$/s))
-					return { ...language(), error: 'Choose a language from the list.' };
-				if (!language().busy) {
-					unlink(LANG_OUT);
-					// here already, so the page sees it at work from the first answer
-					system(`/usr/libexec/milkflint/luci-language ${code} </dev/null >/dev/null 2>&1 & echo $! > ${LANG_PID}`);
-				}
-				return language();
+				const current = language();
+				if (type(code) != 'string' || index(LANG_CODES, code) < 0)
+					return { ...current, error: 'Choose a language from the list.' };
+				if (current.busy)
+					return current;
+				unlink(LANG_OUT);
+				const rc = system(`${LANG_WORKER} ${code} </dev/null >/dev/null 2>&1 & echo $! > ${LANG_PID}`);
+				if (rc != 0)
+					return { ...current, error: 'Could not start the language installer.' };
+				// The background process may still be starting when this request returns.
+				return { ...current, busy: true, error: '' };
 			}
 		},
 		apps: {

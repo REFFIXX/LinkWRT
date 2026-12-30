@@ -126,3 +126,56 @@ test('each alert has its own switch, and a save keeps the others', async () => {
     public_address: false,
   });
 });
+
+test('a different server cannot use the saved token', async () => {
+  const screen = await drawPage();
+  await screen.getByLabelText('Topic').fill('alerts');
+  await screen.getByLabelText('ntfy server URL').fill('https://example.org');
+  const send = screen.getByRole('button', { name: 'Send test' });
+  await expect.element(send).toBeDisabled();
+  await expect.element(screen.getByRole('button', { name: 'Save notifications' })).toBeDisabled();
+  await expect
+    .element(screen.getByLabelText('Access token'))
+    .toHaveAccessibleDescription('Enter a token for the new server or remove the saved token.');
+  expect(router.tests).toHaveLength(0);
+  await screen.getByLabelText('Access token').fill('test-token');
+  await send.click();
+  expect(router.tests).toEqual([{ server: 'https://example.org', topic: 'alerts', token: 'test-token', token_set: true }]);
+  expect(router.saves).toHaveLength(0);
+});
+
+test('invalid topics and server addresses do not reach the router', async () => {
+  const screen = await drawPage();
+  const send = screen.getByRole('button', { name: 'Send test' });
+  const save = screen.getByRole('button', { name: 'Save notifications' });
+  await expect.element(save).toBeDisabled();
+  await screen.getByLabelText('Topic').fill('bad/topic');
+  await expect.element(send).toBeDisabled();
+  await expect.element(save).toBeDisabled();
+  await expect
+    .element(screen.getByLabelText('Topic'))
+    .toHaveAccessibleDescription('Use 1 to 128 letters, digits, hyphens or underscores.');
+  await screen.getByLabelText('Topic').fill('alerts');
+  await screen.getByLabelText('Access token').fill('test-token');
+  for (const address of ['https://example.org:65536', 'http://example.org:0', 'https://example.org?topic=x']) {
+    await screen.getByLabelText('ntfy server URL').fill(address);
+    await expect.element(send).toBeDisabled();
+    await expect.element(save).toBeDisabled();
+  }
+  await screen.getByLabelText('ntfy server URL').fill('https://example.org:8443/services/ntfy/');
+  await expect.element(send).toBeEnabled();
+  await expect.element(save).toBeEnabled();
+  expect(router.tests).toHaveLength(0);
+  expect(router.saves).toHaveLength(0);
+});
+
+test('changing a path on the same host requires removing or replacing the token', async () => {
+  const screen = await drawPage();
+  await screen.getByLabelText('Topic').fill('alerts');
+  await screen.getByLabelText('ntfy server URL').fill('https://ntfy.sh/another/path');
+  const save = screen.getByRole('button', { name: 'Save notifications' });
+  await expect.element(save).toBeDisabled();
+  await screen.getByRole('switch', { name: 'Remove the saved token' }).click();
+  await save.click();
+  expect(router.saves[0]).toMatchObject({ token_set: true, token: '', server: 'https://ntfy.sh/another/path' });
+});

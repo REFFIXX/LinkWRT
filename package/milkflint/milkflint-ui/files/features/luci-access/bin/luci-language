@@ -13,16 +13,22 @@ echo $$ > "$PID"
 trap 'rm -f "$PID"' EXIT
 rm -f "$OUT"
 
-if [ "$code" != auto ] && [ "$code" != en ] && ! apk info -e "luci-i18n-base-$code" >/dev/null 2>&1; then
-	# one unreachable feed fails the update, and the others can still have it
-	apk --wait 300 update > "$OUT" 2>&1
-	apk --wait 300 add "luci-i18n-base-$code" >> "$OUT" 2>&1 || exit 1
-	rm -f "$OUT"
+if [ "$code" != auto ] && [ "$code" != en ]; then
+	if ! apk info -e "luci-i18n-base-$code" >/dev/null 2>&1; then
+		# one unreachable feed fails the update, and the others can still have it
+		apk --wait 300 update > "$OUT" 2>&1
+		apk --wait 300 add "luci-i18n-base-$code" >> "$OUT" 2>&1 || exit 1
+		rm -f "$OUT"
+	fi
 	for app in $(apk info 2>/dev/null | sed -n 's/^luci-app-//p'); do
 		# not every app has every language
-		apk --wait 300 add "luci-i18n-$app-$code" >/dev/null 2>&1
+		pack="luci-i18n-$app-$code"
+		apk info -e "$pack" >/dev/null 2>&1 ||
+			apk --wait 300 add -- "$pack" >/dev/null 2>&1 || true
 	done
 fi
-uci set luci.main.lang="$(echo "$code" | tr - _)"
-uci commit luci
+if ! uci set luci.main.lang="$(echo "$code" | tr - _)" || ! uci commit luci; then
+	echo 'Could not save the LuCI language.' > "$OUT"
+	exit 1
+fi
 rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache

@@ -92,6 +92,16 @@ function fromSettings(settings: NotificationSettings): Form {
   return { ...settings, token: '', clear_token: false };
 }
 
+function validServerUrl(server: string): boolean {
+  if (!/^https?:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$/.test(server)) return false;
+  try {
+    const url = new URL(server);
+    return url.port !== '0';
+  } catch {
+    return false;
+  }
+}
+
 export function NotificationsPage(): ReactElement {
   const loadedSettings = useLoad(getNotificationSettings);
   const [edit, setEdit] = useState<Form>();
@@ -102,10 +112,14 @@ export function NotificationsPage(): ReactElement {
   const saved = loadedSettings.data !== undefined ? fromSettings(loadedSettings.data) : empty;
   const form = edit ?? saved;
   const dirty = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(saved);
-  const serverOk = /^https?:\/\/[^/\s]+/i.test(form.server.trim());
-  const topicOk = /^[A-Za-z0-9_-]{1,128}$/.test(form.topic.trim());
-  const canTest = serverOk && topicOk;
-  const invalid = form.enabled && (!serverOk || !topicOk);
+  const server = form.server.trim();
+  const topic = form.topic.trim();
+  const validServer = validServerUrl(server);
+  const validTopic = /^[A-Za-z0-9_-]{1,128}$/.test(topic);
+  const topicError = !validTopic && (form.enabled || topic !== '');
+  const needsToken = form.token_set && !form.clear_token && form.token.trim() === '' && server !== saved.server;
+  const canTest = validServer && validTopic && !needsToken;
+  const invalid = !validServer || needsToken || topicError;
 
   const update = <K extends keyof Form>(key: K, value: Form[K]): void => {
     setEdit((current) => ({
@@ -211,10 +225,12 @@ export function NotificationsPage(): ReactElement {
             {...explain('The address of your ntfy server, without the topic.', ['milkflint.notifications.server'], {
               recommended: 'https://ntfy.sh or your self-hosted HTTPS URL',
             })}
-            error={form.enabled && !serverOk ? 'Enter an address that starts with https:// or http://.' : undefined}
+            error={validServer ? undefined : 'Enter an HTTP or HTTPS address without a topic, query or fragment.'}
           >
             <Input
               id="notifications-server"
+              aria-invalid={!validServer}
+              aria-describedby={!validServer ? 'notifications-server-error' : undefined}
               value={form.server}
               autoComplete="url"
               placeholder="https://ntfy.sh"
@@ -231,10 +247,12 @@ export function NotificationsPage(): ReactElement {
               ['milkflint.notifications.topic'],
               { recommended: 'Random 16+ character string' },
             )}
-            error={form.enabled && !topicOk ? 'Enter a topic: letters, digits, - and _ only.' : undefined}
+            error={topicError ? 'Use 1 to 128 letters, digits, hyphens or underscores.' : undefined}
           >
             <Input
               id="notifications-topic"
+              aria-invalid={topicError}
+              aria-describedby={topicError ? 'notifications-topic-error' : undefined}
               value={form.topic}
               autoComplete="off"
               spellCheck={false}
@@ -247,6 +265,7 @@ export function NotificationsPage(): ReactElement {
           <Field
             id="notifications-token"
             label="Access token"
+            error={needsToken ? 'Enter a token for the new server or remove the saved token.' : undefined}
             hint={
               form.token_set
                 ? 'A token is saved. Leave this blank to keep it, or enter a new token to replace it.'
@@ -255,7 +274,10 @@ export function NotificationsPage(): ReactElement {
           >
             <Input
               id="notifications-token"
+              aria-invalid={needsToken}
+              aria-describedby={needsToken ? 'notifications-token-error' : undefined}
               type="password"
+              disabled={form.clear_token}
               value={form.token}
               autoComplete="new-password"
               placeholder={form.token_set ? 'Saved on router' : 'Optional bearer token'}
@@ -280,7 +302,8 @@ export function NotificationsPage(): ReactElement {
                 id="notifications-clear-token"
                 checked={form.clear_token}
                 onCheckedChange={(checked) => {
-                  update('clear_token', checked);
+                  setEdit({ ...form, clear_token: checked, token: checked ? '' : form.token });
+                  setResult(undefined);
                 }}
               />
             </Field>

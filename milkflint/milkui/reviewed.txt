@@ -31,7 +31,7 @@ firewall-log/uci-defaults                                      d1e2c003a558  not
 ipv6/init                                                      170aa003af61  only starts an odhcpd that its owner has turned on
 logs/init                                                      c50b0051ea5b  saves nothing until it is turned on (first-start)
 logs/uci-defaults                                              0cafed4d6d80  not packed; it turns logs on
-luci-access/init                                               08f95a07095e  goes through start-page
+luci-access/init                                               0ed966be48ed  Only starts a worker for a saved timed session. Rechecks expiry under lock and keeps LinkUI start-page handling.
 luci-access/uci-defaults                                       b07c80d5e505  not packed
 mesh/init                                                      24dcc105ff52  leaves a mesh11sd alone that was here first, and an odhcpd that is off
 mesh/uci-defaults                                              6414e7e7e0ca  not packed; it turns mesh11sd off

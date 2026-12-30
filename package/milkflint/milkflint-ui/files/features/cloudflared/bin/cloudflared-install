@@ -5,8 +5,11 @@
 PID=/var/run/milkflint-cloudflared-install.pid
 OUT=/tmp/milkflint-cloudflared-install.log
 
-echo $$ > "$PID"
-( umask 077; : > "$OUT" )
+# A failed update can leave repository URLs in the log. Create a private
+# file without changing the file permissions used by apk itself.
+log=$(mktemp /tmp/milkflint-cloudflared.XXXXXX) || exit 1
+[ ! -d "$OUT" ] && mv -f "$log" "$OUT" || { rm -f "$log"; exit 1; }
+echo $$ > "$PID" || exit 1
 trap 'rm -f "$PID"' EXIT
 # one unreachable feed fails the update, and the others can still have the package
 # packages-restore can be at work, and apk does one thing at a time

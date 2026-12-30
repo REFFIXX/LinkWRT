@@ -20,10 +20,14 @@ export function load() {
 };
 
 export function valid(c) {
-	return type(c.server) == 'string' &&
-		match(c.server, /^https?:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~!$&'()*+,;=:@%-]*)?$/s) &&
-		type(c.topic) == 'string' && (!c.enabled || match(c.topic, /^[A-Za-z0-9_-]{1,128}$/s)) &&
-		type(c.token) == 'string' && !match(c.token, /[\r\n]/);
+	if (type(c.server) != 'string' || index(c.server, chr(0)) >= 0 || match(c.server, /[[:cntrl:]]/))
+		return false;
+	const url = match(c.server, /^https?:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~!$&'()*+,;=:@%\/-]*)?$/s);
+	if (!url || (url[1] && !(int(substr(url[1], 1), 10) >= 1 && int(substr(url[1], 1), 10) <= 65535)))
+		return false;
+	return type(c.topic) == 'string' && index(c.topic, chr(0)) < 0 && !match(c.topic, /[[:cntrl:]]/) &&
+		((!c.enabled && c.topic == '') || match(c.topic, /^[A-Za-z0-9_-]{1,128}$/s)) &&
+		type(c.token) == 'string' && index(c.token, chr(0)) < 0 && !match(c.token, /[[:cntrl:]]/);
 };
 
 export function save(c) {
@@ -41,10 +45,9 @@ export function save(c) {
 		return false;
 	}
 	const text = sprintf('%J\n', c);
-	const all = f.write(text) == length(text);
+	const all = f.write(text) === length(text);
 	const closed = f.close() == true;
-	system([ 'fsync', tmp ]);
-	const saved = closed && all && rename(tmp, CONFIG);
+	const saved = closed && all && system([ 'fsync', tmp ]) == 0 && rename(tmp, CONFIG);
 	unlink(tmp);
 	rmdir(dir);
 	return saved;
@@ -79,8 +82,15 @@ export function publish(c, title, body) {
 		cf?.close(); bf?.close(); unlink(config); unlink(data); rmdir(dir);
 		return false;
 	}
-	cf.write(join('\n', lines) + '\n'); cf.close();
-	bf.write(body); bf.close();
+	const options = join('\n', lines) + '\n';
+	const configured = cf.write(options) === length(options);
+	const written = bf.write(body) === length(body);
+	const config_closed = cf.close();
+	const body_closed = bf.close();
+	if (!configured || !written || !config_closed || !body_closed) {
+		unlink(config); unlink(data); rmdir(dir);
+		return false;
+	}
 	const rc = system([ 'curl', '--silent', '--show-error', '--fail', '--connect-timeout', '4', '--max-time', '8', '--config', config, '--data-binary', `@${data}` ]);
 	unlink(config); unlink(data); rmdir(dir);
 	return rc == 0;

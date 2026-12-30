@@ -1,0 +1,20 @@
+#!/usr/bin/ucode
+'use strict';
+
+import { set_access, status } from '/usr/libexec/milkflint/luci-access.uc';
+
+const deadline = int(ARGV[0], 10);
+while (true) {
+	const current = status();
+	if (!current.enabled || current.until != deadline)
+		break;
+	if (!current.expired) {
+		// The clock may jump when the router first reaches a time server.
+		sleep(min(30, deadline - current.now) * 1000);
+		continue;
+	}
+	if (set_access(false, null, deadline))
+		break;
+	// Retry after a failed write, for example when storage is full.
+	sleep(10000);
+}

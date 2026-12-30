@@ -2,7 +2,7 @@
 // optional maintenance auto-off timer. Off by default: /cgi-bin/luci redirects
 // back to LinkWRT.
 import { AppWindowIcon, ClockIcon, ExternalLinkIcon } from 'lucide-react';
-import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
@@ -70,7 +70,6 @@ export function LuciAccessPage(): ReactElement {
   const [failed, setFailed] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const expiringRef = useRef(false);
 
   const status = localStatus ?? data?.status;
   const apps = data?.apps ?? [];
@@ -78,31 +77,25 @@ export function LuciAccessPage(): ReactElement {
   const until = on ? status.until : null;
   const duration: TimerChoice = durationOverride ?? inferChoice(status);
 
+  // A stale tab must never close a newer timed session. Expiry belongs
+  // to the router, which checks its clock and deadline under a lock.
   useEffect(() => {
-    if (!on || until === null || until === undefined) return;
+    if (!on || until === null || until === undefined || busy) return;
+    let active = true;
     const t = window.setInterval(() => {
       setNowMs(Date.now());
+      void call('milkflint.luci', 'status', {}, statusSchema)
+        .then((next) => {
+          if (active)
+            setLocalStatus(!next.enabled && next.prefix === false && next.start !== 'luci' ? { ...next, expired: true } : next);
+        })
+        .catch(() => undefined);
     }, 30_000);
     return () => {
+      active = false;
       window.clearInterval(t);
     };
-  }, [on, until]);
-
-  // If read status detects an expired timer (e.g. across a reboot), persist disable.
-  useEffect(() => {
-    if (status?.expired !== true || !on || expiringRef.current) return;
-    expiringRef.current = true;
-    void call('milkflint.luci', 'disable', {}, statusSchema)
-      .then((next) => {
-        setLocalStatus({ ...next, expired: true });
-      })
-      .catch((err: unknown) => {
-        setFailed(errorMessage(err));
-      })
-      .finally(() => {
-        expiringRef.current = false;
-      });
-  }, [status?.expired, on]);
+  }, [on, until, busy]);
 
   const toggle = useCallback(
     async (enable: boolean, minutes = Number(duration)): Promise<boolean> => {
@@ -112,11 +105,11 @@ export function LuciAccessPage(): ReactElement {
       try {
         // Apply returned status directly instead of calling reload() while uhttpd restarts 1 s later.
         const next = await call('milkflint.luci', enable ? 'enable' : 'disable', enable ? { minutes } : {}, statusSchema);
+        setLocalStatus(next);
         if (next.error !== undefined && next.error !== '') {
           setFailed(next.error);
           return false;
         } else {
-          setLocalStatus(next);
           setNowMs(Date.now());
           setNotice(
             enable
@@ -145,9 +138,9 @@ export function LuciAccessPage(): ReactElement {
     setNotice(undefined);
     try {
       const after = await call('milkflint.luci', 'set_start', { start: next }, statusSchema);
+      setLocalStatus(after);
       if (after.error !== undefined && after.error !== '') setFailed(after.error);
       else {
-        setLocalStatus(after);
         setNotice(
           next === 'luci'
             ? 'The router’s address opens LuCI. LinkWRT stays at /linkwrt/.'
@@ -195,7 +188,7 @@ export function LuciAccessPage(): ReactElement {
         ) : notice !== undefined ? (
           <ApplyStatus state={{ phase: 'done', nothingChanged: false, note: notice }} />
         ) : null}
-        {status?.expired === true && (
+        {status?.expired === true && !on && (
           <Alert>
             <ClockIcon />
             <AlertTitle>LuCI Access turned off automatically</AlertTitle>
