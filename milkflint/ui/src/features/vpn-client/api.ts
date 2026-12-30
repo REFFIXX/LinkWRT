@@ -22,6 +22,7 @@ import {
   CLIENT_QUEUE,
   CLIENT_SKIP,
   isVpnShaper,
+  isVpnZoneSection,
   markSection,
 } from './sections';
 
@@ -167,7 +168,11 @@ export async function loadClient(): Promise<ClientPageData> {
       who,
       macs: who === 'only' ? onlyMacs : who === 'except' ? list(skip, 'src_mac').map((m) => m.toLowerCase()) : [],
       guests: guestZones.map((g) => g.id).filter((id: GuestId) => hasFw(markSection(id))),
-      vlans: vlanZones.map((v) => v.id).filter((id) => hasFw(markSection(id))),
+      vlans: vlanZones
+        .map((v) => v.id)
+        .filter(
+          (id) => hasFw(markSection(id)) && firewall.some((s) => s['.name'] === markSection(id) && isVpnZoneSection(s, id)),
+        ),
       killSwitch: hasRule(`${CLIENT}_kill`),
       // an existing tunnel created before this setting existed has no milkflint.vpn_client yet
       useVpnDns: meta !== undefined && bool(meta, 'use_vpn_dns', true),

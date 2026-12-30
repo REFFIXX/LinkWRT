@@ -234,6 +234,8 @@ export function BurrowVpnPage(): ReactElement {
   const [airvpnDevices, setAirvpnDevices] = useState<Record<string, AirvpnDevice[] | undefined>>({});
   const [airvpnErrors, setAirvpnErrors] = useState<Record<string, string | undefined>>({});
   const [burrowLocations, setBurrowLocations] = useState<Record<string, BurrowLocations | undefined>>({});
+  const [saved, setSaved] = useState<Record<string, { before: BurrowPageData; settings: BurrowSettings } | undefined>>({});
+  const [mtus, setMtus] = useState<Record<string, string | undefined>>({});
   const [settingsDrafts, setSettingsDrafts] = useState<Record<string, BurrowSettings | undefined>>({});
   const [openSettings, setOpenSettings] = useState<Record<string, boolean>>({});
   const [listDrafts, setListDrafts] = useState<
@@ -764,7 +766,10 @@ export function BurrowVpnPage(): ReactElement {
         const isBusy = busy === tunnel.instance || (busy?.endsWith(`:${tunnel.instance}`) ?? false);
         const connected = tunnel.state === 'connected' || tunnel.state === 'degraded';
         const connecting = tunnel.state === 'connecting';
-        const savedSettings = data.settings[tunnel.instance];
+        const pending = saved[tunnel.instance];
+        const savedSettings = pending?.before === data ? pending.settings : data.settings[tunnel.instance];
+        const mtuText = mtus[tunnel.instance];
+        const badMtu = mtuText !== undefined && !/^(?:0|12[89]\d|1[34]\d{2}|1500)$/.test(mtuText);
         const canConnect = tunnelCanConnect(tunnel, savedSettings);
         const connectBlockReason = tunnelConnectBlockReason(tunnel, savedSettings);
         const route = tunnel.routing;
@@ -1370,10 +1375,11 @@ export function BurrowVpnPage(): ReactElement {
                                 type="number"
                                 min={0}
                                 max={1500}
-                                value={settings.mtu ?? 0}
+                                value={mtuText ?? settings.mtu ?? 0}
                                 onChange={(event) => {
                                   const raw = event.target.value;
-                                  const value = raw === '' ? 0 : Number(raw);
+                                  setMtus((values) => ({ ...values, [tunnel.instance]: raw }));
+                                  const value = Number(raw);
                                   if (!Number.isFinite(value)) return;
                                   updateSettings(tunnel.instance, settings, (current) => ({ ...current, mtu: value }));
                                 }}
@@ -1464,9 +1470,17 @@ export function BurrowVpnPage(): ReactElement {
                                           ? { entry_locations: parseList(raw.entry_locations) }
                                           : {}),
                                       };
-                                await setBurrowInstanceSettings(tunnel.instance, payload);
-                                setSettingsDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
-                                setListDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
+                                if (badMtu) throw new Error('Enter 0 or an MTU from 1280 to 1500.');
+                                const id = tunnel.instance;
+                                const submitted = settingsDrafts[id];
+                                await setBurrowInstanceSettings(id, payload);
+                                lastSettings.set(id, payload);
+                                setSaved((all) => ({ ...all, [id]: { before: data, settings: payload } }));
+                                setMtus((values) => (values[id] === mtuText ? { ...values, [id]: undefined } : values));
+                                setSettingsDrafts((drafts) =>
+                                  drafts[id] === submitted ? { ...drafts, [id]: undefined } : drafts,
+                                );
+                                setListDrafts((drafts) => (drafts[id] === raw ? { ...drafts, [id]: undefined } : drafts));
                                 if (connected) {
                                   try {
                                     await connectBurrowInstance(tunnel.instance);
@@ -1491,6 +1505,7 @@ export function BurrowVpnPage(): ReactElement {
                             (settingsDrafts[tunnel.instance] === undefined && listDrafts[tunnel.instance] === undefined)
                           }
                           onClick={() => {
+                            setMtus((values) => ({ ...values, [tunnel.instance]: undefined }));
                             setSettingsDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
                             setListDrafts((drafts) => ({ ...drafts, [tunnel.instance]: undefined }));
                           }}

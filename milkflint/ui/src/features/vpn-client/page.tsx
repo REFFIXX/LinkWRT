@@ -58,7 +58,7 @@ import { getWgStatus, isConnected, parseConf, renewInterface, type WgInterface, 
 import { str } from '@/lib/api/uci';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
-import { cn, errorMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { runAction as runBanipAction } from '../banip/api';
 import { withSqmSync } from '../sqm/sync';
 import { isMac } from '../firewall/model';
@@ -97,7 +97,7 @@ import {
   renameProfile,
   upsertProfile,
 } from './profiles';
-import { checkProfile, type ProfileCheck, saveAndApplyProfiles } from './profiles-api';
+import { checkProfile, type ProfileCheck, profileWriter } from './profiles-api';
 import { CLIENT, CLIENT_BYPASS4, CLIENT_BYPASS_DHCP, CLIENT_META, CLIENT_PEER, CLIENT_TABLE } from './sections';
 
 function ImportDialog({
@@ -690,7 +690,6 @@ export function VpnClientPage(): ReactElement {
   const [renameValue, setRenameValue] = useState('');
   const renew = useRef(false);
   const restartBanip = useRef(false);
-  const [profileError, setProfileError] = useState<string>();
   const [checks, setChecks] = useState<Map<string, ProfileCheck | undefined>>(new Map());
   const checking = [...checks.values()].includes(undefined);
   const check = async (id: string): Promise<void> => {
@@ -720,16 +719,15 @@ export function VpnClientPage(): ReactElement {
         .finally(refresh);
     else refresh();
   }, [reload]);
-  const { state, apply } = useApply(onApplied);
+  const { state, apply, reset } = useApply(onApplied);
   const status = usePoll(getWgStatus, 5000).data;
 
   const saved = data?.form;
   const form = edit ?? saved;
   const profiles = data?.profiles === undefined ? undefined : (profilesEdit ?? data.profiles);
   const errors: Errors = form === undefined || data === undefined ? {} : validate(form, data);
-  const dirty =
-    (edit !== undefined && JSON.stringify(edit) !== JSON.stringify(saved)) ||
-    (profilesEdit !== undefined && JSON.stringify(profilesEdit) !== JSON.stringify(data?.profiles));
+  const formChanged = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(saved);
+  const dirty = formChanged || (profilesEdit !== undefined && JSON.stringify(profilesEdit) !== JSON.stringify(data?.profiles));
   const turningOff = saved?.enabled === true && form?.enabled === false;
   const invalid = profiles === undefined ? !turningOff : Object.keys(errors).length > 0;
   const fix = data === undefined || dirty ? [] : drift(data);
@@ -805,20 +803,12 @@ export function VpnClientPage(): ReactElement {
         description="Send chosen devices’ internet traffic through a VPN provider’s WireGuard server, with a kill switch."
       />
       <div className="flex flex-col gap-4">
-        <ApplyStatus
-          state={
-            profileError !== undefined
-              ? {
-                  phase: 'failed',
-                  tone: 'destructive',
-                  title: 'Couldn’t save profiles',
-                  message: profileError,
-                }
-              : state
-          }
-        />
+        <ApplyStatus state={state} />
         {data !== undefined && data.profiles === undefined && (
-          <LoadError error="Couldn’t read VPN profiles. You can still turn the VPN off." retry={reload} />
+          <LoadError
+            error="Couldn’t read VPN profiles. You can still turn the VPN off. Restore a valid copy of /etc/milkflint/vpn-profiles.json or check for invalid entries and duplicate IDs, then retry."
+            retry={reload}
+          />
         )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
@@ -1333,24 +1323,18 @@ export function VpnClientPage(): ReactElement {
         onSave={() => {
           if (data === undefined || form === undefined || (profiles === undefined && !turningOff)) return;
           const next = profiles === undefined ? { ...data.form, enabled: false } : form;
-          const applied = summary(data.exists ? data.form : undefined, next, data);
-          const changes = toChanges(next, data);
+          const saveFirst = profileWriter(data.profiles, profiles, formChanged ? next : undefined);
+          const changes = formChanged ? toChanges(next, data) : [];
+          const note = formChanged ? summary(data.exists ? data.form : undefined, next, data).join(' ') : 'VPN profiles saved.';
           renew.current =
             form.enabled &&
             changes.some((c) => c.config === 'network' && 'section' in c && c.section === clientPeer(form, data).name);
-          void saveAndApplyProfiles(profiles, next, async (synced) => {
-            setProfilesEdit(synced);
-            setProfileError(undefined);
-            const ok = await apply(changes, withSqmSync(changes, { note: applied.join(' ') }));
-            if (ok) setProfilesEdit(undefined);
-          }).catch((err: unknown) => {
-            setProfileError(errorMessage(err));
-          });
+          void apply(changes, withSqmSync(changes, { note, ...(saveFirst === undefined ? {} : { saveFirst }) }));
         }}
         onRevert={() => {
           setEdit(undefined);
           setProfilesEdit(undefined);
-          setProfileError(undefined);
+          reset();
           setImported(undefined);
         }}
       />
@@ -1438,7 +1422,6 @@ export function VpnClientPage(): ReactElement {
                   if (ok) {
                     setEdit(undefined);
                     setProfilesEdit(undefined);
-                    setProfileError(undefined);
                   }
                 });
               }}

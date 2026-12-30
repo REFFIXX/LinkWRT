@@ -11,7 +11,8 @@ import type * as Ubus from '@/lib/ubus';
 interface Pretend {
   enabled: boolean;
   running: boolean;
-  state: 'off' | 'starting' | 'login' | 'connected' | 'stopped';
+  state: 'off' | 'starting' | 'login' | 'approval' | 'connected' | 'stopped';
+  failed?: boolean;
   name: string;
   ip: string;
   url: string;
@@ -47,8 +48,8 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
         tailnet.enabled = true;
         tailnet.running = true;
         tailnet.state = 'login';
-        tailnet.url = 'https://login.tailscale.com/a/abc';
-      } else if (method === 'logout') {
+        return Promise.resolve(schema.parse({ installed: true, ...snapshot(), url: 'https://login.tailscale.com/a/abc' }));
+      } else if (method === 'logout' && tailnet.failed !== true) {
         tailnet.enabled = true;
         tailnet.running = true;
         tailnet.state = 'login';
@@ -62,6 +63,7 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
 });
 
 beforeEach(() => {
+  delete tailnet.failed;
   tailnet.enabled = false;
   tailnet.running = false;
   tailnet.state = 'off';
@@ -84,7 +86,7 @@ async function draw(): Promise<Awaited<ReturnType<typeof render>>> {
   return screen;
 }
 
-test('the switch starts Tailscale, the sign-in link appears, and logging out comes back to it', async () => {
+test('turning Tailscale off clears a sign-in link returned only by the login command', async () => {
   const screen = await draw();
   await expect.element(screen.getByText('Tailscale is off. Nothing is joined.')).toBeVisible();
   const toggle = screen.getByRole('switch', { name: 'Tailscale' });
@@ -98,6 +100,12 @@ test('the switch starts Tailscale, the sign-in link appears, and logging out com
   const link = screen.getByRole('link', { name: 'https://login.tailscale.com/a/abc' });
   await expect.element(link).toBeVisible();
   await expect.element(link).toHaveAttribute('href', 'https://login.tailscale.com/a/abc');
+  await toggle.click();
+  await expect.element(screen.getByText('Tailscale is off. Nothing is joined.')).toBeVisible();
+  await expect.element(link).not.toBeInTheDocument();
+  await toggle.click();
+  await expect.element(screen.getByText('Select Sign in to get a sign-in link.')).toBeVisible();
+  await expect.element(link).not.toBeInTheDocument();
 });
 
 test('a joined router shows its name and address, and logging out waits for a new login', async () => {
@@ -116,4 +124,33 @@ test('a joined router shows its name and address, and logging out waits for a ne
   await screen.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await expect.element(screen.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expect.element(screen.getByText('Waiting for sign-in')).toBeVisible();
+});
+
+test('polling removes the sign-in link when the router joins the network', async () => {
+  Object.assign(tailnet, { enabled: true, running: true, state: 'login' });
+  const screen = await draw();
+  await screen.getByRole('button', { name: 'Sign in' }).click();
+  const link = screen.getByRole('link', { name: 'https://login.tailscale.com/a/abc' });
+  await expect.element(link).toBeVisible();
+  tailnet.state = 'connected';
+  await expect.element(screen.getByRole('heading', { level: 2 }), { timeout: 7500 }).toHaveTextContent('Connected');
+  await expect.element(link).not.toBeInTheDocument();
+});
+
+test('device approval needs an administrator and a failed logout keeps that state', async () => {
+  Object.assign(tailnet, {
+    enabled: true,
+    running: true,
+    state: 'approval',
+    url: 'https://login.tailscale.com/a/abc',
+    failed: true,
+  });
+  const screen = await draw();
+  await expect.element(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Waiting for approval');
+  await expect.element(screen.getByText('Ask a Tailscale administrator to approve this router.')).toBeVisible();
+  await expect.element(screen.getByRole('link')).not.toBeInTheDocument();
+  await screen.getByRole('button', { name: 'Sign out' }).click();
+  await screen.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect.element(screen.getByText('Tailscale could not sign out.')).toBeVisible();
+  await expect.element(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Waiting for approval');
 });

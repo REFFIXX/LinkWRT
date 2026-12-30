@@ -179,17 +179,17 @@ function load_profiles() {
 		system([ 'logger', '-t', 'milkflint-vpn', 'Kept damaged VPN profiles in vpn-profiles.json.damaged.' ]);
 		return empty;
 	}
+	if (length(text) > MAX_BYTES || length(data.profiles) > MAX_PROFILES)
+		return bad;
 	const raw = data.profiles;
 	const profiles = [];
 	const seen = {};
 	for (let p in raw) {
 		const ok = profile_ok(p);
 		if (ok == null || seen[ok.id])
-			continue;
+			return bad;
 		seen[ok.id] = true;
 		push(profiles, ok);
-		if (length(profiles) >= MAX_PROFILES)
-			break;
 	}
 	let active = (type(data) == 'object' && type(data.active) == 'string') ? data.active : null;
 	if (active != null && !seen[active])
@@ -229,17 +229,18 @@ function save_profiles(active, profiles) {
 	if (length(text) > MAX_BYTES)
 		return { error: 'size' };
 	mkdir(DIR, 0o700);
-	chmod(DIR, 0o700);
-	const tmp = `${PROFILES}.tmp`;
-	if (!writefile(tmp, text))
+	// The parent directory also contains files used by other services.
+	// Keep the new profiles private even before the final rename.
+	const dir = mkdtemp(DIR + '/.vpn.XXXXXX');
+	if (!dir)
 		return { error: 'write' };
-	chmod(tmp, 0o600);
-	system([ 'fsync', tmp ]);
-	if (!rename(tmp, PROFILES)) {
+	const tmp = dir + '/profiles.json';
+	const ok = writefile(tmp, text) === length(text) && chmod(tmp, 0o600) &&
+		system([ 'fsync', tmp ]) == 0 && rename(tmp, PROFILES);
+	if (!ok)
 		unlink(tmp);
-		return { error: 'write' };
-	}
-	return null;
+	rmdir(dir);
+	return ok ? null : { error: 'write' };
 }
 
 // AmneziaWG's awg prints the same, with its disguise between an interface's

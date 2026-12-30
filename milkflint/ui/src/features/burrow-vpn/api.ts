@@ -14,6 +14,7 @@ const instanceSchema = z
     endpoint: z.string().nullable().optional(),
     latest_handshake_seconds: z.number().nullable().optional(),
     action_required: z.string().nullable().optional(),
+    runnable: z.boolean().optional(),
     account_pending: z.string().nullable().optional(),
     routing: z
       .object({

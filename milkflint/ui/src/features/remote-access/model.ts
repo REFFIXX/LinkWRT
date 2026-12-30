@@ -6,7 +6,7 @@
 // router's settings and each other. Off keeps every part (LuCI shows them
 // turned off) and closes the port; Remove deletes them.
 import { type Disguise, DISGUISE_FIELDS, disguiseConf, disguiseError, isDisguised } from '@/lib/api/amneziawg';
-import { intToIp, ipToInt } from '@/lib/api/network';
+import { intToIp, ipToInt, isIpv6Address } from '@/lib/api/network';
 import { type Owned, reconcile, type Wanted } from '@/lib/api/owned';
 import { bool, type Section } from '@/lib/api/uci';
 import { formatConf, isKey, joinEndpoint } from '@/lib/api/wireguard';
@@ -232,7 +232,7 @@ export function usesOtherDns(f: ServerForm, d: ServerData): boolean {
 function dnsError(typed: string, f: ServerForm, d: ServerData): string | undefined {
   const servers = splitAddresses(typed);
   if (servers.length === 0) return undefined;
-  if (servers.some((s) => ipToInt(s) === undefined && !isIpv6(s))) return 'IP addresses, separated by commas.';
+  if (servers.some((s) => ipToInt(s) === undefined && !isIpv6Address(s))) return 'IP addresses, separated by commas.';
   // the config gives a device an IPv4 address in the tunnel, and no IPv6 one
   if (servers.every((s) => ipToInt(s) === undefined)) return 'Add an IPv4 address too: devices have no IPv6 in the tunnel.';
   const atHome = servers.find((s) => {
@@ -283,10 +283,6 @@ function serverDisguiseError(f: ServerForm, d: ServerData): string | undefined {
 
 const HOSTNAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
 
-function isIpv6(v: string): boolean {
-  return v.includes(':') && /^[0-9a-f:.]+$/i.test(v);
-}
-
 /** Whether fw4's port spec ("51820", "8000-8100", "80 443") covers `port`. */
 function covers(spec: string, port: number): boolean {
   return spec.split(/\s+/).some((part) => {
@@ -320,7 +316,7 @@ export function validate(f: ServerForm, d: ServerData): Errors {
     if (c !== undefined) e['address'] = `It overlaps ${c === 'your home network' ? c : `the ${c} network`}. Pick another.`;
   }
   const endpoint = f.endpoint.trim();
-  if (endpoint !== '' && ipToInt(endpoint) === undefined && !isIpv6(endpoint) && !HOSTNAME.test(endpoint))
+  if (endpoint !== '' && ipToInt(endpoint) === undefined && !isIpv6Address(endpoint) && !HOSTNAME.test(endpoint))
     e['endpoint'] = 'A hostname (home.example.com) or an address.';
   const dns = dnsError(f.dns, f, d);
   if (dns !== undefined) e['dns'] = dns;

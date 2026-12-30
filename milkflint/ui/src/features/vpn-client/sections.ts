@@ -6,6 +6,7 @@
 // kill switch's block (Network → Firewall); and a Smart Queue inside the
 // tunnel (Network → SQM QoS). Shared with the Firewall and Smart Queue pages,
 // which label them or leave them out.
+import { str, type Section } from '@/lib/api/uci';
 import { GUEST_IDS, type GuestId } from '../wifi-guest/guest';
 
 export const CLIENT = 'wg_out';
@@ -50,6 +51,16 @@ export function leakSection(zone: SourceZone): string {
 
 /** The home network's devices that don't use it ("everyone except"). */
 export const CLIENT_SKIP = `${CLIENT}_skip`;
+
+/** Check the rule and its source. Other packages can also use the wg_out_ prefix. */
+export function isVpnZoneSection(section: Section, zone: string): boolean {
+  if (str(section, 'src') !== zone || zone === '') return false;
+  const name = section['.name'];
+  if (section['.type'] === 'forwarding') return name === forwardSection(zone) && str(section, 'dest') === CLIENT;
+  if (section['.type'] !== 'rule') return false;
+  if (name === markSection(zone)) return str(section, 'target') === 'MARK' && str(section, 'set_xmark') === CLIENT_MARK;
+  return name === leakSection(zone) && str(section, 'target') === 'DROP' && str(section, 'mark') === CLIENT_MARK;
+}
 
 /**
  * Sites that go direct: fw4 nft sets dnsmasq fills from the domain list, and

@@ -80,8 +80,8 @@ const get = (w: readonly Wanted[], name: string): Wanted => {
   assert.ok(s !== undefined, `${name} is wanted: ${names(w).join(' ')}`);
   return s;
 };
-const onRouter = (f: ClientForm): ClientData['present'] => {
-  const p = presentOf(wanted(f, data(f)));
+const onRouter = (f: ClientForm, state = data(f)): ClientData['present'] => {
+  const p = presentOf(wanted(f, state));
   return {
     network: p['network'] ?? [],
     firewall: p['firewall'] ?? [],
@@ -543,8 +543,8 @@ test('per-VLAN VPN routing emits forwarding, MARK, and kill-switch leak rules fo
   const present = onRouter(f);
   present.firewall.push(
     section('forwarding', 'wg_out_vlan99', { src: 'vlan99', dest: 'wg_out' }),
-    section('rule', 'wg_out_mark_vlan99', { src: 'vlan99', dest: '*', target: 'MARK' }),
-    section('rule', 'wg_out_leak_vlan99', { src: 'vlan99', dest: 'wan', target: 'DROP' }),
+    section('rule', 'wg_out_mark_vlan99', { src: 'vlan99', dest: '*', target: 'MARK', set_xmark: CLIENT_MARK }),
+    section('rule', 'wg_out_leak_vlan99', { src: 'vlan99', dest: 'wan', target: 'DROP', mark: CLIENT_MARK }),
   );
   const cleaned = toChanges(form({ who: 'all', vlans: [] }), data(form({ who: 'all', vlans: [] }), { present }));
   for (const name of ['wg_out_vlan99', 'wg_out_mark_vlan99', 'wg_out_leak_vlan99']) {
@@ -604,4 +604,63 @@ test('two devices with one name: each says which it is', () => {
   assert.equal(pickerLabel(b, all), 'DESKTOP (aa:bb:cc:dd:ee:02)');
   assert.equal(pickerLabel(c, all), 'Tablet');
   assert.equal(pickerLabel(d, all), '192.168.1.50');
+});
+
+test('VLAN-only VPN routing adds the mark, forwarding and kill switch and removes all three when deselected', () => {
+  const f = form({ who: 'none', vlans: ['work-lab'] });
+  const zones = [{ id: 'work-lab', label: 'Office' }];
+  const d = data(f, { vlanZones: zones });
+  assert.deepEqual(validate(f, d), {});
+  assert.equal(whoSummary(f, d), 'Office');
+  const generated = wanted(f, d);
+  assert.equal(get(generated, 'wg_out_work_lab').values['dest'], 'wg_out');
+  assert.equal(get(generated, 'wg_out_mark_work_lab').values['set_xmark'], CLIENT_MARK);
+  assert.equal(get(generated, 'wg_out_leak_work_lab').values['src'], 'work-lab');
+  const loaded = data(f, { exists: true, present: onRouter(f, d), vlanZones: zones });
+  assert.deepEqual(toChanges(f, loaded), []);
+  const changes = toChanges(form(), loaded);
+  for (const name of ['wg_out_work_lab', 'wg_out_mark_work_lab', 'wg_out_leak_work_lab'])
+    assert.ok(changes.some((c) => c.op === 'delete' && c.config === 'firewall' && c.section === name));
+});
+
+test('removing the VPN keeps custom firewall rules even when their names start with wg_out_', () => {
+  const f = form();
+  const present = onRouter(f);
+  const custom = [
+    section('forwarding', 'wg_out_custom', { src: 'custom', dest: 'wan' }),
+    section('rule', 'wg_out_mark_office', { src: 'office', target: 'ACCEPT' }),
+  ];
+  present.firewall.push(...custom);
+  const d = data(f, { exists: true, present, vlanZones: [{ id: 'office', label: 'Office' }] });
+  assert.deepEqual(toChanges(f, d), []);
+  for (const c of removal(d)) if (c.op === 'delete') assert.ok(!custom.some((s) => s['.name'] === c.section));
+  const clash = form({ vlans: ['office'] });
+  assert.match(validate(clash, d)['who'] ?? '', /wg_out_mark_office/);
+  assert.throws(() => toChanges(clash, d), /wg_out_mark_office/);
+});
+
+test('VPN zone names must produce unique firewall section names', () => {
+  const f = form({ vlans: ['lab-1', 'lab_1'] });
+  const d = data(f, { vlanZones: f.vlans?.map((id) => ({ id, label: id })) ?? [] });
+  assert.match(validate(f, d)['who'] ?? '', /wg_out_lab_1/);
+  assert.deepEqual(drift({ ...d, exists: true }), []);
+  assert.match(validate(form({ vlans: ['skip'] }), data())['who'] ?? '', /wg_out_skip/);
+});
+
+test('a stale zone and unrelated marks cannot be used to configure the tunnel', () => {
+  const f = form({ vlans: ['lab'] });
+  const d = data(f, { vlanZones: [] });
+  assert.match(validate(f, d)['who'] ?? '', /no longer available/);
+  assert.throws(() => toChanges(f, d), /no longer available/);
+  const old = onRouter(form());
+  old.firewall.push(section('rule', 'wg_out_mark_lab', { src: 'lab', dest: '*', target: 'MARK', set_xmark: '0x0001' }));
+  const other = data(f, { vlanZones: [{ id: 'lab', label: 'Lab' }], present: old });
+  assert.throws(() => toChanges(f, other), /wg_out_mark_lab/);
+  assert.ok(!removal(other).some((c) => c.op === 'delete' && c.section === 'wg_out_mark_lab'));
+});
+
+test('VPN DNS validates every IPv6 group and accepts mapped IPv4 addresses', () => {
+  const error = (address: string) => validate(form({ dns: ['10.0.0.1', address] }), data())['dns'];
+  for (const ip of ['::ffff:192.0.2.5', '2001:db8::1']) assert.equal(error(ip), undefined);
+  for (const ip of ['1:2:3', '12345::', '2001::db8::1']) assert.ok(error(ip) !== undefined);
 });

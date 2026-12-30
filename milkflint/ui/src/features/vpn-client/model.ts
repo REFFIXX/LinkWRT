@@ -9,9 +9,9 @@
 // The router's own traffic isn't marked, so it goes out as before. The
 // zone masquerades, as the internet's does. Everything is read back from
 // those sections, so a change made in LuCI shows here.
-import { type HostHint, hintName, intToIp, ipToInt, type Lease } from '@/lib/api/network';
+import { type HostHint, hintName, intToIp, ipToInt, isIpv6Address, type Lease } from '@/lib/api/network';
 import { type Owned, reconcile, type Wanted } from '@/lib/api/owned';
-import { list, type Section } from '@/lib/api/uci';
+import { list, type Section, str } from '@/lib/api/uci';
 import { type Disguise, DISGUISE_FIELDS, disguiseError, isDisguised } from '@/lib/api/amneziawg';
 import { isKey, joinEndpoint, type WgConf } from '@/lib/api/wireguard';
 import { LOCALE } from '@/lib/locale';
@@ -39,6 +39,7 @@ import {
   CLIENT_SKIP,
   CLIENT_TABLE,
   forwardSection,
+  isVpnZoneSection,
   leakSection,
   markSection,
   type SourceZone,
@@ -198,8 +199,6 @@ export function blankForm(d: Pick<ClientData, 'wanRates' | 'sqm'>): ClientForm {
   };
 }
 
-const isIpv6Address = (s: string): boolean => /^[0-9a-f:]+$/i.test(s) && s.includes(':') && s.split('::').length <= 2;
-
 export function isDnsAddress(s: string): boolean {
   return ipToInt(s) !== undefined || isIpv6Address(s);
 }
@@ -298,6 +297,8 @@ export function validate(f: ClientForm, d: ClientData): Errors {
   if (f.macs.some((m) => !isMac(m))) e['macs'] = 'One of these isn’t a MAC address.';
   if (f.who === 'none' && f.guests.length === 0 && (f.vlans?.length ?? 0) === 0)
     e['who'] = 'Pick who uses it: home-network devices, a guest network, a VLAN, or a combination.';
+  const conflict = vlanConflict(f, d);
+  if (conflict !== undefined) e['who'] = conflict;
   if (f.shaper) {
     const rate = (v: string): boolean => /^\d+(\.\d+)?$/.test(v) && Number(v) > 0;
     if (!rate(f.downMbit) || !rate(f.upMbit)) e['shaper'] = 'Both rates, in Mbit/s.';
@@ -315,23 +316,35 @@ export function bypassOf(f: ClientForm): string[] {
 
 // ---- the sections ----
 
+/** Different zone names can normalize to the same UCI name. */
+function vlanConflict(f: ClientForm, d: ClientData): string | undefined {
+  const used = new Set(CLIENT_FIREWALL);
+  for (const zone of f.vlans ?? []) {
+    if (d.vlanZones !== undefined && !d.vlanZones.some((v) => v.id === zone))
+      return `The firewall zone “${zone}” is no longer available. Reload the page.`;
+    for (const name of [forwardSection(zone), markSection(zone), leakSection(zone)]) {
+      const existing = d.present.firewall.find((s) => s['.name'] === name);
+      if (used.has(name) || (existing !== undefined && !isVpnZoneSection(existing, zone)))
+        return `The firewall section “${name}” is already in use. Choose a different VLAN or rename the conflicting section.`;
+      used.add(name);
+    }
+  }
+  return undefined;
+}
+
 function owned(d: ClientData): Owned[] {
-  const dynamicVlanFw = (d.vlanZones ?? []).flatMap((v) => [forwardSection(v.id), markSection(v.id), leakSection(v.id)]);
-  const existingDynamicFw = d.present.firewall
-    .filter(
-      (s) =>
-        (s['.type'] === 'forwarding' && /^wg_out_[A-Za-z0-9_]+$/.test(s['.name'])) ||
-        (s['.type'] === 'rule' && /^wg_out_(?:mark|leak)_[A-Za-z0-9_]+$/.test(s['.name'])),
-    )
-    .map((s) => s['.name']);
-  const fwNames = [...new Set([...CLIENT_FIREWALL, ...dynamicVlanFw, ...existingDynamicFw])];
+  const fwNames = new Set(CLIENT_FIREWALL);
+  for (const section of d.present.firewall) {
+    const zone = str(section, 'src');
+    if (zone !== undefined && isVpnZoneSection(section, zone)) fwNames.add(section['.name']);
+  }
   return [
     { config: 'network', name: CLIENT },
     ...d.present.network
       .filter((s) => s['.type'] === CLIENT_PEER_TYPE || s['.type'] === CLIENT_AWG_PEER_TYPE)
       .map((s) => ({ config: 'network', name: s['.name'] })),
     ...[...CLIENT_RULES, ...CLIENT_RULES6].map((name) => ({ config: 'network', name })),
-    ...fwNames.map((name) => ({ config: 'firewall', name })),
+    ...Array.from(fwNames, (name) => ({ config: 'firewall', name })),
     { config: 'dhcp', name: CLIENT_BYPASS_DHCP },
     ...(d.present.sqm === undefined ? [] : [{ config: 'sqm', name: CLIENT_QUEUE }]),
     { config: 'milkflint', name: CLIENT_META },
@@ -603,6 +616,8 @@ export function wanted(f: ClientForm, d: ClientData): Wanted[] {
 }
 
 export function toChanges(f: ClientForm, d: ClientData): ReturnType<typeof reconcile> {
+  const conflict = vlanConflict(f, d);
+  if (conflict !== undefined) throw new Error(conflict);
   return reconcile(wanted(f, d), owned(d), { ...d.present, dhcp: d.presentDhcp });
 }
 
@@ -629,7 +644,7 @@ export function removal(d: ClientData): ReturnType<typeof reconcile> {
 
 /** What saving now would change although the settings didn't: someone edited its sections elsewhere. */
 export function drift(d: ClientData): ReturnType<typeof reconcile> {
-  return d.exists ? toChanges(d.form, d) : [];
+  return d.exists && vlanConflict(d.form, d) === undefined ? toChanges(d.form, d) : [];
 }
 
 export { isBypassDomain, normalizeBypassDomain, parseBypassDomains };

@@ -29,13 +29,22 @@ function running() {
 }
 
 function https_url(text) {
-	if (type(text) != 'string' || text == '')
+	if (type(text) != 'string' || !match(text, /^https:\/\/[^\/@?#\\[:space:]]+([\/?#][^\\[:space:]]*)?$/s))
 		return '';
-	const m = match(text, /https:\/\/[^ \t\r\n<>"')\],;]+/);
-	if (!m)
-		return '';
-	const url = m[0];
-	return substr(url, 0, 8) == 'https://' ? url : '';
+	return text;
+}
+
+// With --json, up prints a login record and then a result record.
+// The first record can span several lines. Ignore help links in Error.
+function login_url(text) {
+	try {
+		const first = split(text, /\n[ \t]*\{/)[0];
+		const data = json(first);
+		if (type(data) == 'object')
+			return https_url(data.AuthURL);
+	}
+	catch (e) {}
+	return '';
 }
 
 function first_ip(ips) {
@@ -54,7 +63,7 @@ function first_ip(ips) {
 }
 
 function read_state() {
-	const raw = sh('tailscale status --json 2>/dev/null || true');
+	const raw = sh('/usr/libexec/milkflint/limit 4 tailscale status --json 2>/dev/null');
 	let data = null;
 	if (raw != '') {
 		try {
@@ -72,11 +81,14 @@ function read_state() {
 		const backend = data.BackendState ?? '';
 		if (backend == 'Running')
 			state = 'connected';
-		else if (backend == 'NeedsLogin' || backend == 'NeedsMachineAuth')
+		else if (backend == 'NeedsLogin')
 			state = 'login';
+		else if (backend == 'NeedsMachineAuth')
+			state = 'approval';
 		else if (backend == 'Stopped')
 			state = 'stopped';
-		url = https_url(data.AuthURL ?? '');
+		if (state == 'login')
+			url = https_url(data.AuthURL ?? '');
 		const self = data.Self;
 		if (type(self) == 'object') {
 			const dns = self.DNSName ?? '';
@@ -93,12 +105,14 @@ function read_state() {
 }
 
 function status() {
-	const on = installed() && service_enabled();
+	const have_cli = installed();
+	const on = have_cli && service_enabled();
+	const active = have_cli && running();
 	let state = 'off';
 	let name = '';
 	let ip = '';
 	let url = '';
-	if (on && running()) {
+	if (on && active) {
 		const live = read_state();
 		state = live.state;
 		name = live.name;
@@ -108,9 +122,9 @@ function status() {
 		state = 'stopped';
 	}
 	return {
-		installed: installed(),
+		installed: have_cli,
 		enabled: on,
-		running: on && running(),
+		running: active,
 		state,
 		name,
 		ip,
@@ -119,47 +133,51 @@ function status() {
 }
 
 function ensure_started() {
-	system('/etc/init.d/tailscale enable >/dev/null 2>&1');
-	if (!running()) {
-		system('/etc/init.d/tailscale start >/dev/null 2>&1');
-		sh('i=0; while [ "$i" -lt 8 ]; do /etc/init.d/tailscale running && [ -S /var/run/tailscale/tailscaled.sock ] && exit 0; i=$((i+1)); sleep 1; done; exit 0');
-	}
+	if (!service_enabled() && system('/etc/init.d/tailscale enable >/dev/null 2>&1') != 0)
+		return false;
+	if (running())
+		return true;
+	if (system('/etc/init.d/tailscale start >/dev/null 2>&1') != 0)
+		return false;
+	return system('i=0; while [ "$i" -lt 8 ]; do /etc/init.d/tailscale running >/dev/null 2>&1 && [ -S /var/run/tailscale/tailscaled.sock ] && exit 0; i=$((i+1)); sleep 1; done; exit 1') == 0;
 }
 
 function set_enabled(on) {
-	if (!installed())
-		return status();
-	if (on) {
-		ensure_started();
-	} else {
-		if (running())
-			system('/usr/libexec/milkflint/limit 8 tailscale down >/dev/null 2>&1 || true');
-		system('/etc/init.d/tailscale stop >/dev/null 2>&1');
-		system('/etc/init.d/tailscale disable >/dev/null 2>&1');
+	if (installed()) {
+		if (on) {
+			ensure_started();
+		} else {
+			if (running())
+				system('/usr/libexec/milkflint/limit 8 tailscale down >/dev/null 2>&1');
+			system('/etc/init.d/tailscale stop >/dev/null 2>&1');
+			system('/etc/init.d/tailscale disable >/dev/null 2>&1');
+			// procd can return before the process has exited.
+			if (running())
+				system('i=0; while [ "$i" -lt 4 ] && /etc/init.d/tailscale running >/dev/null 2>&1; do i=$((i+1)); sleep 1; done');
+		}
 	}
-	return status();
+	const out = status();
+	out.failed = !out.installed || out.enabled != on || out.running != on;
+	return out;
 }
 
 function login() {
-	if (!installed())
-		return status();
-	ensure_started();
+	if (!installed() || !ensure_started())
+		return { ...status(), failed: true };
 	let out = status();
-	if (out.state == 'connected')
+	if (out.state == 'connected' || out.state == 'approval')
 		return out;
-	// Safe on a router: do not take Tailscale's DNS or other nodes' routes,
-	// and do not offer this router as an exit node. Runs only to join.
-	const text = sh('tailscale up --accept-dns=false --accept-routes=false --ssh=false --advertise-exit-node=false --timeout=8s 2>&1 || true');
+	const text = sh('tailscale up --json --accept-dns=false --accept-routes=false --ssh=false --advertise-exit-node=false --timeout=8s 2>/dev/null');
 	out = status();
-	if (out.url == '')
-		out.url = https_url(text);
+	if (out.state == 'login' && out.url == '')
+		out.url = login_url(text);
+	out.failed = out.state != 'connected' && out.state != 'approval' && out.url == '';
 	return out;
 }
 
 function logout() {
-	if (running())
-		system('/usr/libexec/milkflint/limit 8 tailscale logout >/dev/null 2>&1 || true');
-	return status();
+	const ok = running() && system('/usr/libexec/milkflint/limit 8 tailscale logout >/dev/null 2>&1') == 0;
+	return { ...status(), failed: !ok };
 }
 
 return {

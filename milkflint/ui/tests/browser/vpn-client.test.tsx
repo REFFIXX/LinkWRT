@@ -78,7 +78,7 @@ test('Check shows the answer on the spare profile and leaves the first one activ
   await expect.element(screen.getByText('Ready · wan0')).toBeVisible();
   await expect.element(screen.getByText('Active', { exact: true })).toBeVisible();
   expect(vi.mocked(profiles.checkProfile).mock.calls).toEqual([['spare']]);
-  expect(profiles.saveAndApplyProfiles).not.toHaveBeenCalled();
+  expect(profiles.profileWriter).not.toHaveBeenCalled();
 });
 
 test('a router without network namespaces has no Check', async () => {

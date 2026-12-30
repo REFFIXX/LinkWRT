@@ -121,12 +121,14 @@ export async function ensureMigrated(form: ProfileFields): Promise<ProfileStore>
   return saveProfiles(migrated);
 }
 
-export async function saveAndApplyProfiles(
-  store: ProfileStore | undefined,
-  form: ProfileFields,
-  apply: (synced: ProfileStore | undefined) => Promise<void>,
-): Promise<void> {
-  const synced = store === undefined ? undefined : syncActiveProfile(store, form);
-  if (synced !== undefined) await saveProfiles(synced);
-  await apply(synced);
+// A profile-only edit must not copy unrelated live changes into the profile.
+// Undefined also covers the emergency switch-off after a failed read.
+export function profileWriter(
+  saved: ProfileStore | undefined,
+  draft: ProfileStore | undefined,
+  changedForm?: ProfileFields,
+): (() => Promise<ProfileStore>) | undefined {
+  if (saved === undefined || draft === undefined) return undefined;
+  const next = changedForm === undefined ? draft : syncActiveProfile(draft, changedForm);
+  return JSON.stringify(next) === JSON.stringify(saved) ? undefined : () => saveProfiles(next);
 }

@@ -83,25 +83,27 @@ test('a valid empty list stays empty without a tunnel', async () => {
   assert.deepEqual(calls, ['profiles']);
 });
 
-test('turning off the VPN with unreadable profiles only applies settings', async () => {
-  const calls = replyWith({ error: 'read' });
-  await api.saveAndApplyProfiles(undefined, tunnel, () => {
-    calls.push('apply');
-    return Promise.resolve();
-  });
-  assert.deepEqual(calls, ['apply']);
+test('turning off the VPN with unreadable profiles does not write them', () => {
+  assert.equal(api.profileWriter(undefined, undefined, tunnel), undefined);
 });
 
-test('a failed profile save stops before apply', async () => {
+test('a failed profile save is retryable', async () => {
   const calls = replyWith({ error: 'write' });
-  await assert.rejects(
-    api.saveAndApplyProfiles({ active: undefined, profiles: [] }, tunnel, () => {
-      calls.push('apply');
-      return Promise.resolve();
-    }),
-    /Couldn’t save VPN profiles/,
-  );
+  const write = api.profileWriter({ active: 'first', profiles: [] }, { active: undefined, profiles: [] });
+  assert.ok(write);
+  await assert.rejects(write(), /Couldn’t save VPN profiles/);
   assert.deepEqual(calls, ['set_profiles']);
+});
+
+test('an unchanged profile store needs no write for a kill switch change', async () => {
+  const calls = replyWith(empty, (sent) => sent);
+  const store = await api.ensureMigrated(tunnel);
+  const changed = { ...tunnel, killSwitch: !tunnel.killSwitch };
+  assert.equal(api.profileWriter(store, store, changed), undefined);
+  assert.deepEqual(calls, ['profiles', 'set_profiles']);
+  const write = api.profileWriter(store, store, { ...tunnel, endpointHost: 'other.example' });
+  assert.ok(write);
+  assert.equal((await write()).profiles[0]?.endpointHost, 'other.example');
 });
 
 test('deleting the last profile sends a text for the active one: rpcd refuses null, and the private key stayed', async () => {

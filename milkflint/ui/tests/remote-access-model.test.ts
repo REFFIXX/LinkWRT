@@ -446,3 +446,9 @@ test('DNS servers are kept, and gone when cleared', () => {
     { op: 'delete', config: 'milkflint', section: 'remote_access' },
   ]);
 });
+
+test('remote access accepts a hostname or a full IPv6 address', () => {
+  const error = (endpoint: string) => validate(form({ endpoint }), data())['endpoint'];
+  for (const host of ['vpn.example.com', '::ffff:192.0.2.5', '2001:db8::1']) assert.equal(error(host), undefined);
+  for (const host of ['1:2:3', '12345::', '2001::db8::1']) assert.ok(error(host) !== undefined);
+});

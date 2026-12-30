@@ -62,6 +62,8 @@ async function firewallFault(): Promise<string | undefined> {
 /** For a change with something worth saying once it's applied (a radar check that keeps a network off for a while). */
 export interface ApplyOptions {
   note?: string;
+  /** Persist related data before staging UCI. An empty change list only saves that data. */
+  saveFirst?: () => Promise<unknown>;
   /**
    * After UCI is committed. A disabled init script does not start because a
    * config says enabled=1; pages that write such a config start or stop the
@@ -101,6 +103,14 @@ export function useApply(onApplied?: () => void): {
           setState({ phase: 'failed', message: TRIAL_RUNS });
           return false;
         }
+        if (options?.saveFirst !== undefined) {
+          await options.saveFirst();
+          if (changes.length === 0) {
+            setState({ phase: 'done', nothingChanged: false, note: options.note });
+            onApplied?.();
+            return true;
+          }
+        }
         // a firewall that already fails its check isn't this change's doing: then it's applied like the rest
         const checkFirewall = changes.some((c) => c.config === 'firewall') && (await firewallFault()) === undefined;
         await stage(changes);
@@ -116,7 +126,9 @@ export function useApply(onApplied?: () => void): {
         const applied = checkFirewall ? await applyWithRollback(FIREWALL_ROLLBACK_SECONDS) : await applyUnchecked();
         if (!applied) {
           if (armed) await cancelUndo();
-          setState({ phase: 'done', nothingChanged: true });
+          const saved = options?.saveFirst !== undefined;
+          setState({ phase: 'done', nothingChanged: !saved, note: saved ? options.note : undefined });
+          if (saved) onApplied?.();
           return true;
         }
         if (checkFirewall) {

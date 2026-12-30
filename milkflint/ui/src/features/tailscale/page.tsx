@@ -1,7 +1,7 @@
 // Tailscale stays off until the switch is on. Log in shows Tailscale's own
 // link. The daemon is not asked to take over DNS or accept other nodes' routes.
 import { LoaderCircleIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { explain } from '@/components/explain';
@@ -29,6 +29,7 @@ const statusSchema = z.object({
   name: z.string(),
   ip: z.string(),
   url: z.string(),
+  failed: z.boolean().optional(),
 });
 
 type TailscaleStatus = z.output<typeof statusSchema>;
@@ -38,26 +39,37 @@ function loadStatus(): Promise<TailscaleStatus> {
 }
 
 export function TailscalePage(): ReactElement {
-  const { data, error, loading, refresh } = usePoll(loadStatus, 3000);
+  // Some releases return the link only once, in the output of "tailscale up".
+  const loginHint = useRef<string | undefined>(undefined);
+  const { data, error, loading, refresh } = usePoll(async () => {
+    const hint = loginHint.current;
+    const next = await loadStatus();
+    if (hint !== undefined && loginHint.current === hint) {
+      if (next.state === 'login' && next.url === '') return { ...next, url: hint };
+      loginHint.current = undefined;
+    }
+    return next;
+  }, 3000);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
-  const [loginHint, setLoginHint] = useState<string>();
+
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const login = authUrl(data?.url ?? '') ?? authUrl(loginHint ?? '');
+  const login = data?.state === 'login' ? authUrl(data.url) : undefined;
 
   const run = async (fn: () => Promise<TailscaleStatus>, message: string, doneNote?: string): Promise<void> => {
+    loginHint.current = undefined;
     setBusy(true);
     setToast({ phase: 'applying' });
     try {
       const next = await fn();
-      if (next.state === 'connected' || next.state === 'stopped') setLoginHint(undefined);
-      else if (next.url !== '') setLoginHint(next.url);
+      if (next.failed === true) throw new Error(message);
+      if (next.state === 'login') loginHint.current = authUrl(next.url);
       setToast({ phase: 'done', nothingChanged: false, note: doneNote });
-      refresh();
     } catch (err) {
       const detail = errorMessage(err);
       setToast({ phase: 'failed', message: detail !== '' ? detail : message });
     } finally {
+      refresh();
       setBusy(false);
     }
   };
@@ -123,7 +135,7 @@ export function TailscalePage(): ReactElement {
                           : 'secondary'
                         : data.state === 'connected'
                           ? 'success'
-                          : data.state === 'login' || data.state === 'starting'
+                          : data.state === 'login' || data.state === 'starting' || data.state === 'approval'
                             ? 'warning'
                             : 'secondary'
                     }
@@ -138,8 +150,13 @@ export function TailscalePage(): ReactElement {
                 )}
                 {data.state === 'login' && (
                   <p className="text-sm text-muted-foreground">
-                    Open the sign-in link and sign in. This page updates when the router joins.
+                    {login !== undefined
+                      ? 'Follow the sign-in link. This page updates when the router joins your network.'
+                      : 'Select Sign in to get a sign-in link.'}
                   </p>
+                )}
+                {data.state === 'approval' && (
+                  <p className="text-sm text-muted-foreground">{'Ask a Tailscale administrator to approve this router.'}</p>
                 )}
                 {data.state === 'connected' && (
                   <p className="text-sm">
@@ -168,7 +185,7 @@ export function TailscalePage(): ReactElement {
                       {data.state === 'login' ? 'Sign in' : 'Connect'}
                     </Button>
                   )}
-                  {data.state === 'connected' && (
+                  {(data.state === 'connected' || data.state === 'approval') && (
                     <Button
                       variant="outline"
                       disabled={busy}

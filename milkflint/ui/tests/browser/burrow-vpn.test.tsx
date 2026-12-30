@@ -11,6 +11,7 @@ const router = vi.hoisted(() => ({
   connects: 0,
   failNextSave: false,
   failNextConnect: false,
+  reconnect: undefined as Promise<void> | undefined,
 }));
 
 vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
@@ -89,7 +90,7 @@ vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
         router.failNextConnect = false;
         return Promise.reject(new Error('provider endpoint unreachable'));
       }
-      return Promise.resolve();
+      return router.reconnect ?? Promise.resolve();
     },
   };
 });
@@ -97,6 +98,7 @@ vi.mock('@/features/burrow-vpn/api', async (importOriginal) => {
 beforeEach(() => {
   router.settings = [];
   router.connects = 0;
+  router.reconnect = undefined;
   router.failNextSave = false;
   router.failNextConnect = false;
 });
@@ -160,4 +162,54 @@ test('drafts clear once settings save even if reconnecting fails', async () => {
     .element(screen.getByText('Tunnel settings were saved, but reconnecting failed: provider endpoint unreachable'))
     .toBeVisible();
   await expect.element(screen.getByRole('button', { name: 'Discard changes' })).toBeDisabled();
+});
+
+test('edits made during reconnect keep the settings that were just saved', async () => {
+  const screen = await drawPage();
+  const networks = screen.getByLabelText('Routed networks');
+  const server = screen.getByLabelText('Fixed exit server ID');
+  const save = screen.getByRole('button', { name: 'Save tunnel settings' });
+  const pending = Promise.withResolvers<undefined>();
+  router.reconnect = pending.promise;
+  await networks.fill('lan, guest');
+  await server.fill('SE#2');
+  await save.click();
+  await vi.waitFor(() => {
+    expect(router.connects).toBe(1);
+  });
+  await expect.element(networks).toHaveValue('lan, guest');
+  await expect.element(server).toHaveValue('SE#2');
+  await server.fill('SE#3');
+  pending.resolve(undefined);
+  await expect.element(save).toBeEnabled();
+  await expect.element(server).toHaveValue('SE#3');
+  await save.click();
+  await vi.waitFor(() => {
+    expect(router.settings[1]).toMatchObject({ source_networks: ['lan', 'guest'], fixed_server: 'SE#3' });
+  });
+});
+
+test('clearing an MTU does not save zero or prevent typing a replacement', async () => {
+  const screen = await drawPage();
+  await screen.getByRole('button', { name: /More settings/ }).click();
+  const mtu = screen.getByLabelText('MTU', { exact: true });
+  const save = screen.getByRole('button', { name: 'Save tunnel settings' });
+  await mtu.fill('');
+  await save.click();
+  expect(router.settings).toHaveLength(0);
+  await mtu.fill('1279');
+  await save.click();
+  expect(router.settings).toHaveLength(0);
+  await mtu.fill('1420');
+  await save.click();
+  await vi.waitFor(() => {
+    expect(router.settings[0]).toMatchObject({ mtu: 1420 });
+  });
+  await expect.element(mtu).toHaveValue(0);
+  await mtu.fill('');
+  await mtu.fill('0');
+  await save.click();
+  await vi.waitFor(() => {
+    expect(router.settings[1]).toMatchObject({ mtu: 0 });
+  });
 });
