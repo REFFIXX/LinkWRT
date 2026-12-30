@@ -509,12 +509,35 @@ test('the format dialog says what goes away and what stays', async () => {
   const dialog = screen.getByRole('dialog');
   await expect.element(dialog.getByRole('heading', { name: 'Format Samsung T7 again?' })).toHaveFocus();
   await expect.element(dialog.getByText('64 GB · serial ends in A1B2 · USB port 1')).toBeVisible();
-  await expect.element(dialog.getByText('This deletes everything on the disk:')).toBeVisible();
-  await expect.element(dialog.getByText('388 GB in Music, Photos', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText('Formatting erases every partition and file on this disk.')).toBeVisible();
+  await expect.element(dialog.getByText('Music, Photos', { exact: true })).toBeVisible();
   await expect.element(dialog.getByText('usb, photos', { exact: true })).toBeVisible();
   await expect.element(dialog.getByText('This stays:')).toBeVisible();
   await expect.element(dialog.getByText('anna', { exact: true })).toBeVisible();
   await expect.element(dialog.getByText('WD Elements', { exact: true })).toBeVisible();
+});
+
+test('formatting warns about small files and other partitions even if folders cannot be read', async () => {
+  has({
+    disks: [
+      {
+        ...disk,
+        parts: [
+          { ...part, used: 4e6 },
+          { ...off, name: 'sda2' },
+        ],
+      },
+    ],
+  });
+  router.answer.mockRejectedValue(new Error('Cannot list folders'));
+  const screen = await show();
+  await openFormat(screen);
+  const dialog = screen.getByRole('dialog');
+  await expect.element(dialog.getByText('Used space on sda1')).toBeVisible();
+  await expect.element(dialog.getByText('4 MB', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText('Used space on sda2')).toBeVisible();
+  await expect.element(dialog.getByText('Unknown', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText('Formatting erases every partition and file on this disk.')).toBeVisible();
 });
 
 test('with two disks, a person confirms which one to erase', async () => {
@@ -529,24 +552,27 @@ test('with two disks, a person confirms which one to erase', async () => {
   expect(router.answer.mock.calls.map(([method]) => method)).not.toContain('format');
 });
 
-test('a new disk needs no word, and gets the chosen name and format', async () => {
+test('even a disk labeled blank requires the erase word', async () => {
   has({ disks: [{ ...disk, blank: true, part: '', parts: [], shares: [] }], shares: [] });
   router.answer.mockImplementation((method) => (method === 'format' ? { ok: true } : formatting({ state: 'complete', at: 6 })));
   const screen = await show();
   await screen.getByRole('button', { name: 'Format this disk…' }).click();
-  await expect.element(screen.getByText('The disk is empty, so nothing is lost.')).toBeVisible();
-  await expect.element(screen.getByLabelText('Type erase to confirm')).not.toBeInTheDocument();
+  await expect.element(screen.getByText('Formatting erases every partition and file on this disk.')).toBeVisible();
+  await screen.getByRole('button', { name: 'Erase and format', exact: true }).click();
+  await expect.element(screen.getByText('Type the word erase to confirm.')).toBeVisible();
+  expect(router.answer.mock.calls.map(([method]) => method)).not.toContain('format');
+  await screen.getByLabelText('Type erase to confirm').fill('erase');
   await screen.getByRole('radio', { name: /^Move it between/ }).click();
   await screen.getByLabelText('Name of the disk').fill('CAMERA');
   has({ disks: [{ ...disk, shares: [] }], shares: [] });
-  await screen.getByRole('button', { name: 'Format', exact: true }).click();
+  await screen.getByRole('button', { name: 'Erase and format', exact: true }).click();
   await expect.element(screen.getByText('Samsung T7 is empty and ready.')).toBeVisible();
   expect(router.answer).toHaveBeenCalledWith('format', {
     dev: 'sda',
     id: '125000000 A1B2',
     fs: 'exfat',
     label: 'CAMERA',
-    confirm: '',
+    confirm: 'erase',
   });
   await screen.getByRole('button', { name: 'Add a share', exact: true }).click();
   await expect.element(screen.getByText('What do you want to add?')).toBeVisible();

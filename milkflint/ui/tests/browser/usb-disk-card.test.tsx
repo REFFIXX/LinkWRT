@@ -119,9 +119,9 @@ test('an empty disk asks for a format first', async () => {
   const onFormat = vi.fn();
   const blank = { ...disk, blank: true, part: '', parts: [] };
   const screen = await card(blank, { onFormat });
-  await expect.element(screen.getByText('New', { exact: true })).toBeVisible();
-  await expect.element(screen.getByRole('heading', { name: 'This disk is empty' })).toBeVisible();
-  await expect.element(screen.getByText('Format it before you use it.')).toBeVisible();
+  await expect.element(screen.getByText('Unrecognized', { exact: true })).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'No file system detected' })).toBeVisible();
+  await expect.element(screen.getByText('This disk can still contain files.')).toBeVisible();
   await expect.element(screen.getByText(/Add a share/)).not.toBeInTheDocument();
   await screen.getByRole('button', { name: 'Format this disk…' }).click();
   expect(onFormat).toHaveBeenCalledExactlyOnceWith(blank);
@@ -140,11 +140,10 @@ test('a disk with files and no share shows the steps, and offers a share', async
   expect(onAddShare).toHaveBeenCalledExactlyOnceWith(disk);
 });
 
-test('a disk that is formatted and has no files says so', async () => {
+test('a small amount of data does not mean the disk is empty', async () => {
   const screen = await card({ ...disk, parts: [{ ...part, used: 1e9, free: 984e9 }] });
-  await expect.element(screen.getByRole('heading', { name: 'Next: add a share' })).toBeVisible();
-  await expect.element(screen.getByText('The disk is empty and ready.')).toBeVisible();
-  await expect.element(screen.getByText('Empty · 984 GB free')).toBeVisible();
+  await expect.element(screen.getByText('HOLIDAY · 984 GB free')).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'This disk is ready' })).toBeVisible();
 });
 
 test('a disk that is not mounted shows no free space', async () => {

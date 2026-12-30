@@ -1,14 +1,20 @@
-# The parts that the test files share.
-
-# sys-block/ is /sys/block: as on the router, it has only links, and the folders
-# are made here. sda is a USB disk and sdb is not.
+# Only run in the test container. Never prepare disks on a real router.
+[ -f /sys/block/.milkflint-test ] || { echo "Missing test disks." >&2; exit 1; }
 usb=/devices/11190000.usb/usb1/1-1
 sda=$usb/1-1:1.0/host0/target0:0:0/0:0:0:0/block/sda
-sdb=/devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb
-mkdir -p $sda $sdb
-ln -sfn ../.. $sda/device
-echo A1B2 >$usb/serial
-echo 65536 | tee $sda/size >$sdb/size
+[ "$(readlink /sys/block/sda)" = "$sda" ] || exit 1
+sdb=$(readlink /sys/block/sdb)
+case "$sdb" in
+	/devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb|\
+	/devices/11190000.usb/usb1/1-2/1-2:1.0/host1/target1:0:0/1:0:0:0/block/sdb) ;;
+	*) exit 1 ;;
+esac
+mkdir -p "$sda" "$sdb"
+ln -sfn ../.. "$sda/device"
+echo A1B2 > "$usb/serial"
+echo 101 > "$sda/diskseq"
+echo 102 > "$sdb/diskseq"
+echo 65536 | tee "$sda/size" > "$sdb/size"
 
 # The router has these files.
 touch /etc/config/milkflint /etc/config/samba4 /etc/config/minidlna

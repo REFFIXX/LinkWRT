@@ -24,7 +24,7 @@ box=
 . "$here/fixtures.sh"
 fixture=$(mktemp -d)
 trap '[ -z "$box" ] || docker rm -f "$box" >/dev/null 2>&1; rm -rf "$fixture"' EXIT
-disk_fixtures "$fixture"
+disk_fixtures "$fixture" disk
 failed=0
 for set in ${*:-format folders shares people eject media}; do
 	echo "== $set"

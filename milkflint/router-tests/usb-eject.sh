@@ -20,7 +20,7 @@ mount -o bind /sys/fs/ext4 /kernel-ext4 && mount -t tmpfs tmpfs /sys/fs/ext4 || 
 ln -s "/kernel-ext4/${loop#/dev/}" /sys/fs/ext4/sda2
 mkdir $sda/sda2
 echo 65536 >$sda/sda2/size
-eject='{"dev":"sda","id":"262144 99A1B2"}'
+eject=$(printf '{"dev":"sda","id":"%s"}' "$(disk_id)")
 check "a second partition can be mounted" true '@.ok' mount '{"dev":"sda2","on":true}'
 part2=$(sed -n 's|^/dev/sda2 \([^ ]*\).*|\1|p' /proc/mounts)
 healthy='@.disks[0].parts[@.name="sda2"].healthy'

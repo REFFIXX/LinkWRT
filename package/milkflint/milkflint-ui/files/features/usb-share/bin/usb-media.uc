@@ -30,14 +30,22 @@ export function apply_media() {
 	c.set('minidlna', 'config', 'minidlna');
 	c.set('minidlna', 'config', 'enabled', length(dirs) ? '1' : '0');
 	if (length(dirs)) {
-		c.set('minidlna', 'config', 'user', 'root');
-		c.set('minidlna', 'config', 'friendly_name', 'LinkWRT');
+		// An older installation may have a root-owned index in the default
+		// directory. Let the init script create a clean one for the service.
+		const dir = c.get('minidlna', 'config', 'db_dir') || '/var/run/minidlna';
+		if (c.get('minidlna', 'config', 'user') == 'root' && dir == '/var/run/minidlna')
+			c.set('minidlna', 'config', 'db_dir', '/var/run/milkflint-minidlna');
+		c.set('minidlna', 'config', 'user', 'minidlna');
+		c.set('minidlna', 'config', 'friendly_name', 'MilkFlint');
 		c.set('minidlna', 'config', 'interface', 'br-lan');
 		c.set('minidlna', 'config', 'port', '8200');
 		c.set('minidlna', 'config', 'inotify', '1');
 		c.set('minidlna', 'config', 'media_dir', dirs);
 	}
-	c.commit('minidlna');
+	if (!c.commit('minidlna'))
+		return false;
 	for (let action in length(dirs) ? [ 'enable', 'restart' ] : [ 'stop', 'disable' ])
-		system(`/etc/init.d/minidlna ${action} >/dev/null 2>&1`);
+		if (system(`/etc/init.d/minidlna ${action} >/dev/null 2>&1`) != 0 && length(dirs))
+			return false;
+	return true;
 };

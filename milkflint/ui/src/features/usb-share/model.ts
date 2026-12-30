@@ -37,12 +37,12 @@ export function isFormatted(
 /** What is wrong in the format dialog. */
 export function formatMistakes(
   draft: { label: string; sure: boolean; word: string },
-  needs: { word: boolean; sure: boolean },
+  needs: { sure: boolean },
 ): { label?: string; sure?: string; word?: string } {
   return {
     ...(/^[A-Za-z0-9-]{1,11}$/.test(draft.label) ? {} : { label: 'Use 1 to 11 letters, numbers or dashes.' }),
     ...(needs.sure && !draft.sure ? { sure: 'Confirm which disk to erase.' } : {}),
-    ...(needs.word && draft.word.trim().toLowerCase() !== 'erase' ? { word: 'Type the word erase to confirm.' } : {}),
+    ...(draft.word.trim().toLowerCase() !== 'erase' ? { word: 'Type the word erase to confirm.' } : {}),
   };
 }
 
@@ -58,34 +58,45 @@ export const ACCOUNTS_TITLE = 'usb-accounts';
 
 const GB = 1e9;
 
-/** A size as on the box of a disk: 1000 GB is 1.0 TB. */
-export function gb(bytes: number): string {
-  const n = bytes / GB;
-  return n >= 1000 ? `${(n / 1000).toFixed(1)} TB` : `${Math.round(n)} GB`;
+function oneDecimal(value: number): string {
+  return value.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-/** Free space, always rounded down. */
-export function freeText(bytes: number): string {
+function belowGigabyte(bytes: number): string {
+  if (bytes < 1000) return `${bytes} B`;
+  if (bytes < 1e6) return `${Math.floor(bytes / 1000)} kB`;
+  return `${Math.floor(bytes / 1e6)} MB`;
+}
+
+/** Use the decimal units printed on disks. A small file must never read as 0 GB. */
+export function gb(bytes: number): string {
+  if (bytes < GB) return belowGigabyte(bytes);
   const n = bytes / GB;
-  const tenths = (value: number): string => (Math.floor(value * 10 + 1e-6) / 10).toFixed(1);
-  if (n < 1) return 'Less than 1 GB';
-  if (n < 10) return `${tenths(n)} GB`;
-  if (n < 1000) return `${Math.floor(n + 1e-6)} GB`;
-  if (n < 10_000) return `${tenths(n / 1000)} TB`;
-  return `${Math.floor(n / 1000)} TB`;
+  return n >= 1000 ? `${oneDecimal(n / 1000)} TB` : `${Math.round(n)} GB`;
+}
+
+/** Round down so the page never promises more space than is available. */
+export function freeText(bytes: number): string {
+  if (bytes < GB) return belowGigabyte(bytes);
+  if (bytes < 10 * GB) return `${oneDecimal(Math.floor(bytes / 1e8) / 10)} GB`;
+  if (bytes < 1e12) return `${Math.floor(bytes / GB)} GB`;
+  if (bytes < 1e13) return `${oneDecimal(Math.floor(bytes / 1e11) / 10)} TB`;
+  return `${Math.floor(bytes / 1e12)} TB`;
 }
 
 /** What the space bar shows, for a disk with shares of these kinds. */
 export function spaceOf(
-  part: { bytes: number; free: number },
+  part: { bytes: number; free: number; used?: number },
   kinds: readonly SavedShare['type'][],
 ): { percent: number; warning: '' | 'Almost full' | 'Full'; note: string } {
-  const full = part.free < GB;
-  const low = full || part.free < part.bytes * 0.05;
-  const used = 100 - (part.free / part.bytes) * 100;
-  const percent = Math.round(Math.min(100, Math.max(0, used)) * 10) / 10;
+  const capacity = part.used === undefined ? part.bytes : part.used + part.free;
+  if (capacity <= 0) return { percent: 0, warning: '', note: '' };
+  const full = part.free === 0;
+  const low = part.free < capacity * 0.05;
+  const used = Math.max(0, 100 - (part.free / capacity) * 100);
+  const percent = full ? 100 : Math.min(99.9, Math.round(used * 10) / 10);
   if (!low) return { percent, warning: '', note: '' };
-  if (kinds.every((kind) => kind === 'tm'))
+  if (kinds.length > 0 && kinds.every((kind) => kind === 'tm'))
     return { percent, warning: '', note: 'This is normal. Time Machine deletes its oldest backups when it needs space.' };
   if (full) return { percent, warning: 'Full', note: 'Devices cannot save more files.' };
   return {

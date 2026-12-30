@@ -9,7 +9,7 @@ docker build -t milkflint-router-tests --target fast - <"$here/Dockerfile"
 . "$here/fixtures.sh"
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
-disk_fixtures "$fixture"
+disk_fixtures "$fixture" fast
 docker run --rm --network none \
 	-v "$fixture/block:/sys/block:ro" \
 	-v "$features/usb-share/bin/usb-disk.uc:/usr/libexec/milkflint/usb-disk.uc:ro" \

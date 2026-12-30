@@ -1,14 +1,14 @@
-// Which folders of a USB disk can be shared. The USB sharing page (rpcd.uc) uses this.
+// List and validate USB folders for file shares and media libraries.
 'use strict';
 
-import { lsdir, lstat, mkdir, realpath } from 'fs';
+import { lsdir, lstat, mkdir, realpath, rmdir } from 'fs';
 
 // A larger disk gives one level at a time.
 const TREE_FOLDERS = 40;
 const TREE_LEVELS = 3;
 const LEVEL_FOLDERS = 200;
 
-// Folders that a person does not expect in the list.
+// Skip system and hidden folders.
 function hidden(name) {
 	return substr(name, 0, 1) == '.' || name in [ '', 'System Volume Information', '$RECYCLE.BIN', 'lost+found' ];
 }
@@ -44,10 +44,8 @@ function walk(root, rel, level, out, seen) {
 	return true;
 }
 
-// The full path of a folder on the disk that is mounted at root, or '' if it cannot be
-// shared. rel is relative to root, and '' is the complete disk. With make, the last folder
-// is made if it is not there.
-export function share_folder(root, rel, make) {
+// An empty relative path means the whole disk. Only create the final folder.
+export function share_folder(root, rel, make, media_ext4) {
 	if (rel == '')
 		return make ? '' : root;
 	const parts = split(rel, '/');
@@ -56,7 +54,19 @@ export function share_folder(root, rel, make) {
 	const path = root + '/' + rel;
 	if (make && !lstat(path)) {
 		const parent = join('/', [ root, ...slice(parts, 0, -1) ]);
-		if (match(parts[-1], /[:*?"<>|%]/) || realpath(parent) != parent || !mkdir(path))
+		if (match(parts[-1], /[:*?"<>|%]/) || realpath(parent) != parent)
+			return '';
+		if (media_ext4) {
+			// rpcd normally creates private folders. Give MiniDLNA read and
+			// search access only to the new library. Leave existing paths alone.
+			if (system([ 'mkdir', '-m', '0750', path ]) != 0)
+				return '';
+			if (system([ 'chgrp', '-h', 'minidlna', path ]) != 0) {
+				rmdir(path);
+				return '';
+			}
+		}
+		else if (!mkdir(path))
 			return '';
 	}
 	// With a link in the path, the real path is different.

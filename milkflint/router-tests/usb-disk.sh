@@ -90,6 +90,7 @@ loop_disk /dev/sda1 /disk.img -o 1M --sizelimit 126M
 exec 8</dev/sda1
 losetup -d "$loop"
 loop_disk /dev/sda /disk.img -P
+first_loop=${loop#/dev/}
 exec 9</dev/sda
 losetup -d "$loop"
 # The open files 8 and 9 keep the two loop devices. They go away with the container.
@@ -100,21 +101,20 @@ exec 7</dev/sdb1
 losetup -d "$loop"
 mkfs.ext4 -q /dev/sdb1 || exit 1
 echo 262144 >$sda/size
-id="262144 99A1B2"
 echo 99A1B2 >$usb/serial
 echo "Samsung " >$sda/device/vendor
 echo "SSD T7  " >$sda/device/model
 mkdir $sda/sda1
 echo 258048 >$sda/sda1/size
+id=$(disk_id)
 
 # The router has exFAT from the start. Here the kernel loads it for this mount, which must fail.
 mount -t exfat /dev/sda1 /mnt 2>/dev/null
 grep -q exfat /proc/filesystems || { echo "The kernel of this computer has no exFAT."; exit 1; }
 
-# A new partition table makes the kernel remove the partition and add it again.
-# OpenWrt gets these events late. Here they have the name of the loop device.
+# Forward delayed partition events from the first disk to the mock USB path.
 cat >/etc/hotplug.d/block/00-test <<EOF
-[ "\$DEVNAME" = ${loop#/dev/}p1 ] && sleep 1 && DEVNAME=sda1 /sbin/hotplug-call block
+[ "\$DEVNAME" = ${first_loop}p1 ] && sleep 1 && DEVNAME=sda1 /sbin/hotplug-call block
 EOF
 
 check "anna gets an account before sharing was ever on" true '@.ok' save_account '{"name":"anna","password":"password1"}'
@@ -144,6 +144,7 @@ new_disk() {
 	case $1 in ext4) mkfs.ext4 -q -F /dev/sda1 ;; vfat) mkfs.fat /dev/sda1 >/dev/null ;; *) mkfs.exfat /dev/sda1 >/dev/null ;; esac || exit 1
 	check "$1: a new disk can be mounted" true '@.ok' mount '{"dev":"sda1","on":true}'
 	disk=$(mounted)
+	id=$(disk_id)
 }
 
 . "/tests/usb-$1.sh"

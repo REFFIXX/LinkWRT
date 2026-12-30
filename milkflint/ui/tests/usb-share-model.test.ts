@@ -13,11 +13,11 @@ import {
 
 test('the format dialog asks only for what this disk needs', () => {
   const draft = { label: 'DATA', sure: false, word: '' };
-  assert.deepEqual(formatMistakes(draft, { word: false, sure: false }), {});
-  assert.deepEqual(Object.keys(formatMistakes(draft, { word: true, sure: true })), ['sure', 'word']);
-  assert.deepEqual(formatMistakes({ ...draft, sure: true, word: ' Erase ' }, { word: true, sure: true }), {});
+  assert.deepEqual(Object.keys(formatMistakes(draft, { sure: false })), ['word']);
+  assert.deepEqual(Object.keys(formatMistakes(draft, { sure: true })), ['sure', 'word']);
+  assert.deepEqual(formatMistakes({ ...draft, sure: true, word: ' Erase ' }, { sure: true }), {});
   for (const label of ['', 'two words', 'ABCDEFGHIJKL'])
-    assert.deepEqual(Object.keys(formatMistakes({ ...draft, label }, { word: false, sure: false })), ['label']);
+    assert.deepEqual(Object.keys(formatMistakes({ ...draft, label, word: 'erase' }, { sure: false })), ['label']);
 });
 
 test('the disk of a format is found by its size and serial number, also under another name', () => {
@@ -45,7 +45,7 @@ test('the size of a disk is in GB or TB of 1000, as on its box', () => {
 });
 
 test('the free space is never more than there is', () => {
-  assert.equal(freeText(5e8), 'Less than 1 GB');
+  assert.equal(freeText(5e8), '500 MB');
   assert.equal(freeText(9.99e9), '9.9 GB');
   assert.equal(freeText(597e9), '597 GB');
   assert.equal(freeText(999.9e9), '999 GB');
@@ -77,16 +77,20 @@ test('the space bar warns when the disk is almost full, but not if only backups 
     note: 'Delete files, or use another disk for new files.',
   });
   assert.equal(spaceOf(part(40e9), ['shared', 'tm']).note, 'Backups and files share this disk.');
-  assert.deepEqual(spaceOf(part(5e8), ['shared']), {
+  assert.deepEqual(spaceOf(part(0), ['shared']), {
     percent: 100,
     warning: 'Full',
     note: 'Devices cannot save more files.',
   });
-  assert.deepEqual(spaceOf(part(5e8), ['tm']), {
+  assert.deepEqual(spaceOf(part(0), ['tm']), {
     percent: 100,
     warning: '',
     note: 'This is normal. Time Machine deletes its oldest backups when it needs space.',
   });
+  assert.equal(spaceOf({ bytes: 1e12, used: 100, free: 300 }, ['shared']).percent, 25);
+  assert.equal(spaceOf(part(5e8), ['shared']).percent, 99.9);
+  assert.equal(spaceOf(part(5e8), ['shared']).warning, 'Almost full');
+  assert.equal(gb(20), '20 B');
 });
 
 const family = {

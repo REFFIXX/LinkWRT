@@ -3,7 +3,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { popen, readfile, unlink } from 'fs';
+import { lstat, popen, readfile, realpath, rmdir, unlink } from 'fs';
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
@@ -72,18 +72,28 @@ export function ejected_mark(name) {
 
 // Samba uses UTF-8. Without these options the kernel reads the names on a disk from a PC as Latin-1.
 function mount_options(fstype) {
-	return { vfat: 'utf8', ntfs: 'iocharset=utf8' }[fstype] ?? '';
+	let options = 'nodev,nosuid' + ({ vfat: ',utf8', ntfs: ',iocharset=utf8' }[fstype] ?? '');
+	// FAT and NTFS use one set of permissions for the whole volume. Only
+	// root may write. MiniDLNA needs to list folders and read media files.
+	if (fstype in [ 'vfat', 'exfat', 'ntfs' ]) {
+		const group = trim(sh('id -g minidlna 2>/dev/null'));
+		if (match(group, /^[1-9][0-9]*$/s))
+			options += ',gid=' + group + ',dmask=0027,fmask=0137';
+	}
+	return options;
 }
 
 // Mount a partition. With its entry in fstab, OpenWrt mounts it again each time it
 // appears. OpenWrt ignores the disk_ options: they name a disk that is not connected.
 export function mount_disk(dev) {
+	if (!match(dev, /^sd[a-z]+[0-9]*$/s))
+		return false;
 	const key = disk_key(dev);
 	const folder = disk_folder(dev);
 	const options = mount_options(blkid_field(dev, 'TYPE'));
-	if (key == '')
+	if (key == '' || realpath('/mnt') != '/mnt' || (lstat(folder) && realpath(folder) != folder) || mounted_fs(folder))
 		return false;
-	if (system(`mkdir -p '${folder}' && mount ${options ? '-o ' + options : ''} /dev/${dev} '${folder}' >/dev/null 2>&1`) != 0) {
+	if (system([ 'mkdir', '-p', folder ]) != 0 || system([ 'mount', '-o', options, '/dev/' + dev, folder ]) != 0) {
 		// If the empty folder stays, Samba saves files in it, on the router itself.
 		system(`rmdir '${folder}' >/dev/null 2>&1`);
 		return false;
@@ -104,6 +114,9 @@ export function mount_disk(dev) {
 	c.set('fstab', entry, 'disk_size', '' + sectors * 512);
 	c.set('fstab', entry, 'disk_serial', substr(disk_serial(name), -4));
 	c.set('fstab', entry, 'disk_ssd', disk_ssd(name) ? '1' : '0');
-	c.commit('fstab');
-	return true;
+	if (c.commit('fstab'))
+		return true;
+	if (system([ 'umount', folder ]) == 0)
+		rmdir(folder);
+	return false;
 };

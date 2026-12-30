@@ -69,11 +69,13 @@ export function set_share(c, section, share) {
 		mf_people: join(' ', map(share.people, (p) => p.name + ':' + (tm || p.write ? '1' : '0'))),
 	};
 	for (let option, value in options) {
-		if (value == '')
-			c.delete('samba4', section, option);
-		else
-			c.set('samba4', section, option, value);
+		if (value == '') {
+			if (c.get('samba4', section, option) != null && !c.delete('samba4', section, option))
+				return false;
+		} else if (!c.set('samba4', section, option, value))
+			return false;
 	}
 	if (tm)
 		c.foreach('samba4', 'samba', (s) => c.set('samba4', s['.name'], 'macos', '1'));
+	return true;
 };

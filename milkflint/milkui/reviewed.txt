@@ -57,7 +57,7 @@ tuning/uci-defaults                                            5b94a0f0807a  not
 undo/init                                                      ffa441e4c43e  only undoes a change of a page
 upnp/init                                                      9d9a8581ef5b  follows the config of UPnP itself
 upnp/uci-defaults                                              71ebb47cb87b  not packed; it changes UPnP
-usb-share/uci-defaults                                         341843393125  not packed; it stops Samba
+usb-share/uci-defaults                                         adeb10b7dcdb  omitted on stock routers. Firmware can stop Samba and migrate old NFS shares
 usb-share/preinit                                              fd29c67261aa  not packed; a folder can be the owner's
 usb-share/hotplug.d/block/20-milkflint-usb-share               2beeb6ff20c4  does nothing without a share of the page
 usb-share/nftables.d/chain-pre/output_wan/10-linkwrt-mdns.nft  27ea1d18d79b  not packed; no page switches it

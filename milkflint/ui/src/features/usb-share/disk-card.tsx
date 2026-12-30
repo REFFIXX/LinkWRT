@@ -45,7 +45,7 @@ export interface DiskCardProps {
 type OpenDialog = 'eject' | 'in-use' | 'changed' | 'details' | 'forget';
 
 const STATE = {
-  blank: { badge: 'New', variant: 'info' },
+  blank: { badge: 'Unrecognized', variant: 'info' },
   broken: { badge: 'Not ready to use', variant: 'warning' },
   ready: { badge: 'Ready', variant: 'success' },
   unknown: { badge: 'Cannot open', variant: 'warning' },
@@ -319,16 +319,9 @@ export function DiskCard(props: DiskCardProps): ReactElement {
 
 function PartLine({ part }: { part: DiskPart }): ReactElement | null {
   const mounted = part.mount !== '';
-  const words = [isEmpty(part) ? 'Empty' : (part.label ?? ''), mounted ? `${freeText(part.free)} free` : ''].filter(
-    (word) => word !== '',
-  );
+  const words = [part.label ?? '', mounted ? `${freeText(part.free)} free` : ''].filter((word) => word !== '');
   if (words.length === 0) return null;
   return <p className="text-sm/4 text-muted-foreground">{words.join(' · ')}</p>;
-}
-
-/** Less than 2 GB used: a disk that was formatted and has no files yet. */
-function isEmpty(part: DiskPart): boolean {
-  return part.mount !== '' && part.used < 2e9;
 }
 
 function NtfsSymbol(): ReactElement {
@@ -396,7 +389,7 @@ function SpaceBar({ name, part, shares }: { name: string; part: DiskPart; shares
         aria-label={`Space on ${name}`}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(space.percent)}
+        aria-valuenow={space.percent}
         aria-valuetext={`${gb(part.used)} used, ${free}`}
         className="relative flex h-[34px] items-center justify-end overflow-hidden rounded-[10px] border bg-muted px-1"
       >
@@ -449,7 +442,7 @@ function NextStep({
   };
   if (disk.broken) return box('The format did not finish', 'Format the disk again.', button('Format this disk…', true, format));
   if (disk.blank === true)
-    return box('This disk is empty', 'Format it before you use it.', button('Format this disk…', true, format));
+    return box('No file system detected', 'This disk can still contain files.', button('Format this disk…', true, format));
   if (part === undefined)
     return box(
       'The router cannot open this disk',
@@ -462,7 +455,6 @@ function NextStep({
   const add = button('Add a share…', true, () => {
     onAddShare(disk);
   });
-  if (isEmpty(part)) return box('Next: add a share', 'The disk is empty and ready.', add);
   const forComputers = part.fstype === 'exfat' || part.fstype === 'vfat';
   return box(
     'This disk is ready',

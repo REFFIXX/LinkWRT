@@ -134,6 +134,7 @@ export function autoName(type: ShareType, folder: FolderChoice, shares: readonly
 
 function passwordError(password: string): string {
   if (password.length < 8) return 'Use at least 8 characters.';
+  if (/\p{Cc}/u.test(password)) return 'Passwords cannot contain control characters.';
   return password.length > 64 ? 'Use at most 64 characters.' : '';
 }
 

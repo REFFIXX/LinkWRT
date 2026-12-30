@@ -1,7 +1,7 @@
 # The folders of a disk that can be shared. usb-disk.sh starts this.
 
 # list PATH: the arguments of folder_list.
-list() { printf '{"dev":"sda","id":"262144 99A1B2","path":"%s"}' "$1"; }
+list() { printf '{"dev":"sda","id":"%s","path":"%s"}' "$id" "$1"; }
 folders_of() { ubus call milkflint.usb folder_list "$(list "$1")" | jsonfilter -e '@.folders[*]'; }
 
 for fs in ext4 exfat; do
@@ -56,4 +56,4 @@ done
 mount -t vfat /dev/sda1 /mnt 2>/dev/null # Here the kernel loads vfat for this, which must fail.
 new_disk vfat
 expect "vfat: names with accents are UTF-8" yes "$(grep -q '^/dev/sda1 .*utf8' /proc/mounts && echo yes)" "$(grep '^/dev/sda1 ' /proc/mounts)"
-expect "vfat: also when OpenWrt mounts the disk" utf8 "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.options")"
+expect "vfat: OpenWrt keeps UTF-8 and safe mount options after a restart" "nodev,nosuid,utf8,gid=$(id -g minidlna),dmask=0027,fmask=0137" "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.options")"

@@ -2,7 +2,17 @@
 # Calls the real USB sharing plugin. run.sh starts this in a container.
 # The disk sda is a plain file at /dev/sda.
 . /tests/common.sh
+for node in /dev/sda /dev/sda1 /dev/sda2 /dev/sda3; do
+	[ ! -e "$node" ] && [ ! -L "$node" ] || exit 1
+done
 mkdir -p /var/run/ubus /mnt/sda1/Photos
+# This test image has no Samba server. run-disk.sh tests real SMB connections.
+cat > /etc/init.d/samba4 <<'EOF'
+#!/bin/sh
+echo "$1" >> /tmp/samba-actions
+[ "$1" != restart ] || [ ! -e /tmp/restart-fails ]
+EOF
+chmod +x /etc/init.d/samba4
 
 ubusd &
 until ubus list >/dev/null 2>&1; do sleep 1; done
@@ -16,7 +26,15 @@ new_disk() {
 	[ $# = 0 ] || "$@" /dev/sda >/dev/null 2>&1 || { echo "$* did not work."; exit 1; }
 }
 
+pending_format() {
+	printf '{"state":"running","steps":["check"],"at":0,"start":%d}\n' \
+		"$(cut -d. -f1 /proc/uptime)" >/tmp/milkflint-usb-format.status
+}
 new_disk
+stale=$(format_args ext4 DATA erase)
+echo 103 > "$sda/diskseq"
+check "reject the old selection after reconnect" changed '@.error' format "$stale"
+check "a blank disk needs confirmation" confirm '@.error' format "$(format_args ext4 DATA '')"
 check "a disk with nothing on it is empty" true '@.disks[0].blank' status
 check "and the page has no partition to use" '' '@.disks[0].part' status
 new_disk mkfs.ext4 -F
@@ -39,7 +57,7 @@ event() { ACTION=$1 DEVNAME=$2 sh /etc/hotplug.d/block/20-milkflint-usb-share; }
 eject="{\"dev\":\"sda\",\"id\":\"$(disk_id)\"}"
 check "eject refuses a different disk" changed '@.error' eject '{"dev":"sda","id":"1000 X"}'
 check "eject refuses a disk that is not USB" changed '@.error' eject '{"dev":"sdb","id":"65536"}'
-printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
+pending_format
 check "a disk cannot be ejected while a format is running" busy '@.error' eject "$eject"
 rm -f /tmp/milkflint-usb-format.status
 check "a disk is not ejected before somebody does it" false '@.disks[0].ejected' status
@@ -76,7 +94,7 @@ while [ "$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')" = r
 	i=$((i + 1))
 	sleep 1
 done
-printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
+pending_format
 check "a format with no process number is still running" running '@.state' format_status
 printf '{"state":"running","steps":["check","part"],"at":0,"pid":%d}\n' $$ >/tmp/milkflint-usb-format.status
 check "and so is one whose script runs" running '@.state' format_status
@@ -85,15 +103,18 @@ check "a format whose script is gone is not running" error '@.state' format_stat
 check "before the erase, nothing is lost" check '@.error' format_status
 printf '{"state":"running","steps":["check","part"],"at":1,"pid":99999999}\n' >/tmp/milkflint-usb-format.status
 check "after that, the files are gone" pulled '@.error' format_status
-printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
+pending_format
 check "folders cannot be listed while a format is running" busy '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
 rm -f /tmp/milkflint-usb-format.status
 check "folders cannot be listed on a different disk" changed '@.error' folder_list '{"dev":"sda","id":"1000 X","path":""}'
 check "or on a disk that is not USB" changed '@.error' folder_list '{"dev":"sdb","id":"65536","path":""}'
 new_disk
-check "or on a disk with no file system" mount '@.error' folder_list '{"dev":"sda","id":"65536 A1B2","path":""}'
+check "or on a disk with no file system" mount '@.error' folder_list "$(printf '{"dev":"sda","id":"%s","path":""}' "$(disk_id)")"
 rm $usb/serial
-check "an empty disk with no serial number is known by its size" 65536 '@.disks[0].id' status
+case "$(disk_id)" in
+	"103 65536 "*) echo "ok   a disk without a serial number has a connection ID" ;;
+	*) echo "FAIL missing connection ID"; failed=1 ;;
+esac
 
 # Three partitions: 100 MB of vfat, 900 MB of ext4 and 2 GB that the router cannot open.
 # The image cannot make vfat, so this writes only the first sector, which blkid reads.
@@ -134,7 +155,7 @@ stored_share mf_1 anna /mnt/sda1/Anna users=anna
 stored_share mf_2 guests /mnt/sda1/Guests guest_ok=yes
 
 # Each reason to refuse a share. The disk has no file system here, so a correct request stops at the disk.
-id=65536
+id=$(disk_id)
 new=$(person carl true password5)
 check "a correct share gets to the disk" mount '@.error' share_save "$(save '' Photos family accounts "$new" false)"
 check "a share on a different disk is refused" changed '@.error' share_save "$(save '' Photos family accounts "$new" false | sed 's/65536/1000/')"
@@ -146,6 +167,7 @@ check "a share for accounts needs a person" people '@.error' share_save "$(save 
 check "the same person two times is refused" people '@.error' share_save "$(save '' Photos family accounts "$new,$new" false)"
 check "an unknown choice is refused" people '@.error' share_save "$(save '' Photos family all "$new" false)"
 check "a short password is refused" account '@.error' share_save "$(save '' Photos family accounts "$(person carl true short)" false)"
+check "a password cannot contain a newline" account '@.error' share_save "$(save '' Photos family accounts "$(person carl true 'some\npassword')" false)"
 check "a new account needs a password" account '@.error' share_save "$(save '' Photos family accounts "$(person carl true)" false)"
 check "an account of the router is refused" account '@.error' share_save "$(save '' Photos family accounts "$(person root true password5)" false)"
 check "also one that is not in our list" account '@.error' share_save "$(save '' Photos family accounts "$(person logd true password5)" false)"
@@ -153,7 +175,7 @@ expect "a refused share makes no account" '' "$(grep carl /etc/passwd)"
 check "a guest share needs no person" mount '@.error' share_save "$(save '' Photos family guests '' false)"
 check "a share that is not there cannot be paused" false '@.ok' share_pause '{"section":"mf_99","paused":true}'
 check "or deleted" false '@.ok' share_delete '{"section":"mf_99","accounts":[]}'
-printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
+pending_format
 check "no share_save while a format is running" busy '@.error' share_save "$(save '' Photos family guests '' false)"
 check "no share_pause" busy '@.error' share_pause '{"section":"mf_1","paused":true}'
 check "no share_delete" busy '@.error' share_delete '{"section":"mf_1","accounts":[]}'
@@ -166,6 +188,11 @@ uci commit samba4
 check "an old share of all disks is still in the list" /mnt/ '@.shares[@.section="old"].path' status
 check "it can be deleted" true '@.ok' share_delete '{"section":"old","accounts":[]}'
 expect "then it is gone" '' "$(uci -q get samba4.old)"
+expect "the remaining shares are reloaded" restart "$(tail -1 /tmp/samba-actions)"
+touch /tmp/restart-fails
+check "a failed Samba restart is reported" save '@.error' share_pause '{"section":"mf_1","paused":true}'
+rm -f /tmp/restart-fails
+check "retry after a failed restart" true '@.ok' share_pause '{"section":"mf_1","paused":false}'
 
 # The format stops MiniDLNA before the erase. Here, that puts another disk in the port.
 mkfs.ext4 -F /dev/sda1 32M >/dev/null 2>&1
@@ -177,7 +204,7 @@ printf '#!/bin/sh\necho C3D4 >%s/serial\n' $usb >/etc/init.d/minidlna
 chmod +x /etc/init.d/minidlna
 check "a format starts" true '@.started' format "$(format_args ext4 DATA erase)"
 while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done
-check "it stops when the disk changes before the erase" check '@.error' format_status
+check "the original files survive a disk change before formatting" check '@.error' format_status
 expect "then the shares of the disk stay" kept "$(uci get "samba4.$kept.name")"
 
 # A disk that the router remembers, but that is not connected.
@@ -213,11 +240,12 @@ check "a media library of all of it has its name" 'WD Elements' '@.shares[@.sect
 
 check "a connected disk cannot be forgotten" changed '@.error' forget "{\"key\":\"${disk#/mnt/usb-}\"}"
 check "an entry that is not ours cannot be forgotten" changed '@.error' forget '{"key":"other"}'
-printf '{"state":"running","steps":["check"],"at":0}\n' >/tmp/milkflint-usb-format.status
+pending_format
 check "a disk cannot be forgotten while a format is running" busy '@.error' forget '{"key":"1111222233334444"}'
 rm -f /tmp/milkflint-usb-format.status
 for section in mf_1 mf_2 $kept; do uci set samba4.$section=mf_paused; done
 uci commit samba4
+uci set milkflint.usb=usb
 uci set milkflint.usb.sharing=1
 uci commit milkflint
 check "an absent disk can be forgotten" true '@.ok' forget '{"key":"1111222233334444"}'

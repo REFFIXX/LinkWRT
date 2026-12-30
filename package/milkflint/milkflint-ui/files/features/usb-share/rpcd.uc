@@ -4,7 +4,7 @@
 'use strict';
 
 import { cursor } from 'uci';
-import { chmod, lsdir, popen, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
+import { chmod, lsdir, popen, rmdir, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
 import { statvfs } from '/usr/libexec/milkflint/disk-space.uc';
 import { blkid_field, disk_folder, disk_key, disk_mark, disk_name, disk_serial, disk_ssd, ejected_mark, mount_disk, mounted_fs } from '/usr/libexec/milkflint/usb-disk.uc';
 import { folder_list, share_folder } from '/usr/libexec/milkflint/usb-folders.uc';
@@ -15,15 +15,45 @@ function enabled() {
 	return cursor().get('milkflint', 'usb', 'sharing') == '1';
 }
 
-// Tells one connected USB disk from the next one that gets the same name: its size in sectors,
-// its serial number if it has one, and what is on it. Empty if this is not a USB disk.
+// The kernel assigns a new disk sequence number on reconnect, even for
+// identical sticks without serial numbers. Never accept a non-USB block device.
+function usb_sequence(name) {
+	if (type(name) != 'string' || !match(name, /^sd[a-z]+$/s) ||
+	    !match(readlink('/sys/block/' + name) ?? '', /\/usb[0-9]+\//))
+		return '';
+	const seq = trim(readfile('/sys/block/' + name + '/diskseq') ?? '');
+	return match(seq, /^[0-9]+$/s) ? seq : '';
+}
+
 function disk_id(name) {
-	if (!match(name, /^sd[a-z]+$/s))
+	const seq = usb_sequence(name);
+	if (!seq)
 		return '';
-	if (trim(readfile(`/sys/block/${name}/removable`) ?? '') != '1' && index(readlink(`/sys/block/${name}`) ?? '', '/usb') < 0)
+	const size = trim(readfile('/sys/block/' + name + '/size') ?? '');
+	if (!match(size, /^[1-9][0-9]*$/s))
 		return '';
-	const size = trim(readfile(`/sys/block/${name}/size`) ?? '');
-	return size == '' ? '' : join(' ', filter([ size, disk_serial(name), disk_mark(name) ], (word) => word != ''));
+	// A restart resets the kernel's disk sequence counter.
+	const boot = trim(readfile('/proc/sys/kernel/random/boot_id') ?? '');
+	if (!boot)
+		return '';
+	const id = join(' ', filter([ seq, size, disk_serial(name), disk_mark(name), boot ], (word) => word != ''));
+	return seq == usb_sequence(name) ? id : '';
+}
+
+// System mounts, swap and disks in use by another storage layer must stay in place.
+function in_use(name) {
+	for (let line in split(readfile('/proc/swaps') ?? '', '\n'))
+		if (replace(split(line, /[ \t]+/)[0], /[0-9]+$/, '') == '/dev/' + name)
+			return true;
+	for (let line in split(readfile('/proc/mounts') ?? '', '\n')) {
+		const fields = split(line, ' ');
+		if (replace(fields[0], /[0-9]+$/, '') == '/dev/' + name && !match(fields[1], /^\/mnt\//))
+			return true;
+	}
+	for (let part in [ name, ...(lsdir('/sys/block/' + name) ?? []) ])
+		if (match(part, /^sd[a-z]+[0-9]*$/s) && length(lsdir('/sys/class/block/' + part + '/holders') ?? []))
+			return true;
+	return false;
 }
 
 // Is there while the router makes a new file system on this disk, and stays if that failed. The size
@@ -172,7 +202,7 @@ function is_share(section) {
 
 // Is this folder on the disk? Also true for a disk that is not mounted now.
 function on_disk(disk, path) {
-	return length(filter(disk.parts, (part) => index(path + '/', part.folder + '/') == 0)) > 0;
+	return length(filter(disk.parts, (part) => part.folder && part.folder != '/' && index(path + '/', part.folder + '/') == 0)) > 0;
 }
 
 function shares_on(disk) {
@@ -217,19 +247,23 @@ function unix_user_exists(name) {
 	return false;
 }
 
-function uid_taken(want) {
-	for (let line in split(readfile('/etc/passwd') ?? '', '\n')) {
-		if (+(split(line, ':')[2] ?? '0') == want)
-			return true;
-	}
-	return false;
-}
-
+// Share users need a free UID and a matching primary group.
 function next_uid() {
-	for (let uid = 1000; uid < 65534; uid++) {
-		if (!uid_taken(uid))
-			return uid;
+	const used = {};
+	for (let file in [ '/etc/passwd', '/etc/group' ]) {
+		const text = readfile(file);
+		if (!text)
+			return 0;
+		for (let line in split(text, '\n')) {
+			const fields = split(line, ':');
+			used[fields[2]] = true;
+			if (file == '/etc/passwd')
+				used[fields[3]] = true;
+		}
 	}
+	for (let uid = 1000; uid < 65534; uid++)
+		if (!used['' + uid])
+			return uid;
 	return 0;
 }
 
@@ -238,26 +272,36 @@ function user_line(uid) {
 	return ':x:' + uid + ':' + uid + ':Share user:/mnt:/bin/false\n';
 }
 
-// Replace /etc/passwd and /etc/group.
-function write_users(passwd, group) {
+// Prepare both files before replacing either. Refuse to overwrite
+// concurrent edits and keep the original group if passwd cannot be saved.
+function write_users(passwd, group, old_passwd, old_group) {
 	const passwd_tmp = '/etc/passwd.milkflint-usb';
 	const group_tmp = '/etc/group.milkflint-usb';
-	if (!writefile(passwd_tmp, passwd) || !writefile(group_tmp, group))
-		return false;
-	// writefile creates 0600 files. ubusd runs as ubus and must keep reading these.
-	if (!chmod(passwd_tmp, 0o644) || !chmod(group_tmp, 0o644))
-		return false;
-	system([ 'fsync', passwd_tmp, group_tmp ]);
-	return rename(passwd_tmp, '/etc/passwd') && rename(group_tmp, '/etc/group');
+	function prepare(path, data) {
+		return data && writefile(path, data) == length(data) &&
+			chmod(path, 0o644) && system([ 'fsync', path ]) == 0;
+	}
+	let ok = prepare(passwd_tmp, passwd) && prepare(group_tmp, group) &&
+		readfile('/etc/passwd') == old_passwd && readfile('/etc/group') == old_group &&
+		rename(group_tmp, '/etc/group');
+	if (ok && !rename(passwd_tmp, '/etc/passwd')) {
+		if (readfile('/etc/group') == group && prepare(group_tmp, old_group))
+			rename(group_tmp, '/etc/group');
+		ok = false;
+	}
+	unlink(passwd_tmp);
+	unlink(group_tmp);
+	return ok;
 }
 
 function ensure_unix_user(name) {
 	if (unix_user_exists(name))
-		return true;
+		return false;
 	const uid = next_uid();
 	let passwd = readfile('/etc/passwd');
 	let group = readfile('/etc/group');
-	if (passwd == null || group == null)
+	const old_passwd = passwd, old_group = group;
+	if (!passwd || !group || length(filter(split(group, '\n'), (line) => split(line, ':')[0] == name)))
 		return false;
 	if (passwd != '' && substr(passwd, length(passwd) - 1, 1) != '\n')
 		passwd += '\n';
@@ -265,7 +309,7 @@ function ensure_unix_user(name) {
 		group += '\n';
 	if (uid < 1000)
 		return false;
-	return write_users(passwd + name + user_line(uid), group + name + ':x:' + uid + ':\n') && unix_user_exists(name);
+	return write_users(passwd + name + user_line(uid), group + name + ':x:' + uid + ':\n', old_passwd, old_group) && unix_user_exists(name);
 }
 
 // The id of a user that ensure_unix_user made, or '' for each other user.
@@ -278,22 +322,27 @@ function share_uid(name) {
 // Remove a user that ensure_unix_user made, and no other user.
 function remove_unix_user(name) {
 	const uid = share_uid(name);
-	if (uid == '')
-		return;
-	const without = (file, gone) => join('\n', filter(split(readfile(file) ?? '', '\n'), (l) => l != gone));
-	write_users(without('/etc/passwd', trim(name + user_line(uid))), without('/etc/group', name + ':x:' + uid + ':'));
+	if (!match(uid, /^[1-9][0-9]+$/s) || +uid < 1000)
+		return false;
+	const passwd = readfile('/etc/passwd'), group = readfile('/etc/group');
+	if (!passwd || !group)
+		return false;
+	const without = (text, gone) => join('\n', filter(split(text, '\n'), (l) => l != gone));
+	return write_users(without(passwd, trim(name + user_line(uid))), without(group, name + ':x:' + uid + ':'), passwd, group);
 }
 
 // Samba makes its settings file when it starts. An account can be made before
 // that, so smbpasswd gets a settings file with the one line that it needs.
 function smbpasswd(args, input) {
 	const conf = '/tmp/milkflint-smbpasswd.conf';
-	writefile(conf, '[global]\npassdb backend = smbpasswd\n');
+	const contents = '[global]\npassdb backend = smbpasswd\n';
+	if (writefile(conf, contents) != length(contents))
+		return false;
 	const p = popen(`smbpasswd -c ${conf} ${args} >/dev/null 2>&1`, 'w');
 	if (!p)
 		return false;
-	p.write(input);
-	return p.close() == 0;
+	const sent = !length(input) || p.write(input) == length(input);
+	return p.close() == 0 && sent;
 }
 
 function account_name(name) {
@@ -301,16 +350,23 @@ function account_name(name) {
 }
 
 function account_password(password) {
-	return type(password) == 'string' && length(password) >= 8 && index(password, '\n') < 0;
+	return type(password) == 'string' && length(password) >= 8 && length(password) <= 256 && index(password, chr(0)) < 0 &&
+		!match(password, /[[:cntrl:]]/);
 }
 
 function make_account(name, password) {
-	return ensure_unix_user(name) && smbpasswd('-a -s ' + name, password + '\n' + password + '\n');
+	const exists = unix_user_exists(name);
+	if (exists ? share_uid(name) == '' : !ensure_unix_user(name))
+		return false;
+	if (smbpasswd('-a -s ' + name, password + '\n' + password + '\n'))
+		return true;
+	if (!exists)
+		remove_unix_user(name);
+	return false;
 }
 
 function remove_account(name) {
-	smbpasswd('-x ' + name, '');
-	remove_unix_user(name);
+	return share_uid(name) != '' && smbpasswd('-x ' + name, '') && remove_unix_user(name);
 }
 
 function account_used(name) {
@@ -344,7 +400,7 @@ function format_status() {
 		return none;
 	}
 	// The script did not get the chance to say that it stopped.
-	const gone = job.state == 'running' && job.pid && !stat('/proc/' + job.pid);
+	const gone = job.state == 'running' && (job.pid ? !stat('/proc/' + job.pid) : uptime() - job.start > 15);
 	const state = gone ? 'error' : job.state;
 	const seconds = job.start == null ? 0 : uptime() - job.start;
 	const error = state != 'error' ? '' : job.error == 'busy' ? 'busy' : FORMAT_ERRORS[job.steps[job.at]] ?? 'check';
@@ -372,21 +428,17 @@ const FOLLOW_WSDD2 = `(
 
 function service(on) {
 	if (on) {
-		system('/etc/init.d/samba4 enable >/dev/null 2>&1');
-		system('/etc/init.d/samba4 restart >/dev/null 2>&1');
+		if (system('/etc/init.d/samba4 enable && /etc/init.d/samba4 restart >/dev/null 2>&1') != 0)
+			return false;
 	} else {
 		system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 		system('/etc/init.d/samba4 disable >/dev/null 2>&1');
 	}
-	system(FOLLOW_WSDD2);
+	return system(FOLLOW_WSDD2) == 0;
 }
 
 function safe_dev(name) {
 	return match(name, /^sd[a-z]+[0-9]*$/s);
-}
-
-function usb_disk_name(name) {
-	return match(name, /^sd[a-z]+$/s);
 }
 
 function stop_share_daemons() {
@@ -394,27 +446,18 @@ function stop_share_daemons() {
 	system('/etc/init.d/samba4 stop >/dev/null 2>&1');
 }
 
-// Unmount a folder and remove it. procd does not wait until Samba has closed its files, so
-// this tries for 3 seconds. If the empty folder stays, Samba saves files in it, on the router itself.
+// Give Samba time to close files. Only remove mount points created here.
 function unmount(point) {
-	return point != '' && system(`for i in 1 2 3 4; do umount '${point}' && { rmdir '${point}'; exit 0; }; [ $i = 4 ] || sleep 1; done >/dev/null 2>&1; exit 1`) == 0;
-}
-
-function unmount_disk(name) {
-	for (let part in lsdir('/sys/block/' + name) ?? []) {
-		if (!match(part, /^sd[a-z]+[0-9]+$/s) || substr(part, 0, length(name)) != name)
-			continue;
-		const point = mount_of(part);
-		if (point != '')
-			system(`umount '${point}' >/dev/null 2>&1`);
-	}
-}
-
-function wait_part(disk, part) {
-	for (let i = 0; i < 20; i++) {
-		if (readfile('/sys/block/' + disk + '/' + part + '/size') != null)
+	if (!match(point, /^\/mnt\//))
+		return false;
+	for (let i = 0; i < 4; i++) {
+		if (i)
+			sleep(1000);
+		if (system([ 'umount', point ]) == 0) {
+			if (match(point, /^\/mnt\/usb-[A-Za-z0-9]+$/s))
+				rmdir(point);
 			return true;
-		system('sleep 1');
+		}
 	}
 	return false;
 }
@@ -424,7 +467,10 @@ function wait_part(disk, part) {
 function mounted_disk(dev, id) {
 	if (id == '' || disk_id(dev) != id)
 		return { error: 'changed' };
-	const part = filter(disks(), (d) => d.name == dev)[0].part;
+	const disk = filter(disks(), (d) => d.name == dev && d.id == id)[0];
+	if (!disk || disk.ejected)
+		return { error: 'changed' };
+	const part = disk.part;
 	if (part == '')
 		return { error: 'mount' };
 	if (mount_of(part) == '') {
@@ -432,7 +478,10 @@ function mounted_disk(dev, id) {
 			return { error: 'mount' };
 		apply_media();
 	}
-	return { root: mount_of(part) };
+	const root = mount_of(part);
+	if (disk_id(dev) != id)
+		return { error: 'changed' };
+	return match(root, /^\/mnt\//) ? { root } : { error: 'mount' };
 }
 
 // After a change of a share: sharing is on while a share is active, and the servers follow it.
@@ -441,8 +490,9 @@ function follow_shares() {
 	const c = cursor();
 	c.set('milkflint', 'usb', 'usb');
 	c.set('milkflint', 'usb', 'sharing', active ? '1' : '0');
-	c.commit('milkflint');
-	service(active);
+	if (!c.commit('milkflint'))
+		return false;
+	return service(active);
 }
 
 // OpenWrt can change an automatic name after an edit. This one stays.
@@ -458,16 +508,14 @@ function save_media(a) {
 	const found = mounted_disk(a.dev, a.id);
 	if (found.error)
 		return { ok: false, error: found.error };
-	const path = share_folder(found.root, a.path, a.make);
+	const path = share_folder(found.root, a.path, a.make, mounted_fs(found.root) == 'ext4');
 	if (path == '')
 		return { ok: false, error: 'path' };
 	const c = cursor();
 	c.load('milkflint');
 	const section = new_section(c, 'milkflint', 'mf_media_');
-	c.set('milkflint', section, 'usb_media');
-	c.set('milkflint', section, 'path', path);
-	c.commit('milkflint');
-	apply_media();
+	if (!c.set('milkflint', section, 'usb_media') || !c.set('milkflint', section, 'path', path) || !c.commit('milkflint') || !apply_media())
+		return { ok: false, error: 'save' };
 	return { ok: true, section };
 }
 
@@ -477,14 +525,16 @@ function share_error(a) {
 	if (a.section != '' && !old)
 		return 'changed';
 	const same_name = (share) => share.section != a.section && lc(share.name) == lc(a.name);
-	if (!match(a.name, /^[A-Za-z0-9._-]{1,32}$/s) || lc(a.name) in [ 'global', 'homes', 'printers' ] || length(filter(shares(), same_name)))
+	if (type(a.name) != 'string' || !match(a.name, /^[A-Za-z0-9._-]{1,32}$/s) || lc(a.name) in [ 'global', 'homes', 'printers' ] || length(filter(shares(), same_name)))
 		return 'name';
 	if (!(a.type in [ 'shared', 'tm' ]) || !(a.access in [ 'accounts', 'both', 'guests' ]))
+		return 'people';
+	if (type(a.people) != 'array' || length(a.people) > 128)
 		return 'people';
 	const known = map(accounts(), (account) => account.name);
 	const seen = {};
 	for (let p in a.people) {
-		if (type(p) != 'object' || seen[p.name])
+		if (type(p) != 'object' || type(p.name) != 'string' || type(p.write) != 'bool' || seen[p.name])
 			return 'people';
 		seen[p.name] = true;
 		if (!account_name(p.name))
@@ -492,7 +542,7 @@ function share_error(a) {
 		// An empty password keeps the present one. A new account must not take over a user of the router.
 		if (p.password ? !account_password(p.password) : !(p.name in known))
 			return 'account';
-		if (!(p.name in known) && unix_user_exists(p.name) && share_uid(p.name) == '')
+		if (p.password && unix_user_exists(p.name) && share_uid(p.name) == '')
 			return 'account';
 	}
 	return length(a.people) || a.access == 'guests' ? '' : 'people';
@@ -533,7 +583,7 @@ return {
 				const dev = req.args.dev;
 				if (format_busy())
 					return { ok: false, mount: '', error: 'busy' };
-				if (!safe_dev(dev))
+				if (!safe_dev(dev) || !usb_sequence(replace(dev, /[0-9]+$/, '')))
 					return { ok: false, mount: '' };
 				const point = mount_of(dev);
 				let ok = false;
@@ -560,7 +610,11 @@ return {
 				const id = disk_id(dev);
 				if (id == '' || req.args.id != id)
 					return { ok: false, error: 'changed' };
-				const disk = filter(disks(), (d) => d.name == dev)[0];
+				const disk = filter(disks(), (d) => d.name == dev && d.id == id)[0];
+				if (!disk || disk.ejected || usb_sequence(dev) != split(id, ' ')[0])
+					return { ok: false, error: 'changed' };
+				if (in_use(dev))
+					return { ok: false, error: 'in_use' };
 				stop_share_daemons();
 				let ok = true;
 				for (let part in disk.parts) {
@@ -569,7 +623,7 @@ return {
 						ok = false;
 				}
 				if (ok)
-					writefile(ejected_mark(dev), id);
+					ok = disk_id(dev) == id && writefile(ejected_mark(dev), id) == length(id);
 				if (enabled())
 					service(true);
 				apply_media();
@@ -586,14 +640,18 @@ return {
 				if (!disk)
 					return { ok: false, error: 'changed' };
 				const c = cursor();
-				c.delete('fstab', 'mf_usb_' + disk.key);
-				c.commit('fstab');
-				for (let section in disk.shares)
-					c.delete(file_of(section), section);
-				c.commit('samba4');
-				c.commit('milkflint');
-				follow_shares();
-				apply_media();
+				const files = {};
+				for (let section in disk.shares) {
+					const file = file_of(section);
+					files[file] = true;
+					if (!c.delete(file, section))
+						return { ok: false, error: 'save' };
+				}
+				for (let file in keys(files))
+					if (!c.commit(file))
+						return { ok: false, error: 'save' };
+				if (!c.delete('fstab', 'mf_usb_' + disk.key) || !c.commit('fstab') || !follow_shares() || !apply_media())
+					return { ok: false, error: 'save' };
 				return { ok: true };
 			}
 		},
@@ -633,11 +691,10 @@ return {
 				const c = cursor();
 				c.load('samba4');
 				const section = old ? a.section : new_section(c, 'samba4', 'mf_');
-				if (!old)
-					c.set('samba4', section, 'sambashare');
-				set_share(c, section, { ...a, path });
-				c.commit('samba4');
-				follow_shares();
+				if ((!old && !c.set('samba4', section, 'sambashare')) || !set_share(c, section, { ...a, path }))
+					return { ok: false, error: 'save' };
+				if (!c.commit('samba4') || !follow_shares())
+					return { ok: false, error: 'save' };
 				return { ok: true, section };
 			}
 		},
@@ -654,8 +711,8 @@ return {
 						c.set('milkflint', section, 'paused_at', '' + time());
 					else
 						c.delete('milkflint', section, 'paused_at');
-					c.commit('milkflint');
-					apply_media();
+					if (!c.commit('milkflint') || !apply_media())
+						return { ok: false, error: 'save' };
 					return { ok: true };
 				}
 				if (!is_share(section))
@@ -667,8 +724,8 @@ return {
 					c.set('samba4', section, 'mf_paused_at', '' + time());
 				else
 					c.delete('samba4', section, 'mf_paused_at');
-				c.commit('samba4');
-				follow_shares();
+				if (!c.commit('samba4') || !follow_shares())
+					return { ok: false, error: 'save' };
 				return { ok: true };
 			}
 		},
@@ -681,21 +738,21 @@ return {
 				if (is_media(req.args.section)) {
 					const c = cursor();
 					c.delete('milkflint', req.args.section);
-					c.commit('milkflint');
-					apply_media();
+					if (!c.commit('milkflint') || !apply_media())
+						return { ok: false, error: 'save' };
 					return { ok: true };
 				}
 				if (!is_share(req.args.section))
 					return { ok: false };
 				const c = cursor();
 				c.load('samba4');
-				c.delete('samba4', req.args.section);
-				c.commit('samba4');
+				const old = c.get_all('samba4', req.args.section);
+				if (!old || !c.delete('samba4', req.args.section) || !c.commit('samba4') || !follow_shares())
+					return { ok: false, error: 'save' };
 				for (let name in req.args.accounts ?? []) {
-					if (account_name(name) && !account_used(name))
-						remove_account(name);
+					if (account_name(name) && share_uses(old, name) && !account_used(name) && !remove_account(name))
+						return { ok: false, error: 'account_remove' };
 				}
-				follow_shares();
 				return { ok: true };
 			}
 		},
@@ -722,15 +779,19 @@ return {
 				const label = req.args.label ?? '';
 				if (fs != 'ext4' && fs != 'exfat')
 					return { ok: false, error: 'fs' };
-				if (!match(label, /^[A-Za-z0-9-]{1,11}$/s))
+				if (!match(label, /^[A-Za-z0-9-]{1,11}$/s) || length(label) > 11)
 					return { ok: false, error: 'label' };
 				if (format_busy())
 					return { ok: false, error: 'busy' };
 				const id = disk_id(dev);
 				if (id == '' || req.args.id != id)
 					return { ok: false, error: 'changed' };
-				const disk = filter(disks(), (d) => d.name == dev)[0];
-				if (req.args.confirm != 'erase' && !(disk.blank && !req.args.confirm))
+				const disk = filter(disks(), (d) => d.name == dev && d.id == id)[0];
+				if (!disk || disk.ejected || usb_sequence(dev) != split(id, ' ')[0])
+					return { ok: false, error: 'changed' };
+				if (in_use(dev))
+					return { ok: false, error: 'in_use' };
+				if (req.args.confirm !== 'erase')
 					return { ok: false, error: 'confirm' };
 				const gpt = fs == 'ext4' ? '0FC63DAF-8483-4772-8E79-3D69D8477DE4' : 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7';
 				const mkfs = fs == 'ext4' ? 'mkfs.ext4 -F -L ' + label : 'mkfs.exfat -L ' + label;
@@ -738,13 +799,19 @@ return {
 				const media = `ucode -e 'import { apply_media } from "/usr/libexec/milkflint/usb-media.uc"; apply_media();'`;
 				// The new file system gets a new UUID, so the old entry and the old shares cannot work.
 				let unplan = '';
-				for (let part in disk.parts)
-					unplan += `uci -q delete fstab.mf_usb_${disk_key(part.name)}\n`;
+				for (let part in disk.parts) {
+					const key = disk_key(part.name);
+					if (key)
+						unplan += `uci -q delete fstab.mf_usb_${key}\n`;
+				}
 				unplan += 'uci -q commit fstab\n';
 				let forget = '';
 				const its_shares = shares_on(disk);
-				for (let section in its_shares)
+				for (let section in its_shares) {
+					if (!is_media(section) && !is_share(section))
+						return { ok: false, error: 'changed' };
 					forget += `uci -q delete ${file_of(section)}.${section}\n`;
+				}
 				forget += 'for file in samba4 milkflint; do uci -q commit $file; done\n';
 				// Only the steps that this disk needs.
 				const mounted = length(filter(disk.parts, (part) => part.mount != '')) > 0;
@@ -752,10 +819,12 @@ return {
 				// The page must also know the disk when somebody unplugs it.
 				const shown = { model: disk.model, bytes: disk.bytes, serial: substr(disk.serial, -4), ssd: disk.ssd };
 				const job = { dev, steps, start: uptime(), disk: shown };
-				writefile(FORMAT_STATUS, sprintf('%J\n', { ...job, state: 'running', at: 0 }));
+				const pending = sprintf('%J\n', { ...job, state: 'running', at: 0 });
+				if (writefile(FORMAT_STATUS, pending) != length(pending))
+					return { ok: false, error: 'start' };
 				const script = '/tmp/milkflint-usb-format.sh';
 				const quote = (word) => "'" + replace(word, /'/g, "'\\''") + "'";
-				const written = writefile(script,
+				const body = (
 					'#!/bin/sh\n' +
 					'status=' + FORMAT_STATUS + '\n' +
 					'job=' + quote(replace(sprintf('%J', job), /\}$/, '')) + '\n' +
@@ -789,7 +858,9 @@ return {
 					'fail() { finished=1; follow; save error "$1"; exit 1; }\n' +
 					'trap \'[ "$finished" = 1 ] || fail interrupted\' EXIT\n' +
 					'trap \'exit 1\' TERM INT HUP\n' +
+					'seq=' + quote(split(id, ' ')[0]) + '\n' +
 					'check_id() {\n' +
+					'  read current_seq < /sys/block/$dev/diskseq && [ "$current_seq" = "$seq" ] || fail changed\n' +
 					'  size=\n' +
 					'  serial=\n' +
 					'  [ -r /sys/block/$dev/size ] && read size < /sys/block/$dev/size\n' +
@@ -815,15 +886,16 @@ return {
 					'i=0; while [ -n "$(mounts)" ] && [ "$i" -lt 10 ]; do\n' +
 					'  [ "$i" = 0 ] || sleep 1\n' +
 					'  i=$((i+1))\n' +
-					'  for point in $(mounts); do umount "$point" >/dev/null 2>&1 && rmdir "$point" >/dev/null 2>&1; done\n' +
+					'  for point in $(mounts); do umount "$point" >/dev/null 2>&1 && case "$point" in /mnt/usb-*) rmdir "$point" >/dev/null 2>&1;; esac; done\n' +
 					'done\n' +
 					'[ -z "$(mounts)" ] || fail busy\n' +
 					'check_id\n' +
 					'check_mark\n' +
 					'step part\n' +
-					': > "$broken"\n' +
+					': > "$broken" || fail interrupted\n' +
 					// sfdisk wipes only what it sees, and the memory of the router can still have the old start of the disk.
-					'blockdev --flushbufs /dev/$dev >/dev/null 2>&1\n' +
+					'blockdev --flushbufs /dev/$dev >/dev/null 2>&1 || fail busy\n' +
+					'check_id\n' +
 					'printf "label: gpt\\n, , ' + gpt + '\\n" > /tmp/milkflint-usb-$dev.sfdisk\n' +
 					'sfdisk --wipe always --wipe-partitions always /dev/$dev < /tmp/milkflint-usb-$dev.sfdisk >/dev/null 2>&1 || fail partition\n' +
 					// The old files are gone only now. A format that stops earlier keeps the shares and remembers
@@ -837,11 +909,13 @@ return {
 					'check_id\n' +
 					'step format\n' +
 					mkfs + ' /dev/${dev}1 >/dev/null 2>&1 || fail format\n' +
+					'check_id\n' +
 					'rm -f "$broken"\n' +
 					'step mount\n' +
 					// After a new partition table, OpenWrt unmounts the old partition, often late. It starts one
 					// hotplug-call for each event, so wait until there is none two times in sequence.
 					'i=0; n=0; while [ "$n" -lt 2 ] && [ "$i" -lt 20 ]; do pgrep hotplug-call >/dev/null && n=0 || n=$((n+1)); i=$((i+1)); sleep 1; done\n' +
+					'check_id\n' +
 					`ucode -e 'import { mount_disk } from "/usr/libexec/milkflint/usb-disk.uc"; exit(mount_disk("${dev}1") ? 0 : 1);' || fail mount\n` +
 					'follow\n' +
 					'finished=1\n' +
@@ -849,11 +923,14 @@ return {
 					'at=' + length(steps) + '\n' +
 					'save complete\n'
 				);
-				if (!written) {
+				if (writefile(script, body) != length(body) || !chmod(script, 0o700)) {
 					unlink(FORMAT_STATUS);
 					return { ok: false, error: 'start' };
 				}
-				system('chmod 700 /tmp/milkflint-usb-format.sh; /tmp/milkflint-usb-format.sh >/tmp/milkflint-usb-format.out 2>&1 &');
+				if (system('/tmp/milkflint-usb-format.sh >/tmp/milkflint-usb-format.out 2>&1 &') != 0) {
+					unlink(FORMAT_STATUS);
+					return { ok: false, error: 'start' };
+				}
 				return { ok: true, started: true };
 			}
 		},
@@ -879,7 +956,8 @@ return {
 					return { ok: false };
 				if (account_used(name))
 					return { ok: false, error: 'in_use' };
-				remove_account(name);
+				if (!remove_account(name))
+					return { ok: false, error: 'account_remove' };
 				return { ok: true, accounts: accounts() };
 			}
 		}

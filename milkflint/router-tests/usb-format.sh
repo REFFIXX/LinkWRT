@@ -1,7 +1,16 @@
-# The format of a disk, and what status then shows. usb-disk.sh starts this.
-
-# format_wait: wait until the format is at its end.
-format_wait() { while ubus call milkflint.usb format_status | grep -q running; do sleep 1; done; }
+# Wait for a format to finish before checking the partition and its mount.
+format_wait() {
+	for attempt in $(seq 120); do
+		state=$(ubus call milkflint.usb format_status | jsonfilter -e '@.state')
+		case $state in
+			running) sleep 1 ;;
+			'') echo "Cannot read the format status." >&2; exit 1 ;;
+			*) return ;;
+		esac
+	done
+	echo "The test disk is still formatting after 120 seconds." >&2
+	exit 1
+}
 
 # format FILE-SYSTEM [NAME OF THE CASES]: format the disk, and wait until all events are done.
 format() {
@@ -15,7 +24,8 @@ format() {
 
 # A new disk.
 rm -r $sda/sda1
-check "a disk with nothing on it needs no word" true '@.started' format "$(format_args ext4 DATA '')"
+check "a blank disk still needs confirmation" confirm '@.error' format "$(format_args ext4 DATA '')"
+check "a confirmed format starts" true '@.started' format "$(format_args ext4 DATA erase)"
 check "the page can show which disk it is" "Samsung SSD T7" '@.disk.model' format_status
 check "a disk with no shares and no mount needs fewer steps" '[ "check", "part", "format", "mount" ]' '@.steps' format_status
 format_wait

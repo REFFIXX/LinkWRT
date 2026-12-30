@@ -4,7 +4,11 @@ disk_fixtures() {
 	mkdir -p "$1/block"
 	touch "$1/block/.milkflint-test"
 	ln -s /devices/11190000.usb/usb1/1-1/1-1:1.0/host0/target0:0:0/0:0:0:0/block/sda "$1/block/sda"
-	ln -s /devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb "$1/block/sdb"
+	if [ "$2" = disk ]; then
+		ln -s /devices/11190000.usb/usb1/1-2/1-2:1.0/host1/target1:0:0/1:0:0:0/block/sdb "$1/block/sdb"
+	else
+		ln -s /devices/ata1/host1/target1:0:0/1:0:0:0/block/sdb "$1/block/sdb"
+	fi
 }
 
 modem_fixtures() {

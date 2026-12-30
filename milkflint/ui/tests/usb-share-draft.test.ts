@@ -85,6 +85,9 @@ test('each mistake has the text of its field', () => {
     user0: 'This account exists already. Choose it in the list above.',
   });
   assert.deepEqual(draftErrors(person({ password: 'short' }), status), { pw0: 'Use at least 8 characters.' });
+  assert.deepEqual(draftErrors(person({ password: 'a-line\nbreak' }), status), {
+    pw0: 'Passwords cannot contain control characters.',
+  });
   assert.deepEqual(draftErrors(person({ password: 'x'.repeat(65) }), status), { pw0: 'Use at most 64 characters.' });
   assert.deepEqual(draftErrors({ ...draft, people: [] }, status), { nobody: 'Choose at least one person.' });
   assert.deepEqual(draftErrors({ ...draft, people: [], access: 'guests' }, status), {});

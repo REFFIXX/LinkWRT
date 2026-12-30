@@ -5,9 +5,23 @@
 media() { printf '{"type":"media","dev":"sda","id":"%s","path":"%s","make":%s}' "$id" "$1" "${2:-false}"; }
 running() { pgrep "$1" >/dev/null && echo yes || echo no; }
 
+permissions() {
+	ls -ldn "$1" | awk '{ print $1, $4 }'
+}
+
+new_disk ext4
+check "Create a media folder on ext4" mf_media_1 '@.section' share_save "$(media Films true)"
+expect "Only the owner can write to the ext4 library" "drwxr-x--- $(id -g minidlna)" "$(permissions "$disk/Films")"
+music >"$disk/Films/new.wav"
+chmod 0644 "$disk/Films/new.wav"
+expect "MiniDLNA can read a new ext4 folder" new "$(tv_finds new)"
+check "Remove the ext4 library" true '@.ok' share_delete '{"section":"mf_media_1","accounts":[]}'
+
 new_disk exfat
+expect "The media server can read folders but cannot write to the disk" "drwxr-x--- $(id -g minidlna)" "$(permissions "$disk")"
 mkdir $disk/Films $disk/Public
 music >$disk/Films/film.wav
+expect "Only root can write to a media file" "-rw-r----- $(id -g minidlna)" "$(permissions "$disk/Films/film.wav")"
 music >$disk/Public/guest.wav
 check "a share for guests" true '@.ok' share_save "$(save '' Public public guests '' true)"
 samba_ready
@@ -15,8 +29,14 @@ expect "TVs do not get a share for guests" no "$(running minidlnad)"
 
 check "a media library needs a folder that is there" path '@.error' share_save "$(media Nothing)"
 check "and the disk that the page showed" changed '@.error' share_save "$(media Films | sed 's/262144/1000/')"
+# Simulate the root-owned cache used by older firmware.
+mkdir -p /var/run/minidlna
+uci set minidlna.config.user=root
+uci set minidlna.config.db_dir=/var/run/minidlna
+uci commit minidlna
 check "Films becomes a media library" mf_media_1 '@.section' share_save "$(media Films)"
-expect "TVs find its music, and no other music" film "$(tv_finds film)"
+expect "TVs see only the tracks in Films" film "$(tv_finds film)"
+expect "MiniDLNA runs as its own user" "$(id -u minidlna)" "$(awk '/^Uid:/ {print $3}' "/proc/$(pgrep -o minidlnad)/status")"
 check "a second media library, with a new folder" mf_media_2 '@.section' share_save "$(media "Mum's music" true)"
 music >"$disk/Mum's music/song.wav"
 expect "TVs find the music of both" "film song" "$(tv_finds "film song")"

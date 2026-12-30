@@ -14,11 +14,10 @@ export interface FormatRequest extends Record<string, unknown> {
   id: string;
   fs: 'ext4' | 'exfat';
   label: string;
-  confirm: string;
+  confirm: 'erase';
 }
 
 const TITLES = {
-  blank: (name: string) => `Format ${name}`,
   again: (name: string) => `Format ${name} again?`,
   erase: (name: string) => `Erase and format ${name}?`,
 };
@@ -56,10 +55,8 @@ export function FormatDialog({
   const showFirstMistake = useFirstMistake(form);
 
   const name = diskName(disk);
-  const condition = conditionOf(disk);
-  const erase = condition !== 'blank';
   const part = disk.parts.find((p) => p.name === disk.part);
-  const mistakes = formatMistakes({ label, sure, word }, { word: erase, sure: erase && others.length > 0 });
+  const mistakes = formatMistakes({ label, sure, word }, { sure: others.length > 0 });
   const shown = tried ? mistakes : {};
   /** Two disks can have the same name. */
   const otherName = (other: UsbDisk): string =>
@@ -73,7 +70,7 @@ export function FormatDialog({
       return;
     }
     setSending(true);
-    const error = await onFormat({ dev: disk.name, id: disk.id, fs, label, confirm: erase ? 'erase' : '' });
+    const error = await onFormat({ dev: disk.name, id: disk.id, fs, label, confirm: 'erase' });
     // After a format that started, this dialog is gone.
     if (error === '') return;
     setSending(false);
@@ -85,7 +82,7 @@ export function FormatDialog({
     ...(disk.serial === '' ? [] : [`serial ends in ${lastFour(disk.serial)}`]),
     ...(disk.port === 0 ? [] : [`USB port ${disk.port}`]),
   ];
-  const title = TITLES[!erase || condition === 'broken' ? 'blank' : part?.fstype === 'ext4' ? 'again' : 'erase'];
+  const title = TITLES[part?.fstype === 'ext4' ? 'again' : 'erase'];
   return (
     <CardDialog
       open
@@ -111,11 +108,7 @@ export function FormatDialog({
             <p className="text-xs text-muted-foreground">{facts.join(' · ')}</p>
           </div>
         </div>
-        {erase ? (
-          <Loss disk={disk} shares={shares} others={others.map(otherName)} accounts={accounts} />
-        ) : (
-          <p>The disk is empty, so nothing is lost.</p>
-        )}
+        <Loss disk={disk} shares={shares} others={others.map(otherName)} accounts={accounts} />
         <fieldset className="grid gap-2.5">
           <legend className="mb-2.5 font-medium">How will you use this disk?</legend>
           <RadioCard
@@ -155,7 +148,7 @@ export function FormatDialog({
           value={label}
           onValue={setLabel}
         />
-        {erase && others.length > 0 && (
+        {others.length > 0 && (
           <div>
             <label className="flex cursor-pointer items-start gap-2.5 py-1.5">
               <input
@@ -174,20 +167,18 @@ export function FormatDialog({
             {shown.sure !== undefined && <Mistake>{shown.sure}</Mistake>}
           </div>
         )}
-        {erase && (
-          <TextField
-            id="usb-format-word"
-            label={
-              <>
-                Type <b>erase</b> to confirm
-              </>
-            }
-            hint="Nothing changes on the disk before you press the button."
-            error={shown.word}
-            value={word}
-            onValue={setWord}
-          />
-        )}
+        <TextField
+          id="usb-format-word"
+          label={
+            <>
+              Type <b>erase</b> to confirm
+            </>
+          }
+          hint="Nothing changes on the disk before you press the button."
+          error={shown.word}
+          value={word}
+          onValue={setWord}
+        />
         {!connected && (
           <Note tone="warning" role="alert">
             <p>{DISCONNECTED}</p>
@@ -203,13 +194,8 @@ export function FormatDialog({
           <Button type="button" variant="outline" disabled={sending} onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant={erase ? 'destructive' : 'default'}
-            className="border border-transparent"
-            disabled={!connected || sending}
-          >
-            {erase ? 'Erase and format' : 'Format'}
+          <Button type="submit" variant="destructive" className="border border-transparent" disabled={!connected || sending}>
+            Erase and format
           </Button>
         </Actions>
       </form>
@@ -239,7 +225,7 @@ function technical(dev: string, fs: FormatRequest['fs'], label: string): string[
 
 /** The folders at the top of a disk that is mounted. Empty until the router answers. */
 function useTopFolders(disk: UsbDisk): string {
-  const [text, setText] = useState('');
+  const [sample, setSample] = useState<{ id: string; text: string }>();
   const { name: dev, id, part } = disk;
   const mounted = disk.parts.some((p) => p.name === part && p.mount !== '');
   useEffect(() => {
@@ -248,8 +234,9 @@ function useTopFolders(disk: UsbDisk): string {
     const read = async (): Promise<void> => {
       const { folders, more } = await call('milkflint.usb', 'folder_list', { dev, id, path: '' }, folderListSchema);
       const top = folders.filter((folder) => !folder.includes('/'));
-      const text = top.slice(0, 6).join(', ') + (more || top.length > 6 ? ' and more' : '');
-      if (!closed) setText(text);
+      const names = top.slice(0, 6).join(', ');
+      const text = names !== '' && (more || top.length > 6) ? `${names} and more` : names;
+      if (!closed) setSample({ id, text });
     };
     // Without an answer, the dialog only does not name the folders.
     read().catch(() => undefined);
@@ -257,7 +244,7 @@ function useTopFolders(disk: UsbDisk): string {
       closed = true;
     };
   }, [dev, id, mounted]);
-  return text;
+  return mounted && sample?.id === id ? sample.text : '';
 }
 
 /** What the format deletes, and what stays. */
@@ -273,11 +260,12 @@ function Loss({
   accounts: readonly string[];
 }): ReactElement {
   const folders = useTopFolders(disk);
-  const used = disk.parts.find((part) => part.name === disk.part)?.used ?? 0;
-  // A new file system also uses some space.
-  const files = [used < 2e9 ? '' : gb(used), folders].filter((word) => word !== '').join(' in ');
   const lost: [string, string][] = [];
-  if (files !== '') lost.push(['Files', files]);
+  for (const part of disk.parts) {
+    const label = disk.parts.length === 1 ? 'Used space' : `Used space on ${part.name}`;
+    lost.push([label, part.mount !== '' && part.total > 0 ? gb(part.used) : 'Unknown']);
+  }
+  if (folders !== '') lost.push([`Folders on ${disk.part}`, folders]);
   if (shares.length > 0)
     lost.push(['Shares', shares.map((share) => share.name + (share.paused === 0 ? '' : ' (paused)')).join(', ')]);
   const stays: [string, string][] = [];
@@ -287,10 +275,12 @@ function Loss({
     <>
       <Note tone="destructive">
         <p>
-          <b>This deletes everything on the disk{lost.length > 0 ? ':' : '.'}</b>
+          <b>Formatting erases every partition and file on this disk.</b>
         </p>
         {lost.length > 0 && <Facts rows={lost} tight />}
-        {conditionOf(disk) === 'unknown' && <p>The router cannot open it, so it cannot show you what is on it.</p>}
+        {(conditionOf(disk) === 'unknown' || disk.blank === true) && (
+          <p>The router cannot open it, so it cannot show you what is on it.</p>
+        )}
         {shares.some((share) => share.type === 'tm') && <p>This disk has a Time Machine share. Its backups will be deleted.</p>}
       </Note>
       {shares.length > 0 && stays.length > 0 && (
