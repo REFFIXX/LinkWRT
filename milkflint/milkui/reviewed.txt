@@ -4,11 +4,11 @@
 #
 # feature/file          sha256 (first 12)   in MilkUI
 adguardhome/init                                               e3a89aee15a0  its owner's until the page is saved (milkflint.theirs); else only while it is on. It tells OpenWrt's service where our settings are, once, and only when our page turned it on
-adguardhome/uci-defaults                                       c4b28e43c842  not packed; first-start sets the two values
+adguardhome/uci-defaults                                       6db486edaecb  Only retires the known feed when it is safe to change the apk world entry.
 adguardhome/nftables.d/chain-pre/input/30-milkflint-adguardhome.nft ed89133b3b5b  only lets in what our own redirect sent there
 airtime/init                                                   4adcffab993a  idles until a band is turned on
 airtime/uci-defaults                                           cb0475f66b93  not packed; the package enables services
-apk-pins/uci-defaults                                          94a81fdc088e  not packed; no pins on someone's packages
+apk-pins/uci-defaults                                          02c2f8169129  Pins the bundled AdGuard Home by name while keeping explicit tags and versions.
 banip/init                                                     5bcb521209c0  its owner's until the page is saved (milkflint.theirs)
 banip/uci-defaults                                             64dba08b8bbd  not packed; it changes banIP's own config
 cloudflared/init                                               cf725e22968f  does nothing without a token of the page

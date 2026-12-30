@@ -27,6 +27,8 @@ def dropped(diffconfig: str, config: str) -> list[str]:
 
 def missing(diffconfig: str, config: str, packageinfo: str, installed: str) -> list[str]:
     """Packages that .config or diffconfig has, and the image does not."""
+    if not re.search(r"^Package: \S+", packageinfo, re.M):
+        raise ValueError("No package records in tmp/.packageinfo. Regenerate the build metadata first.")
     known: dict[str, set[str]] = {}
     for record in re.split(r"^(?=Package: )", packageinfo, flags=re.M):
         name = re.match(r"Package: (\S+)", record)
@@ -54,6 +56,13 @@ def self_test() -> int:
         "library": not missing("", "CONFIG_PACKAGE_libz=y\nCONFIG_PACKAGE_uboot=y\n", "Package: libz\nABI-Version: 1\nCategory: Libraries\n\nPackage: uboot\nCategory: Boot Loaders\n", "P:libz1\n"),
         "empty image": len(missing(ask, full, info, "")) == 2,
     }
+    for name, broken in (("empty metadata", ""), ("missing package field", "Version: 1\n"), ("empty name", "Package: \n")):
+        try:
+            missing(ask, full, broken, "P:a\n")
+        except ValueError:
+            cases[name] = True
+        else:
+            cases[name] = False
     bad = [name for name, ok in cases.items() if not ok]
     print(f"check-image: self-test {'missed ' + ', '.join(bad) if bad else 'ok'}")
     return 1 if bad else 0
@@ -73,7 +82,11 @@ def main() -> int:
     else:
         installed = (Path(args[3]) / "lib/apk/db/installed").read_text(errors="replace")
         packageinfo = (tree / "tmp/.packageinfo").read_text(errors="replace")
-        names, where = missing(diffconfig, config, packageinfo, installed), "in the image"
+        try:
+            names, where = missing(diffconfig, config, packageinfo, installed), "in the image"
+        except ValueError as error:
+            print(f"::error::{error}")
+            return 1
     for name in names:
         print(f"::error::{name} is in diffconfig or the device profile, but not {where}")
     if not names:

@@ -1,0 +1,21 @@
+Tell Go where OpenWrt installed the compiler and standard library.
+
+The feed clears GOROOT so a system Go installation cannot affect the
+build. A Go binary built with -trimpath has no fallback path if it
+cannot find its own location. Set GOROOT and PATH from the same
+versioned directory when building packages such as Tailscale.
+
+--- a/lang/golang/golang-package.mk
++++ b/lang/golang/golang-package.mk
+@@ -179,8 +179,10 @@
+ 
+ # Some packages like docker use go directly and don't process vars like GO, so
+ # just add selected version to path and insert it into several used vars.
++GO_PKG_GOROOT:=$(STAGING_DIR_HOSTPKG)/lib/go-$(GO_HOST_VERSION)
+ GO_BIN_PATH:= \
+-	PATH=$(STAGING_DIR_HOSTPKG)/lib/go-$(GO_HOST_VERSION)/bin:$(PATH)
++	GOROOT="$(GO_PKG_GOROOT)" \
++	PATH="$(GO_PKG_GOROOT)/bin:$(PATH)"
+ 
+ GO_PKG_BUILD_CONFIG_VARS= \
+ 	$(GO_BIN_PATH) \

@@ -1,28 +1,22 @@
 #!/bin/sh
-# AdGuard Home (ui feature "adguardhome"): in the image, off until it's
-# turned on on its page. LinkWRT 2.x/3.x ships AdGuard Home inside the firmware
-# image and does not publish its own @milkflint apk feed yet
-# (PACKAGE_FEED_READY is false), so this script must not point apk at the
-# older 1.x milkflint-packages.pages.dev index or tag /etc/apk/world with
-# adguardhome@milkflint. On upgrades that kept the old feed or world tag, clean
-# them up so apk update/add keep working. Safe to run again (it is, after
-# every upgrade).
+# This build updates AdGuard Home with the firmware. apk-pins keeps
+# OpenWrt's package from replacing it between upgrades.
 [ -x /usr/bin/AdGuardHome ] || exit 0
 
+# Old images tagged AdGuard Home for a feed that no longer exists.
+# Keep custom repositories, version pins and other tagged packages intact.
 list=/etc/apk/repositories.d/milkflint.list
 world=/etc/apk/world
-
-if [ -f "$list" ] && grep -q 'milkflint-packages\.pages\.dev' "$list" 2> /dev/null; then
-	# Only remove the file if it has no other tagged repositories configured.
-	if ! grep -v 'milkflint-packages\.pages\.dev' "$list" | grep -q '^@'; then
-		rm -f "$list"
-	else
-		sed -i '/milkflint-packages\.pages\.dev/d' "$list"
+arch=$(head -n 1 /etc/apk/arch 2> /dev/null)
+if [ -n "$arch" ] && [ -f "$list" ] && [ -s "$world" ]; then
+	old="@milkflint https://milkflint-packages.pages.dev/packages/$arch/milkflint/packages.adb"
+	if grep -Fxq "$old" "$list" &&
+	   ! grep -h '^[[:space:]]*@milkflint[[:space:]]' /etc/apk/repositories.d/*.list /etc/apk/repositories 2>/dev/null | grep -Fvxq "$old" &&
+	   ! grep '@milkflint' "$world" | grep -Fvxq 'adguardhome@milkflint'; then
+		sed -i 's/^adguardhome@milkflint$/adguardhome/' "$world" || exit 1
+		awk -v old="$old" '$0 == old { $0 = "# " $0 } { print }' "$list" > "$list.tmp" &&
+			mv "$list.tmp" "$list" || { rm -f "$list.tmp"; exit 1; }
 	fi
-fi
-
-if [ -f "$world" ] && ! grep -q '^@milkflint ' "$list" 2> /dev/null; then
-	sed -i 's/^adguardhome@milkflint\(=[^[:space:]]*\)\{0,1\}$/adguardhome/' "$world"
 fi
 
 # what devices' lookups do while it's down, once it has started (the

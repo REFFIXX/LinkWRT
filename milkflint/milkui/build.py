@@ -92,7 +92,7 @@ def reviewed(write: bool) -> None:
             if (folder / name).is_file():
                 found[f"{folder.name}/{name}"] = hashlib.sha256((folder / name).read_bytes()).hexdigest()[:12]
         for file in sorted([*folder.glob("hotplug.d/*/*"), *folder.glob("nftables.d/**/*.nft")]):
-            found[str(file.relative_to(SOURCE / "features"))] = hashlib.sha256(file.read_bytes()).hexdigest()[:12]
+            found[file.relative_to(SOURCE / "features").as_posix()] = hashlib.sha256(file.read_bytes()).hexdigest()[:12]
     if write:
         head = [line for line in lines if line.startswith("#")]
         rows = [f"{name:<62} {digest}  {notes.get(name, ('', 'NOT LOOKED AT'))[1]}" for name, digest in found.items()]
@@ -213,7 +213,7 @@ def problems(root: Path) -> list[str]:
     """What is of the Flint in the result, and what this package has no right to."""
     out = []
     for path in sorted(root.rglob("*")):
-        name = str(path.relative_to(root))
+        name = path.relative_to(root).as_posix()
         if LEFTOVERS.search(name.encode()) and "/boards/" not in name:
             out.append(f"{name}: its name")
         if not path.is_file() or "/boards/" in name:
@@ -303,7 +303,7 @@ def pack(work: Path, root: Path, apk: str, out: Path, version: str) -> Path:
     about.mkdir(parents=True, exist_ok=True)
     (about / "milkui.rusers").write_text("adguardvpn=854:adguardvpn=854\n")
     (about / "milkui.conffiles").write_text("/etc/config/milkui\n/etc/milkui/\n")
-    listed = sorted("/" + str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
+    listed = sorted("/" + p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
     (about / "milkui.list").write_text("\n".join(listed) + "\n")
     start = '#!/bin/sh\n[ -s "${IPKG_INSTROOT}/lib/functions.sh" ] || exit 0\n. "${IPKG_INSTROOT}/lib/functions.sh"\nexport root="${IPKG_INSTROOT}" pkgname=milkui\n'
     # later, so that an install from a web page gets its answer first

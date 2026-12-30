@@ -117,7 +117,7 @@ def source(root: Path = ROOT) -> list[str]:
 
     code = [f for d in (root / "milkflint/ui/src", root / FILES) for f in d.rglob("*") if f.is_file() and f.suffix in ("", ".ts", ".tsx", ".uc", ".sh") and "htdocs" not in f.parts]
     for file in code:
-        out += port_problems(str(file.relative_to(root)), file.read_text(errors="replace"))
+        out += port_problems(file.relative_to(root).as_posix(), file.read_text(errors="replace"))
     for name in (f"targets/{BOARD}/diffconfig",):
         out += name_problems(router, name, (root / name).read_text())
     return out
@@ -152,6 +152,7 @@ def self_test() -> int:
         "menu without the part": not page_problems(small, '<html lang="en" data-lacks="wifi display">'),
         "menu of another router": len(page_problems(big, '<html lang="en" data-lacks="display">')) == 1,
         "menu of no router": len(page_problems(big, '<html lang="en">')) == 1,
+        "factory port lookup": not port_problems("milkflint/ui/src/lib/device.ts", "str(wan, 'device') ?? 'wan'"),
         "wrong port": len(port_problems("f", "str(wan, 'device') ?? 'wan'")) == 1,
         "wrong port in a script": len(port_problems("f", "return ok ? dev : 'eth1';")) == 1,
         "right port": not port_problems("f", "str(wan, 'device') ?? factoryWan(); z?.name ?? 'wan'"),

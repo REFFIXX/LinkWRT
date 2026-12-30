@@ -26,6 +26,7 @@ function runCleanup(opts: { list?: string; world?: string }): {
     const etcApk = join(root, 'etc/apk');
     const repos = join(etcApk, 'repositories.d');
     mkdirSync(repos, { recursive: true });
+    writeFileSync(join(etcApk, 'arch'), 'aarch64_cortex-a53\n');
     const listFile = join(repos, 'milkflint.list');
     const worldFile = join(etcApk, 'world');
     if (opts.list !== undefined) writeFileSync(listFile, opts.list);
@@ -34,8 +35,7 @@ function runCleanup(opts: { list?: string; world?: string }): {
     // Run only the apk feed/world section of uci-defaults against temp paths.
     const snippet = script
       .replace(/^\[ -x \/usr\/bin\/AdGuardHome \].*$/m, '')
-      .replace(/^list=.*$/m, `list=${listFile}`)
-      .replace(/^world=.*$/m, `world=${worldFile}`)
+      .replaceAll('/etc/apk/', `${etcApk}/`)
       .split('# what devices')[0];
     writeFileSync(join(root, 'run.sh'), snippet ?? '');
     const r = spawnSync('/bin/sh', [join(root, 'run.sh')], { encoding: 'utf8' });
@@ -50,23 +50,26 @@ function runCleanup(opts: { list?: string; world?: string }): {
   }
 }
 
-test('removes stale 1.x milkflint-packages.pages.dev feed and untags adguardhome@milkflint', () => {
+test('comments out the stale 1.x milkflint-packages.pages.dev feed and untags adguardhome@milkflint', () => {
   const r = runCleanup({
     list: '# LinkWRT\n@milkflint https://milkflint-packages.pages.dev/packages/aarch64_cortex-a53/milkflint/packages.adb\n',
     world: 'adguardhome@milkflint\nbase-files=1720\n',
   });
   assert.equal(r.status, 0);
-  assert.equal(r.listExists, false);
+  assert.equal(
+    r.list,
+    '# LinkWRT\n# @milkflint https://milkflint-packages.pages.dev/packages/aarch64_cortex-a53/milkflint/packages.adb\n',
+  );
   assert.equal(r.world, 'adguardhome\nbase-files=1720\n');
 });
 
-test('removes stale version-pinned adguardhome@milkflint=<ver> when feed is absent', () => {
+test('preserves explicitly version-pinned adguardhome@milkflint=<ver> when feed is absent', () => {
   const r = runCleanup({
     world: 'adguardhome@milkflint=0.107.80-r1\nbanip=1.9.1-r2\n',
   });
   assert.equal(r.status, 0);
   assert.equal(r.listExists, false);
-  assert.equal(r.world, 'adguardhome\nbanip=1.9.1-r2\n');
+  assert.equal(r.world, 'adguardhome@milkflint=0.107.80-r1\nbanip=1.9.1-r2\n');
 });
 
 test('clean install leaves no milkflint.list and leaves bare adguardhome untouched', () => {

@@ -531,11 +531,20 @@ def check_ucode_runtime() -> None:
 
 def feed_problems(text: str) -> list[str]:
     found = []
+    names = set()
     for raw in text.splitlines():
         parts = raw.split("#", 1)[0].split()
-        if parts and re.search(r"\^[0-9a-f]{40}$", parts[-1]) is None:
+        if not parts:
+            continue
+        if len(parts) != 3 or parts[0] not in {"src-git", "src-git-full"}:
+            found.append(f"feeds.conf.default has an unexpected entry for {parts[0]}")
+            continue
+        if parts[1] in names:
+            found.append(f"feeds.conf.default repeats the {parts[1]} feed")
+        names.add(parts[1])
+        if re.search(r"\^[0-9a-f]{40}$", parts[-1]) is None:
             found.append(f"feeds.conf.default: {' '.join(parts[:2])} is not pinned to a commit (url^40-digit-id)")
-    if not found and not text.strip():
+    if not found and not names:
         found.append("feeds.conf.default is empty")
     return found
 
@@ -572,6 +581,11 @@ def self_test() -> int:
         "program everywhere": not not_in_25_12("elements = { \"br-lan\" timeout 600s }") and not not_in_25_12("const comm = trim(x);") and not not_in_25_12("nslookup -timeout=2 x"),
         "logread waits": waits_for_log("run(`logread -l 5`)") and waits_for_log("const L = 'logread';"),
         "logread asks": not waits_for_log("run(`ubus list log >/dev/null 2>&1 && logread -l 5`)"),
+        "feed comments only": bool(feed_problems("# all feeds disabled\n")),
+        "duplicate feed": bool(feed_problems(f"{pin}^{'a' * 40}\n{pin}^{'b' * 40}")),
+        "feed type": bool(feed_problems(f"src-local x /tmp/source^{'a' * 40}")),
+        "extra field": bool(feed_problems(f"src-git x extra https://example.invalid/x.git^{'a' * 40}")),
+        "full Git feed": not feed_problems(f"src-git-full x https://example.invalid/x.git^{'a' * 40} # pinned"),
         "feed unpinned": len(feed_problems(pin)) == 1 and len(feed_problems(pin + ";main")) == 1,
         "feed pinned": not feed_problems(f"# note\n{pin}^{'a' * 40}"),
     }
@@ -1140,11 +1154,16 @@ def check_apk_feeds_and_footstrap() -> None:
     if "raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download" not in geoip_text or "wc -c" not in geoip_text:
         fail("logviewer GeoIP patch must fetch raw.githubusercontent.com and measure files with wc -c")
     workflow = (ROOT / ".github/workflows/build-firmware.yml").read_text()
+    helper = (ROOT / "milkflint/patch-burrow.sh").read_text()
+    if "./milkflint/patch-burrow.sh" not in workflow:
+        fail("firmware workflow must run the shared feed preparation script")
     for folder in sorted((ROOT / "package/milkflint/patches/feeds-packages").iterdir()):
-        if folder.is_dir() and f"patches/feeds-packages/{folder.name}/" not in workflow:
-            fail(f"the firmware build does not copy the patches of {folder.name}, so they are not in the image")
-    if "patches/feeds-logviewer/*.patch" not in workflow:
-        fail("firmware workflow must apply feeds-logviewer patches before rearranging the logviewer feed")
+        if folder.is_dir() and not re.search(rf"/{re.escape(folder.name)}(?:[ ;\n]|$)", helper):
+            fail(f"feed preparation does not include the patches of {folder.name}")
+        if folder.is_file() and folder.suffix == ".patch" and "apply_feed packages\n" not in helper:
+            fail(f"feed preparation does not apply {folder.name} to the packages feed")
+    if "apply_feed logviewer\n" not in helper.split("pkg=$feed/luci-app-log-viewer")[0]:
+        fail("prepare logviewer patches before creating the package directory")
     firewall = (ROOT / "package/milkflint/milkflint-ui/files/features/firewall-log/rpcd.uc").read_text()
     if "args: { verdict:" not in firewall or "args: { key:" not in firewall:
         fail("firewall-log events and set_key must declare ubus args or rpcd rejects the UI call")
