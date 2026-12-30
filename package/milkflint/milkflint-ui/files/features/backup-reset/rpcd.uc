@@ -3,7 +3,7 @@
 // max 5 compressed /etc/config archives, root-only 0700/0600).
 'use strict';
 
-import { chmod, lsdir, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
+import { chmod, lsdir, lstat, mkdir, mkdtemp, popen, readfile, rename, stat, unlink, writefile } from 'fs';
 import { own_files, save_own_files } from '/usr/libexec/milkflint/own-files.uc';
 import * as packages from '/usr/libexec/milkflint/packages-keep.uc';
 import * as undo from '/usr/libexec/milkflint/undo.uc';
@@ -18,7 +18,7 @@ function ensure_snap_dir() {
 	mkdir('/etc/milkflint', 0o700);
 	chmod('/etc/milkflint', 0o700);
 	mkdir(SNAP_DIR, 0o700);
-	chmod(SNAP_DIR, 0o700);
+	return lstat(SNAP_DIR)?.type == 'directory' && chmod(SNAP_DIR, 0o700);
 }
 
 function read_index() {
@@ -45,15 +45,15 @@ function read_index() {
 }
 
 function write_index(items) {
-	ensure_snap_dir();
+	if (!ensure_snap_dir())
+		return false;
 	const tmp = `${SNAP_INDEX}.tmp`;
-	if (!writefile(tmp, sprintf('%J', items))) {
+	const data = sprintf('%J', items);
+	if (writefile(tmp, data) !== length(data)) {
 		unlink(tmp);
 		return false;
 	}
-	chmod(tmp, 0o600);
-	system([ 'fsync', tmp ]);
-	if (!rename(tmp, SNAP_INDEX)) {
+	if (!chmod(tmp, 0o600) || system([ 'fsync', tmp ]) != 0 || !rename(tmp, SNAP_INDEX)) {
 		unlink(tmp);
 		return false;
 	}
@@ -76,59 +76,48 @@ function rand_tag() {
 }
 
 function list_snapshots() {
-	const out = [];
+	const out = [], seen = {};
 	for (let s in read_index()) {
-		if (!safe_id(s.id))
+		if (type(s) != 'object' || !safe_id(s.id))
 			continue;
-		const st = stat(snap_path(s.id));
-		if (!st)
+		const st = lstat(snap_path(s.id));
+		if (st?.type != 'file' || seen[s.id])
 			continue;
-		push(out, { id: s.id, label: s.label ?? 'Snapshot', created: s.created ?? 0, size: st.size ?? 0 });
+		seen[s.id] = true;
+		push(out, { id: s.id, label: type(s.label) == 'string' ? s.label : 'Snapshot', created: type(s.created) == 'int' ? s.created : +split(s.id, '-')[0], size: st.size ?? 0 });
 	}
 	return out;
 }
 
-function save_snapshot(raw_label) {
-	ensure_snap_dir();
-	const label = trim(type(raw_label) == 'string' ? raw_label : '');
-	if (length(label) > 192)
-		return { error: 'Label is too long (max 48 characters).' };
-	const now = time();
-	const id = `${now}-${rand_tag()}`;
-	const target = snap_path(id);
-	const tfd = popen(`(umask 077; exec tar -czf '${target}' -C / etc/config) 2>&1`, 'r');
-	if (!tfd)
-		return { error: 'Could not start tar to create snapshot.' };
-	const tout = trim(tfd.read('all') ?? '');
-	const rc = tfd.close();
-	if (rc != 0) {
-		unlink(target);
-		return { error: tout != '' ? tout : 'Could not create configuration snapshot.' };
-	}
-	chmod(target, 0o600);
-	// without an index yet, the list comes from the files: the new one is there already
-	const prev = map(filter(list_snapshots(), (s) => s.id != id), (s) => ({ id: s.id, label: s.label, created: s.created }));
-	const items = [ { id, label: label != '' ? label : 'Manual checkpoint', created: now }, ...prev ];
-	const evicted = [];
-	while (length(items) > MAX_SNAPSHOTS)
-		push(evicted, pop(items));
-	if (!write_index(items)) {
-		unlink(target);
-		return { error: 'Could not update snapshot index (flash full or read-only).' };
-	}
-	for (let old in evicted)
-		if (old?.id && safe_id(old.id))
-			unlink(snap_path(old.id));
-	return { ok: true, id, snapshots: list_snapshots() };
+// what's wrong with an uploaded backup, or null. Read to its end first:
+// sysupgrade unpacks straight over the live settings, so a file that was cut
+// off would leave half of them changed.
+function backup_error(file) {
+	if (system(`gzip -t '${file}' > /dev/null 2>&1`) != 0)
+		return 'This file is damaged or is not a backup. Nothing was changed.';
+	// BusyBox removes some prefixes when listing. Keep the warning it emits.
+	const fd = popen(`tar -tzf '${file}' 2>&1`, 'r');
+	const names = split(fd?.read('all') ?? '', '\n');
+	if (fd?.close() !== 0)
+		return 'This file is damaged or is not a backup. Nothing was changed.';
+	for (let name in names)
+		if (index(name, 'tar: ') == 0 || index(name, '/') == 0 || match(name, /(^|\/)\.\.(\/|$)/))
+			return 'The backup contains an unexpected path or could not be listed safely. Nothing was changed.';
+	if (!length(filter(names, (n) => match(n, /^(\.?\/)?etc\/config\/[^\/]+$/s) != null)))
+		return 'This file is not a router backup: it has no settings in it. Nothing was changed.';
+	return null;
 }
 
-function restore_snapshot(id) {
-	if (!safe_id(id))
-		return { error: 'Invalid snapshot ID.' };
-	const file = snap_path(id);
-	const st = stat(file);
+// Use the same validation before adding a new snapshot to the index and before restoring one.
+function snapshot_error(file) {
+	const st = lstat(file);
 	if (!st || st.type != 'file' || st.size <= 0)
 		return { error: 'Snapshot file not found.' };
+	if (st.size > MAX_BACKUP_SIZE)
+		return { error: 'This snapshot exceeds 32 MB.' };
+	const problem = backup_error(file);
+	if (problem)
+		return { error: problem };
 
 	// Validate archive entry types strictly (regular files and directories only).
 	const lfd = popen(`tar -tvzf '${file}' 2>&1`, 'r');
@@ -168,28 +157,117 @@ function restore_snapshot(id) {
 	if (!has_cfg)
 		return { error: 'Snapshot archive does not contain any /etc/config files.' };
 
-	// Stage on the same filesystem (/etc) so the final mv swap is an atomic rename.
-	const stage = '/etc/.milkflint-snap-stage';
-	if (system(`rm -rf '${stage}' && mkdir -m 0700 '${stage}'`) != 0)
-		return { error: 'Could not prepare snapshot staging directory.' };
-	const xfd = popen(`tar -xzf '${file}' -C '${stage}' 2>&1`, 'r');
-	if (!xfd) {
-		system(`rm -rf '${stage}'`);
-		return { error: 'Could not extract snapshot archive.' };
-	}
-	const xout = xfd.read('all') ?? '';
-	const xrc = xfd.close();
-	if (xrc != 0 || length(lsdir(`${stage}/etc/config`) ?? []) == 0) {
-		system(`rm -rf '${stage}'`);
-		return { error: trim(xout) || 'Failed to unpack snapshot archive.' };
-	}
+	return null;
+}
 
-	// Replace /etc/config atomically on overlayfs with full rollback if swap fails.
-	const swrc = system(`rm -rf /etc/config.mf_old && mv /etc/config /etc/config.mf_old && mv '${stage}/etc/config' /etc/config && rm -rf /etc/config.mf_old '${stage}'`);
-	if (swrc != 0) {
-		system(`[ -d /etc/config.mf_old ] && { rm -rf /etc/config; mv /etc/config.mf_old /etc/config; }; rm -rf '${stage}'`);
-		return { error: 'Failed to swap restored /etc/config directory.' };
+function save_snapshot(raw_label) {
+	if (!ensure_snap_dir())
+		return { error: 'Could not prepare private snapshot storage.' };
+	const label = trim(type(raw_label) == 'string' ? raw_label : '');
+	if (length(label) > 192)
+		return { error: 'Label is too long (max 48 characters).' };
+	const now = time();
+	const id = `${now}-${rand_tag()}`;
+	const target = snap_path(id);
+	if (lstat(target))
+		return { error: 'Could not create a unique snapshot. Try again.' };
+	const tfd = popen(`(umask 077; exec tar -czf '${target}' -C / etc/config) 2>&1`, 'r');
+	if (!tfd)
+		return { error: 'Could not start tar to create snapshot.' };
+	const tout = trim(tfd.read('all') ?? '');
+	const rc = tfd.close();
+	if (rc != 0) {
+		unlink(target);
+		return { error: tout != '' ? tout : 'Could not create configuration snapshot.' };
 	}
+	if (!chmod(target, 0o600) || system([ 'fsync', target ]) != 0) {
+		unlink(target);
+		return { error: 'Could not save the snapshot. Check the available storage.' };
+	}
+	const problem = snapshot_error(target);
+	if (problem) {
+		unlink(target);
+		return problem;
+	}
+	// without an index yet, the list comes from the files: the new one is there already
+	const prev = map(filter(list_snapshots(), (s) => s.id != id), (s) => ({ id: s.id, label: s.label, created: s.created }));
+	const items = [ { id, label: label != '' ? label : 'Manual checkpoint', created: now }, ...prev ];
+	const evicted = [];
+	while (length(items) > MAX_SNAPSHOTS)
+		push(evicted, pop(items));
+	if (!write_index(items)) {
+		unlink(target);
+		return { error: 'Could not update snapshot index (flash full or read-only).' };
+	}
+	for (let old in evicted)
+		if (old?.id && safe_id(old.id))
+			unlink(snap_path(old.id));
+	return { ok: true, id, snapshots: list_snapshots() };
+}
+
+// Overlays cannot always rename a directory inherited from the image.
+// During rollback copy one entry at a time so even a second failure
+// leaves the complete original directory available for manual recovery.
+function replace_settings(source, rollback) {
+	const names = lsdir(source);
+	if (!length(names ?? []))
+		return false;
+	for (let name in names) {
+		const dest = '/etc/config/' + name;
+		let from = source + '/' + name;
+		if (rollback) {
+			const scratch = source + '.entry';
+			if (system([ 'cp', '-a', from, scratch ]) != 0)
+				return false;
+			from = scratch;
+		}
+		if (!rename(from, dest)) {
+			if ((lstat(from)?.type != 'directory' && lstat(dest)?.type != 'directory') ||
+			    system([ 'rm', '-rf', dest ]) != 0 || !rename(from, dest))
+				return false;
+		}
+	}
+	const live = lsdir('/etc/config');
+	if (!live)
+		return false;
+	for (let name in live)
+		if (index(names, name) < 0 && system([ 'rm', '-rf', '/etc/config/' + name ]) != 0)
+			return false;
+	return true;
+}
+
+function restore_snapshot(id) {
+	if (!safe_id(id))
+		return { error: 'Invalid snapshot ID.' };
+	const file = snap_path(id);
+	const problem = snapshot_error(file);
+	if (problem)
+		return problem;
+
+	const stage = mkdtemp('/etc/.milkflint-snap-XXXXXX');
+	if (!stage)
+		return { error: 'Could not prepare space for the snapshot.' };
+	const config = stage + '/etc/config';
+	const previous = stage + '/previous';
+	if (system([ 'tar', '-xzf', file, '-C', stage ]) != 0 || !length(lsdir(config) ?? [])) {
+		system([ 'rm', '-rf', stage ]);
+		return { error: 'Could not unpack the snapshot. Your settings are unchanged.' };
+	}
+	// An overlayfs directory from the read-only image cannot always be
+	// renamed. Keep a complete backup before touching its contents.
+	if (system([ 'cp', '-a', '/etc/config', previous ]) != 0) {
+		system([ 'rm', '-rf', stage ]);
+		return { error: 'The router needs more free space to restore this snapshot.' };
+	}
+	system([ 'sync' ]);
+	if (!replace_settings(config, false)) {
+		if (!replace_settings(previous, true))
+			return { error: 'Could not restore all settings. A recovery copy is in ' + previous + '.' };
+		system([ 'rm', '-rf', stage ]);
+		return { error: 'Could not restore the snapshot. The router kept its previous settings.' };
+	}
+	system([ 'sync' ]);
+	system([ 'rm', '-rf', stage ]);
 	// a change that waits for its automatic undo must not come over the restored settings
 	undo.clear();
 	packages.begin();
@@ -200,25 +278,12 @@ function restore_snapshot(id) {
 function delete_snapshot(id) {
 	if (!safe_id(id))
 		return { error: 'Invalid snapshot ID.' };
-	unlink(snap_path(id));
+	if (!unlink(snap_path(id)))
+		return { error: 'The router could not delete this snapshot.' };
 	const next = filter(list_snapshots(), (s) => s.id != id);
-	write_index(next);
+	if (!write_index(next))
+		return { error: 'Snapshot deleted, but the router could not update the list.' };
 	return { ok: true, snapshots: next };
-}
-
-// what's wrong with an uploaded backup, or null. Read to its end first:
-// sysupgrade unpacks straight over the live settings, so a file that was cut
-// off would leave half of them changed.
-function backup_error(file) {
-	if (system(`gzip -t '${file}' > /dev/null 2>&1`) != 0)
-		return 'This file is damaged or is not a backup. Nothing was changed.';
-	const fd = popen(`tar -tzf '${file}' 2>/dev/null`, 'r');
-	const names = split(fd?.read('all') ?? '', '\n');
-	if (fd?.close() !== 0)
-		return 'This file is damaged or is not a backup. Nothing was changed.';
-	if (!length(filter(names, (n) => match(n, /^(\.?\/)?etc\/config\/[^\/]+$/s) != null)))
-		return 'This file is not a router backup: it has no settings in it. Nothing was changed.';
-	return null;
 }
 
 function restore() {

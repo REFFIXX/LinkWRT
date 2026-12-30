@@ -32,6 +32,7 @@ import {
   factoryReset,
   listSnapshots,
   MAX_BACKUP_BYTES,
+  largeBackupMessage,
   restoreBackup,
   restoreSnapshot,
   saveBackup,
@@ -70,6 +71,7 @@ export function BackupResetPage(): ReactElement {
   const [error, setError] = useState<{ title: string; message: string }>();
   const [toast, setToast] = useState<ApplyState>({ phase: 'idle' });
   const [saving, setSaving] = useState(false);
+  const [largeBackup, setLargeBackup] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [restoreFile, setRestoreFile] = useState<File>();
   const restoreInput = useRef<HTMLInputElement>(null);
@@ -179,8 +181,9 @@ export function BackupResetPage(): ReactElement {
     setError(undefined);
     setToast({ phase: 'idle' });
     setSaving(true);
+    setLargeBackup(false);
     try {
-      await saveBackup();
+      setLargeBackup((await saveBackup()) === 'large');
     } catch (err) {
       setError({ title: 'Backup or restore failed', message: errorMessage(err) });
     }
@@ -295,6 +298,12 @@ export function BackupResetPage(): ReactElement {
               </>
             }
           >
+            {largeBackup && (
+              <Alert role="alert" variant="warning">
+                <TriangleAlertIcon />
+                <AlertDescription>{largeBackupMessage()}</AlertDescription>
+              </Alert>
+            )}
             <p>All your settings in one file, passwords included. Keep a copy before big changes.</p>
             <p className="mt-1">Restores an OpenWrt configuration archive (.tar.gz) made with Backup on a compatible router.</p>
           </Action>

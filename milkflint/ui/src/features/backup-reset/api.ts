@@ -14,11 +14,16 @@ export async function downloadBackup(): Promise<Blob> {
     body: new URLSearchParams({ sessionid: getSessionId() }),
   });
   if (!res.ok) throw new Error(`The router answered ${String(res.status)}.`);
-  return res.blob();
+  const archive = await res.blob();
+  if (archive.size === 0) throw new Error('The router returned an empty backup. Try again.');
+  return archive;
 }
 
+export const largeBackupMessage = (): string =>
+  'This backup is larger than 32 MB. You can’t restore it here. Make a smaller backup before resetting or upgrading the router.';
+
 /** Download a backup and hand it to the browser, named after the firmware, the model, the router and the day. */
-export async function saveBackup(): Promise<void> {
+export async function saveBackup(): Promise<'done' | 'large'> {
   const [blob, board] = await Promise.all([downloadBackup(), getBoard().catch(() => undefined)]);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -26,6 +31,7 @@ export async function saveBackup(): Promise<void> {
   a.download = backupName(board, new Date());
   a.click();
   URL.revokeObjectURL(url);
+  return blob.size > MAX_BACKUP_BYTES ? 'large' : 'done';
 }
 
 /** Upload an OpenWrt backup to router RAM through the authenticated cgi-io endpoint. */
@@ -147,7 +153,8 @@ export async function saveSnapshot(label: string): Promise<ConfigSnapshot[]> {
     z.object({ ok: z.boolean().optional(), snapshots: z.array(snapshotSchema).optional(), error: z.string().optional() }),
   );
   if (res.error !== undefined) throw new Error(res.error);
-  return res.snapshots ?? [];
+  if (res.ok !== true || res.snapshots === undefined) throw new Error('The router did not confirm the updated snapshot list.');
+  return res.snapshots;
 }
 
 export async function restoreSnapshot(id: string): Promise<void> {
@@ -169,7 +176,8 @@ export async function deleteSnapshot(id: string): Promise<ConfigSnapshot[]> {
     z.object({ ok: z.boolean().optional(), snapshots: z.array(snapshotSchema).optional(), error: z.string().optional() }),
   );
   if (res.error !== undefined) throw new Error(res.error);
-  return res.snapshots ?? [];
+  if (res.ok !== true || res.snapshots === undefined) throw new Error('The router did not confirm the updated snapshot list.');
+  return res.snapshots;
 }
 
 /**

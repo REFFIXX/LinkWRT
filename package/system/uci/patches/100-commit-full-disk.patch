@@ -1,5 +1,8 @@
-A commit on a full disk left an empty /etc/config file: the new file was not checked
-before it replaced the old one, and the caller was told that all went well.
+Subject: [PATCH] uci: keep the previous configuration on a write error
+
+A full filesystem can leave the temporary file empty or incomplete.
+Check the write, flush, sync and close before replacing the old file,
+and report an I/O error to the caller if any of them fail.
 
 --- a/file.c
 +++ b/file.c
@@ -7,33 +10,39 @@ before it replaced the old one, and the caller was told that all went well.
  	char *filename = NULL;
  	struct stat statbuf;
  	volatile bool do_rename = false;
-+	volatile bool disk_full = false;
++	volatile bool write_failed = false;
  	const char *confdir;
  	int fd, sz;
  
-@@ -805,11 +806,11 @@
+@@ -803,13 +804,13 @@
+ 	if (!f2)
+ 		UCI_THROW(ctx, UCI_ERR_IO);
  
- 	uci_export(ctx, f2, p, false);
- 
+-	uci_export(ctx, f2, p, false);
+-
 -	fflush(f2);
 -	fsync(fileno(f2));
-+	/* a part of the new file must not replace the old one */
-+	disk_full = ferror(f2) || fflush(f2) || fsync(fileno(f2));
- 	uci_close_stream(f2);
- 
+-	uci_close_stream(f2);
+-
 -	do_rename = true;
-+	do_rename = !disk_full;
++	/* Keep the last complete configuration if the temporary file fails. */
++	write_failed = uci_export(ctx, f2, p, false) || ferror(f2) ||
++		       fflush(f2) || fsync(fileno(f2));
++	/* Closing the descriptor also releases its lock. */
++	if (fclose(f2))
++		write_failed = true;
++	do_rename = !write_failed;
  
  	UCI_TRAP_RESTORE(ctx);
  
-@@ -825,6 +826,10 @@
+@@ -824,6 +825,10 @@
+ 			UCI_THROW(ctx, UCI_ERR_IO);
  		}
  		free(path);
- 	}
-+	if (disk_full) {
++	}
++	if (write_failed) {
 +		unlink(filename);
 +		UCI_THROW(ctx, UCI_ERR_IO);
-+	}
+ 	}
  	if (ctx->err)
  		UCI_THROW(ctx, ctx->err);
- }
