@@ -11,7 +11,7 @@ import {
   UserCheckIcon,
   UsersIcon,
 } from 'lucide-react';
-import { type ReactElement, useCallback, useId, useMemo, useState } from 'react';
+import { type ReactElement, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
@@ -47,6 +47,7 @@ import {
 } from './api';
 import {
   applyPresetToGlobal,
+  setBlocklist,
   CURATED_BLOCKLISTS,
   describeFilterReason,
   type EnforceScope,
@@ -134,6 +135,8 @@ export function ContentFilteringPage(): ReactElement {
   const [testResult, setTestResult] = useState<CheckHostResult | undefined>(undefined);
 
   // Blocked activity log state
+  const logRequest = useRef(0);
+  const [logFailed, setLogFailed] = useState(false);
   const [logItems, setLogItems] = useState<BlockedLogItem[]>([]);
   const [logLoading, setLogLoading] = useState(false);
   const [logSearch, setLogSearch] = useState('');
@@ -151,6 +154,7 @@ export function ContentFilteringPage(): ReactElement {
   };
 
   const loadLog = useCallback(async (search: string, personId: string): Promise<void> => {
+    const request = ++logRequest.current;
     setLogLoading(true);
     try {
       const items = await fetchBlockedLog({
@@ -158,11 +162,14 @@ export function ContentFilteringPage(): ReactElement {
         ...(personId !== 'all' ? { personId } : {}),
         limit: 60,
       });
-      setLogItems(items);
+      if (request === logRequest.current) {
+        setLogItems(items);
+        setLogFailed(false);
+      }
     } catch {
-      // keep previous rows on transient ubus errors
+      if (request === logRequest.current) setLogFailed(true);
     } finally {
-      setLogLoading(false);
+      if (request === logRequest.current) setLogLoading(false);
     }
   }, []);
 
@@ -331,7 +338,7 @@ export function ContentFilteringPage(): ReactElement {
                 </AnswerCell>
                 <AnswerCell title="Network app blocks" value={<Figure>{String(summary?.networkServicesCount ?? 0)}</Figure>}>
                   {form.lists.length > 0 && form.enabled
-                    ? `${String(form.lists.length)} curated blocklist${form.lists.length === 1 ? '' : 's'} active`
+                    ? `${String(form.lists.length)} curated blocklist${form.lists.length === 1 ? '' : 's'} selected`
                     : 'Category & per-app DNS blocks'}
                 </AnswerCell>
                 <AnswerCell
@@ -343,6 +350,16 @@ export function ContentFilteringPage(): ReactElement {
                     : `${String(data.statsToday.queries)} DNS lookups checked`}
                 </AnswerCell>
               </Answer>
+              {data.ready.sync?.ok === false && (
+                <p role="status" className="text-sm text-warning">
+                  AdGuard Home could not apply all the rules. The router will try again.
+                </p>
+              )}
+              {(data.ready.sync?.disabled_lists ?? 0) > 0 && (
+                <p role="status" className="text-sm text-warning">
+                  Some selected lists are disabled in AdGuard Home. Enable them there, then refresh the lists here.
+                </p>
+              )}
 
               {(!data.ready.installed || !data.ready.enabled) && (
                 <Alert variant="warning">
@@ -435,12 +452,12 @@ export function ContentFilteringPage(): ReactElement {
                       />
                       <SwitchRow
                         id={`${id}-ads`}
-                        checked={form.ads}
+                        checked={form.lists.includes('ads')}
                         onChange={(ads) => {
-                          updateForm((f) => ({ ...f, enabled: true, preset: 'custom', ads }));
+                          updateForm((f) => setBlocklist(f, 'ads', ads));
                         }}
                         title="Block ads & trackers"
-                        hint="Applies the enabled blocklists."
+                        hint="Uses the ads and trackers list under Enforcement & lists."
                       />
                       <div className="grid gap-2">
                         <SwitchRow
@@ -747,14 +764,23 @@ export function ContentFilteringPage(): ReactElement {
                       )}
                     </div>
 
-                    {logItems.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        {logLoading
-                          ? 'Loading recent blocked lookups…'
-                          : data.ready.enabled
-                            ? 'No blocked requests match that filter.'
-                            : 'Turn on AdGuard Home to see blocked DNS activity.'}
+                    {logFailed && (
+                      <p role="status" className="text-sm text-warning">
+                        {logItems.length > 0
+                          ? 'Could not refresh the log. The entries below are from the last successful request.'
+                          : 'Could not load the log. Check that AdGuard Home is running and try again.'}
                       </p>
+                    )}
+                    {logItems.length === 0 ? (
+                      logFailed ? null : (
+                        <p className="text-sm text-muted-foreground">
+                          {logLoading
+                            ? 'Loading recent blocked lookups…'
+                            : data.ready.enabled
+                              ? 'No blocked requests match that filter.'
+                              : 'Turn on AdGuard Home to see blocked DNS activity.'}
+                        </p>
+                      )
                     ) : (
                       <Table>
                         <TableHeader>
@@ -940,10 +966,7 @@ export function ContentFilteringPage(): ReactElement {
                               id={`${id}-list-${spec.id}`}
                               checked={checked}
                               onChange={(on) => {
-                                updateForm((f) => {
-                                  const lists = on ? [...new Set([...f.lists, spec.id])] : f.lists.filter((x) => x !== spec.id);
-                                  return { ...f, enabled: true, preset: 'custom', lists };
-                                });
+                                updateForm((f) => setBlocklist(f, spec.id, on));
                               }}
                               title={spec.label}
                               hint={spec.hint}

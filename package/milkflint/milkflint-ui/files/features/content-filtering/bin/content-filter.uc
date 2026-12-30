@@ -397,17 +397,17 @@ export function build_managed_rules(cfg, profiles, person_ips) {
 
 export function merge_user_rules(existing_rules, managed_lines) {
 	const out = [];
-	let inside = false;
+	// Remove only complete blocks. A missing end marker must never
+	// discard the user's remaining rules.
+	let start = null;
 	for (let r in as_list(existing_rules)) {
-		if (r == MARKER_START) {
-			inside = true;
-			continue;
+		if (r == MARKER_START)
+			start = length(out);
+		if (r == MARKER_END && start != null) {
+			splice(out, start, length(out) - start);
+			start = null;
 		}
-		if (r == MARKER_END) {
-			inside = false;
-			continue;
-		}
-		if (!inside && type(r) == 'string' && trim(r) != '')
+		else if (type(r) == 'string')
 			push(out, r);
 	}
 	if (length(managed_lines)) {
@@ -419,68 +419,72 @@ export function merge_user_rules(existing_rules, managed_lines) {
 	return out;
 };
 
-const CURATED_LISTS_BY_URL = (() => {
-	const m = {};
-	for (let k, v in CURATED_LISTS)
-		m[v.url] = v;
-	return m;
-})();
-
 function sync_lists(agh, cfg, api_s) {
 	const status = agh.api('GET', '/control/filtering/status', null, api_s);
 	if (type(status) != 'object')
-		return { ok: false, active_lists: 0, rules_changed: false, existing_rules: [] };
+		return null;
 
 	const desired = {};
 	if (cfg.enabled) {
 		for (let id in cfg.lists)
 			if (CURATED_LISTS[id])
 				desired[CURATED_LISTS[id].url] = CURATED_LISTS[id];
-		if (cfg.ads && CURATED_LISTS.ads)
+		// Older configurations may have only the ads switch.
+		if (cfg.ads)
 			desired[CURATED_LISTS.ads.url] = CURATED_LISTS.ads;
 	}
 
 	const current_by_url = {};
-	let active_lists = 0;
+	let active_lists = 0, disabled_lists = 0;
+	let ok = true;
 	for (let f in status.filters ?? []) {
-		const is_managed = index(f.name ?? '', LIST_PREFIX) == 0 || (f.url && CURATED_LISTS_BY_URL[f.url] != null);
+		const is_managed = index(f.name ?? '', LIST_PREFIX) == 0;
 		if (f.url)
 			current_by_url[f.url] = f;
-		if (is_managed) {
-			const want = desired[f.url];
-			if (!want) {
-				agh.api('POST', '/control/filtering/remove_url', { url: f.url, whitelist: false }, api_s);
-			}
-			else {
-				if (!f.enabled || f.name != want.name)
-					agh.api('POST', '/control/filtering/set_url', {
-						url: f.url,
-						whitelist: false,
-						data: { name: want.name, url: want.url, enabled: true }
-					}, api_s);
+		// A user may already subscribe to the same URL under another name.
+		// Do not take ownership of it or change its enabled state.
+		const want = desired[f.url];
+		if (!is_managed) {
+			if (want && f.enabled)
 				active_lists++;
-			}
+			else if (want)
+				disabled_lists++;
+			continue;
 		}
+		if (!want) {
+			if (!agh.api('POST', '/control/filtering/remove_url', { url: f.url, whitelist: false }, api_s))
+				ok = false;
+			continue;
+		}
+		if ((!f.enabled || f.name != want.name) && !agh.api('POST', '/control/filtering/set_url', {
+			url: f.url,
+			whitelist: false,
+			data: { name: want.name, url: want.url, enabled: true }
+		}, api_s))
+			ok = false;
+		else
+			active_lists++;
 	}
 	for (let url, want in desired) {
 		if (!current_by_url[url]) {
 			if (agh.api('POST', '/control/filtering/add_url', { name: want.name, url: want.url, whitelist: false }, api_s))
 				active_lists++;
+			else
+				ok = false;
 		}
 	}
-	return { ok: true, active_lists, existing_rules: status.user_rules ?? [] };
+	return { ok, active_lists, disabled_lists, existing_rules: status.user_rules ?? [], enabled: status.enabled, interval: status.interval };
 }
 
-// `refused`: AdGuard Home did not take one of the settings. A blocklist is not
-// one of them: it can take longer to download than the reply may take.
+// Preserve per-profile refusal reporting even if a list needs a later retry.
 export function sync_global_and_lists(agh, cfg, profiles, person_ips, api_s) {
 	let refused = false;
 	const send = (method, path, body) => {
-		if (agh.api(method, path, body, api_s) == null)
+		if (!agh.api(method, path, body, api_s))
 			refused = true;
 	};
 	const lists_res = sync_lists(agh, cfg, api_s);
-	if (!lists_res.ok)
+	if (!lists_res)
 		return { ok: false, active_lists: 0 };
 
 	const managed = build_managed_rules(cfg, profiles, person_ips);
@@ -490,10 +494,6 @@ export function sync_global_and_lists(agh, cfg, profiles, person_ips, api_s) {
 		send('POST', cfg.adult ? '/control/parental/enable' : '/control/parental/disable', null);
 		send('POST', cfg.malware ? '/control/safebrowsing/enable' : '/control/safebrowsing/disable', null);
 		send('PUT', '/control/safesearch/settings', safesearch_object(cfg.safesearch, cfg.safesearch_engines));
-		send('POST', '/control/filtering/config', {
-			enabled: cfg.ads || lists_res.active_lists > 0 || length(merged) > 0,
-			interval: 24
-		});
 		const schedule = build_schedule(cfg.schedule_enabled, cfg.schedule_days, cfg.schedule_start, cfg.schedule_stop);
 		if (schedule != null)
 			send('PUT', '/control/blocked_services/update', { ids: expand_services(cfg.categories, cfg.services), schedule });
@@ -501,14 +501,18 @@ export function sync_global_and_lists(agh, cfg, profiles, person_ips, api_s) {
 		send('POST', '/control/parental/disable', null);
 		send('POST', '/control/safebrowsing/disable', null);
 		send('PUT', '/control/safesearch/settings', safesearch_object(false, []));
-		send('POST', '/control/filtering/config', { enabled: length(merged) > 0, interval: 24 });
 		send('PUT', '/control/blocked_services/update', { ids: [], schedule: { time_zone: 'Local' } });
 	}
 
+	// AdGuard Home shares this switch and update interval with the user's
+	// own lists. Removing our last list must not turn their filtering off.
+	if (!lists_res.enabled && (lists_res.active_lists || length(managed)))
+		send('POST', '/control/filtering/config', { enabled: true, interval: lists_res.interval ?? 24 });
 	if (sprintf('%J', lists_res.existing_rules) != sprintf('%J', merged))
 		send('POST', '/control/filtering/set_rules', { rules: merged });
 
-	return { ok: true, active_lists: lists_res.active_lists, managed_rules: length(managed), refused };
+	return { ok: lists_res.ok && !refused, active_lists: lists_res.active_lists,
+		disabled_lists: lists_res.disabled_lists, managed_rules: length(managed), refused };
 };
 
 // Phase 2 nftables anti-bypass rules embedded in table inet milkflint_adguardhome.
@@ -573,4 +577,17 @@ export function enforcement_rules(cfg, profile_ips, allowed) {
 			text += `\t\t${match_src6} ip6 daddr @cf_doh6 meta l4proto { tcp, udp } th dport 443 counter reject with icmpx type admin-prohibited comment "LinkWRT: block DoH IPv6 resolver bypass"\n`;
 	}
 	return text + '\t}\n';
+};
+
+// Use the same scope as the DNS and VLAN editors.
+export function dns_intercept(r) {
+	if (!match(r.src ?? '', /^(lan|guest[2-8]?|vlan[0-9]{1,4}|wg_in)$/s))
+		return false;
+	const name = r.src == 'lan' ? 'milkflint_dns_intercept' : `milkflint_dns_intercept_${r.src}`;
+	const proto = type(r.proto) == 'array' ? r.proto : split(r.proto ?? '', /[ \t]+/);
+	return r['.name'] == name && r.src_dport == '53' && r.target == 'DNAT' &&
+		'tcp' in proto && 'udp' in proto && r.dest_ip == null && (r.dest_port ?? '53') == '53' &&
+		r.dest == null && r.ipset == null && r.mark == null && r.src_ipset == null && (r.family ?? 'any') == 'any' &&
+		r.src_ip == null && r.src_mac == null && r.src_port == null && r.src_dip == null &&
+		(r.enabled ?? '1') in [ '1', 'true', 'on', 'yes', 'enabled' ];
 };

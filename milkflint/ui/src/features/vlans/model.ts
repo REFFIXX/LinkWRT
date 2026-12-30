@@ -25,7 +25,7 @@ import {
   readDeviceDns,
   splitAddresses,
 } from '../dns/device-dns';
-import { addIntercept, interceptOn, isInterceptSection } from '../dns/intercept';
+import { addIntercept, interceptOn, readIntercepts, isDnsRedirect, isInterceptZone } from '../dns/intercept';
 import { wanPort } from '../internet/model';
 import { GUEST_IDS, isGuestNetwork } from '../wifi-guest/guest';
 
@@ -1032,11 +1032,13 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
   // Mirror DNS intercept redirect if the user enabled DNS interception on the DNS page.
   // Not for a network with its own DNS server: the redirect would send its lookups back to the router.
   const intName = `${DNS_INT_PREFIX}${id}`;
-  const hasIntercept = state.firewallSections.some((s) => s['.name'] === intName);
+  const existing = state.firewallSections.find((s) => s['.name'] === intName);
+  const hasIntercept = existing !== undefined;
   const ownDns = d.dhcpEnabled && splitAddresses(d.dnsServers).some((ip) => ip !== d.ipaddr.trim());
   const hadOwnDns = (state.networks.find((n) => n.id === d.id)?.dnsServers ?? '') !== '';
   if (ownDns) {
-    if (hasIntercept) changes.push({ op: 'delete', config: 'firewall', section: intName });
+    if (existing !== undefined && isInterceptZone(zoneName) && isDnsRedirect(existing, zoneName))
+      changes.push({ op: 'delete', config: 'firewall', section: intName });
   } else if ((d.isNew || hadOwnDns) && state.dnsIntercept && isGuestNetwork(id)) {
     if (!hasIntercept) changes.push(addIntercept(id));
   } else if ((d.isNew || hadOwnDns) && state.dnsIntercept) {
@@ -1074,8 +1076,8 @@ function mainDnsChanges(d: VlanDraft, state: VlanState, dhcpName: string, dhcp: 
     const own = servers.length > 0 || before.ipv6 !== '';
     changes.push(...deviceDnsChanges(dhcpName, dhcp, { own, ipv4: servers.join(','), ipv6: before.ipv6 }));
     if (own)
-      for (const s of state.firewallSections)
-        if (isInterceptSection(s['.name'])) changes.push({ op: 'delete', config: 'firewall', section: s['.name'] });
+      for (const s of readIntercepts(state.firewallSections))
+        if (s.conflict === undefined) changes.push({ op: 'delete', config: 'firewall', section: s.section });
   }
   changes.push(
     ...dnsServerRuleChanges(

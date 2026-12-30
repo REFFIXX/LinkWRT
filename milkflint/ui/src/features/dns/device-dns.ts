@@ -9,7 +9,7 @@
 //   server off): otherwise odhcpd announces the router, and devices that
 //   prefer IPv6 skip the other server.
 // Other DHCP options, and DNS options with a tag (tag:guest,6,…), stay.
-import { inAnySubnet, type Ipv4Subnet, ipToInt } from '@/lib/api/network';
+import { inAnySubnet, type Ipv4Subnet, ipToInt, isIpv6Address } from '@/lib/api/network';
 import { type Change, list, type Section, str } from '@/lib/api/uci';
 
 export interface DeviceDns {
@@ -36,8 +36,8 @@ export const isDnsOption = (option: string): boolean => DNS_OPTION.test(option);
  */
 export function usesOwnDns(dhcp: Section | undefined, routerIp: string | undefined): boolean {
   if (dhcp === undefined || str(dhcp, 'ignore') === '1') return false;
-  const servers = splitAddresses(readDeviceDns(dhcp).ipv4);
-  return servers.some((ip) => ip !== routerIp);
+  const { ipv4, ipv6 } = readDeviceDns(dhcp);
+  return ipv6 !== '' || splitAddresses(ipv4).some((ip) => ip !== routerIp);
 }
 
 /**
@@ -49,8 +49,6 @@ export function routerFirst(d: DeviceDns, routerIp: string | undefined): boolean
 }
 
 export const splitAddresses = (v: string): string[] => v.split(/[\s,]+/).filter((s) => s !== '');
-
-const isIpv6 = (v: string): boolean => /^[0-9a-f:.]+$/i.test(v) && v.includes(':');
 
 /** The DHCP section that serves the home network (interface lan). */
 export function homeDhcp(dhcp: readonly Section[]): Section | undefined {
@@ -81,7 +79,7 @@ export function validateDeviceDns(d: DeviceDns, routerIp: string): Partial<Recor
   // A DNS server may sit behind another routed subnet (for example a Pi-hole
   // on a homelab VLAN). Reachability is controlled by routing/firewall policy,
   // not by requiring the server to share the router's LAN prefix.
-  if (v6.some((ip) => !isIpv6(ip))) e.ipv6 = 'IPv6 addresses, separated by commas.';
+  if (v6.some((ip) => !isIpv6Address(ip))) e.ipv6 = 'IPv6 addresses, separated by commas.';
   return e;
 }
 
@@ -141,6 +139,8 @@ export function dnsServerRuleChanges(
   existing: Section | undefined,
 ): Change[] {
   const { section, label, zone } = rule;
+  // A custom rule can have the same section name. Leave it untouched.
+  if (existing !== undefined && !isDnsServerRule(existing, zone)) return [];
   const reach = [...new Set(servers)].filter((ip) => inAnySubnet(ip, others));
   if (reach.length === 0) return existing === undefined ? [] : [{ op: 'delete', config: 'firewall', section }];
   const values = {
@@ -158,4 +158,22 @@ export function dnsServerRuleChanges(
   const same =
     list(existing, 'dest_ip').join() === reach.join() && str(existing, 'src') === zone && str(existing, 'enabled') !== '0';
   return same ? [] : [{ op: 'set', config: 'firewall', section, values }];
+}
+
+function isDnsServerRule(rule: Section, zone: string): boolean {
+  const protocols = list(rule, 'proto');
+  return (
+    rule['.type'] === 'rule' &&
+    str(rule, 'src') === zone &&
+    str(rule, 'dest') === '*' &&
+    str(rule, 'dest_port') === '53' &&
+    str(rule, 'target') === 'ACCEPT' &&
+    protocols.length === 2 &&
+    protocols.includes('tcp') &&
+    protocols.includes('udp') &&
+    list(rule, 'dest_ip').length > 0 &&
+    ['src_ip', 'src_mac', 'src_port', 'ipset', 'mark', 'device', 'time', 'weekdays', 'start_time', 'stop_time'].every(
+      (k) => rule[k] === undefined,
+    )
+  );
 }

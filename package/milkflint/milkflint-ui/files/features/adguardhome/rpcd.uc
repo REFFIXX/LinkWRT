@@ -233,8 +233,8 @@ function api_key(make) {
 	if (key == '' && make) {
 		key = agh.random_token(32);
 		mkdir('/etc/milkflint', 0o700);
-		chmod('/etc/milkflint', 0o700);
-		agh.write_atomic(agh.KEY, `${key}\n`, 0o600);
+		if (!chmod('/etc/milkflint', 0o700) || length(key) != 32 || !agh.write_atomic(agh.KEY, `${key}\n`, 0o600))
+			return null;
 		unlink(agh.COOKIE);
 	}
 	return (key == '') ? null : key;

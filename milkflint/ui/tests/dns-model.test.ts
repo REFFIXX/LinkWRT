@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type DnsData, type DnsForm, plan, toChanges, validate } from '../src/features/dns/model.ts';
+import { activeDnsZones, customDnsZones, interceptOn, isDnsRedirect, readIntercepts } from '../src/features/dns/intercept.ts';
 import type { Change } from '../src/lib/api/uci.ts';
 import { section } from './uci-fixture.ts';
 
@@ -328,7 +329,7 @@ test('a DNS server on another network of the router gets one rule for port 53, a
   assert.deepEqual(added.values['dest_ip'], ['192.168.44.53']);
   assert.equal(added.values['src'], 'lan');
   assert.deepEqual(rule(own('192.168.1.9')), []);
-  const saved = section('rule', 'milkflint_lan_dnssrv', { src: 'lan', dest_ip: ['192.168.44.53'], enabled: '1' });
+  const saved = section('rule', 'milkflint_lan_dnssrv', added.values);
   assert.deepEqual(rule(own('192.168.44.53'), { serverRule: saved }), []);
   assert.deepEqual(
     rule(form(), { serverRule: saved }).map((c) => c.op),
@@ -361,4 +362,56 @@ test('more backups come after the first one, in their order, and go when the fie
   assert.notEqual(errorOf({ mode: 'static', backupMore: '1.1.1.1, dns.example' }), undefined);
   assert.notEqual(errorOf({ mode: 'encrypted', backupMore: '1.1.1.1' }), undefined);
   assert.notEqual(errorOf({ mode: 'static', backupMore: '1.1.1.1 1.1.1.2 1.1.1.3 1.1.1.4 1.1.1.5 1.1.1.6 1.1.1.7' }), undefined);
+});
+
+test('DNS interception covers active guest and WireGuard zones and ignores unrelated rules', () => {
+  const firewall = [
+    section('zone', 'home', { name: 'lan' }),
+    section('zone', 'guestNet', { name: 'guest' }),
+    section('zone', 'disabled', { name: 'guest2', enabled: '0' }),
+    section('zone', 'outside', { name: 'wan' }),
+    section('zone', 'incoming', { name: 'wg_in' }),
+  ];
+  assert.deepEqual(activeDnsZones(firewall), ['lan', 'guest', 'wg_in']);
+  const rule = (values: Record<string, string | string[]> = {}) =>
+    section('redirect', named('guest'), { src: 'guest', src_dport: '53', target: 'DNAT', proto: 'tcp udp', ...values });
+  assert.equal(isDnsRedirect(rule(), 'guest'), true);
+  assert.equal(isDnsRedirect(rule({ proto: ['tcp', 'udp'] }), 'guest'), true);
+  assert.equal(isDnsRedirect(rule(), 'lan'), false);
+  assert.equal(isDnsRedirect(rule({ src_dport: '5353' }), 'guest'), false);
+  assert.equal(isDnsRedirect(rule({ dest_ip: '192.0.2.1' }), 'guest'), false);
+  assert.equal(isDnsRedirect(rule({ proto: 'udp' }), 'guest'), false);
+});
+
+test('DNS settings leave conflicting firewall rules alone, even when the name matches', () => {
+  const values = { src: 'lan', src_dport: '53', target: 'DNAT', proto: 'tcp udp' };
+  const lan = section('redirect', named('lan'), values);
+  const guest = section('redirect', named('guest'), { ...values, src: 'guest', src_ip: ['192.0.2.1'], enabled: '0' });
+  assert.equal(interceptOn([lan]), true);
+  assert.equal(interceptOn([section('redirect', named('lan'), { ...values, enabled: '0' })]), false);
+  const intercepts = readIntercepts([lan, guest]);
+  assert.match(intercepts[1]?.conflict ?? '', /milkflint_dns_intercept_guest/);
+  const existing = data(form({ intercept: true }), { intercepts, interceptZones: ['lan', 'guest'] });
+  assert.deepEqual(redirects(toChanges(form({ intercept: true }), existing)), []);
+  assert.deepEqual(redirects(toChanges(form(), existing)), [{ op: 'delete', config: 'firewall', section: named('lan') }]);
+
+  const other = section('redirect', named('lan'), { ...values, dest_ip: ['192.0.2.1'] });
+  assert.equal(interceptOn([other]), false);
+  const conflict = data(form(), { intercepts: [...readIntercepts([other]), ...on('guest')] });
+  assert.deepEqual(redirects(toChanges(form({ domain: 'home' }), conflict)), []);
+  assert.deepEqual(redirects(toChanges(form({ intercept: true }), conflict)), []);
+});
+test('DNS interception respects the advertised servers on each firewall zone', () => {
+  const firewall = [section('zone', 'z', { name: 'vlan44', network: ['office'] })];
+  const network = [section('interface', 'office', { ipaddr: '192.168.44.1/24' })];
+  const pools = (dns: string) => [section('dhcp', 'office', { dhcp_option: ['6,' + dns] })];
+  assert.deepEqual(customDnsZones(firewall, pools('192.168.44.1'), network), []);
+  assert.deepEqual(customDnsZones(firewall, pools('192.168.44.5'), network), ['vlan44']);
+  assert.deepEqual(customDnsZones(firewall, [section('dhcp', 'office', { dns: ['fd12::53'] })], network), ['vlan44']);
+});
+
+test('one incompatible member excludes the entire zone', () => {
+  const firewall = [section('zone', 'z', { name: 'guest', network: ['guest', 'office'] })];
+  const dhcp = [section('dhcp', 'office', { dns: ['fd00::53'] })];
+  assert.deepEqual(customDnsZones(firewall, dhcp, []), ['guest']);
 });

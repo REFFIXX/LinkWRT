@@ -1,7 +1,7 @@
 // The DNS page's settings and the UCI changes that make them: what dnsmasq
 // and dnsproxy forward to, the devices' DNS server, and the redirects that
 // catch devices with their own DNS.
-import { type Ipv4Subnet, ipToInt } from '@/lib/api/network';
+import { type Ipv4Subnet, ipToInt, isIpv6Address } from '@/lib/api/network';
 import type { Change, Section } from '@/lib/api/uci';
 import {
   type DeviceDns,
@@ -11,7 +11,7 @@ import {
   splitAddresses,
   validateDeviceDns,
 } from './device-dns';
-import { addIntercept, type InterceptZone, interceptSection } from './intercept';
+import { addIntercept, canManageIntercepts, type InterceptRule, type InterceptZone, interceptSection } from './intercept';
 import { protoOf, type Proto, type ProviderId } from './providers';
 import {
   type BackupUse,
@@ -92,7 +92,7 @@ export interface DnsData {
   /** Whether dnsmasq has use_stale_cache now, so turning it off knows to take it out. */
   hasStaleCache: boolean;
   /** The intercept redirects there are (any zone's), and whether each is on. */
-  intercepts: { section: string; enabled: boolean }[];
+  intercepts: InterceptRule[];
   /** Where the switch catches devices: the home network and each guest network's zone. */
   interceptZones: InterceptZone[];
   /** Networks whose DHCP settings name their own DNS server: a redirect would catch its lookups. */
@@ -116,12 +116,11 @@ export const backupPick = (f: DnsForm): ServerPick | undefined =>
 
 export const backupUseOf = (pair: Pair): BackupUse => (pair === 'fallback' ? 'fallback' : 'parallel');
 
-const isIpv6 = (v: string): boolean => /^[0-9a-f:]+$/i.test(v) && v.includes(':');
 const splitList = (v: string): string[] => v.split(/[\s,]+/).filter((s) => s !== '');
 const isEncryptedUrl = (v: string): boolean => protoOf(v.trim()) !== undefined && !/\s/.test(v.trim());
 const isAddressList = (v: string): boolean => {
   const ips = splitList(v);
-  return ips.length > 0 && ips.every((ip) => ipToInt(ip) !== undefined || isIpv6(ip));
+  return ips.length > 0 && ips.every((ip) => ipToInt(ip) !== undefined || isIpv6Address(ip));
 };
 
 /** The servers after the second one. */
@@ -308,27 +307,30 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
     ),
   );
 
-  // one redirect per zone: the home network's and each guest network's; one that a person turned off
-  // under Port Forwards stays off, until the switch itself is turned on; none
-  // while devices use another server, whose own lookups it would catch too
-  const wanted = f.intercept && !f.devices.own ? data.interceptZones : [];
-  const turnedOn = !data.form.intercept || data.form.devices.own;
-  const ownDns = new Set(data.ownDnsZones.map(interceptSection));
-  for (const zone of wanted) {
-    const s = data.intercepts.find((x) => x.section === interceptSection(zone));
-    if (s === undefined) changes.push(addIntercept(zone));
-    else if (!s.enabled && turnedOn)
-      changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
-  }
-  // turned off, or its guest network is gone (preserve custom VLAN intercepts while intercept is on)
-  const keep = new Set(wanted.map(interceptSection));
-  for (const s of data.intercepts) {
-    const isCustomVlanIntercept = s.section.startsWith('milkflint_dns_intercept_vlan');
-    if (f.intercept && !f.devices.own && isCustomVlanIntercept && !ownDns.has(s.section)) {
-      if (!s.enabled && turnedOn) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
-      continue;
+  if (canManageIntercepts(data.interceptZones, data.intercepts)) {
+    // one redirect per zone: the home network's and each guest network's; one that a person turned off
+    // under Port Forwards stays off, until the switch itself is turned on; none
+    // while devices use another server, whose own lookups it would catch too
+    const wanted = f.intercept && !f.devices.own ? data.interceptZones : [];
+    const turnedOn = !data.form.intercept || data.form.devices.own;
+    const ownDns = new Set(data.ownDnsZones.map(interceptSection));
+    for (const zone of wanted) {
+      const s = data.intercepts.find((x) => x.section === interceptSection(zone));
+      if (s === undefined) changes.push(addIntercept(zone));
+      else if (!s.enabled && s.conflict === undefined && turnedOn)
+        changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
     }
-    if (!keep.has(s.section)) changes.push({ op: 'delete', config: 'firewall', section: s.section });
+    // turned off, or its guest network is gone (preserve custom VLAN intercepts while intercept is on)
+    const keep = new Set(wanted.map(interceptSection));
+    for (const s of data.intercepts) {
+      if (s.conflict !== undefined) continue;
+      const isCustomVlanIntercept = s.section.startsWith('milkflint_dns_intercept_vlan');
+      if (f.intercept && !f.devices.own && isCustomVlanIntercept && !ownDns.has(s.section)) {
+        if (!s.enabled && turnedOn) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
+        continue;
+      }
+      if (!keep.has(s.section)) changes.push({ op: 'delete', config: 'firewall', section: s.section });
+    }
   }
 
   const kept = new Set(f.records.flatMap((r) => (r.section === undefined ? [] : [r.section])));

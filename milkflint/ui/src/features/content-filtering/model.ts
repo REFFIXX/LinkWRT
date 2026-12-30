@@ -208,7 +208,7 @@ export const DEFAULT_GLOBAL_CONFIG: GlobalFilterConfig = {
   preset: 'off',
   adult: false,
   malware: true,
-  ads: true,
+  ads: false,
   safeSearch: false,
   safeSearchEngines: [],
   categories: [],
@@ -465,20 +465,23 @@ function parseSchedule(s: Section | undefined, fallback: AllowSchedule): AllowSc
 export function parseGlobalConfig(milkflint: readonly Section[]): GlobalFilterConfig {
   const s = milkflint.find((x) => x['.name'] === CF_SECTION && x['.type'] === CF_SECTION_TYPE);
   if (s === undefined) return { ...DEFAULT_GLOBAL_CONFIG, schedule: { ...DEFAULT_GLOBAL_CONFIG.schedule } };
+  const lists = new Set(list(s, 'list'));
+  // Older versions saved the ads switch separately from the list picker.
+  if (bool(s, 'ads')) lists.add('ads');
   const enabled = bool(s, 'enabled');
   return {
     enabled,
     preset: parsePreset(str(s, 'preset')),
     adult: bool(s, 'adult'),
     malware: bool(s, 'malware'),
-    ads: bool(s, 'ads'),
+    ads: lists.has('ads'),
     safeSearch: bool(s, 'safesearch'),
     safeSearchEngines: list(s, 'safesearch_engine'),
     categories: list(s, 'category'),
     services: list(s, 'service'),
     blockDomains: list(s, 'block_domain'),
     allowDomains: list(s, 'allow_domain'),
-    lists: list(s, 'list'),
+    lists: [...lists],
     schedule: parseSchedule(s, DEFAULT_GLOBAL_CONFIG.schedule),
     blockDot: bool(s, 'block_dot'),
     blockDoh: bool(s, 'block_doh'),
@@ -649,4 +652,9 @@ export function summarizeContentFilter(
     (global.enabled && global.blockDoh ? 1 : 0) +
     (global.enabled && global.blockPrivateRelay ? 1 : 0);
   return { activeProfiles, networkServicesCount, enforcementCount };
+}
+
+export function setBlocklist(cur: GlobalFilterConfig, id: string, on: boolean): GlobalFilterConfig {
+  const lists = on ? [...new Set([...cur.lists, id])] : cur.lists.filter((item) => item !== id);
+  return { ...cur, enabled: true, preset: 'custom', lists, ads: lists.includes('ads') };
 }

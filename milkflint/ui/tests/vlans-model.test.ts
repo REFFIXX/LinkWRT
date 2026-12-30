@@ -447,7 +447,9 @@ test('saveVlanChanges preserves AP mode DHCP addressing on Main Network and dete
 test('a VLAN with its own DNS server gets no redirect of port 53, and gets it back without that server', () => {
   const name = 'milkflint_dns_intercept_vlan44';
   const inputs = baseInputs();
-  inputs.firewall.push(section('redirect', 'milkflint_dns_intercept', { src: 'lan', src_dport: '53', target: 'DNAT' }));
+  inputs.firewall.push(
+    section('redirect', 'milkflint_dns_intercept', { src: 'lan', src_dport: '53', target: 'DNAT', proto: ['tcp', 'udp'] }),
+  );
   const draft = { ...newVlanDraft(parseVlanState(inputs)), label: 'Lab', vid: '44', ipaddr: '192.168.44.1' };
   const redirect = (d: typeof draft, state = parseVlanState(inputs)): string[] =>
     saveVlanChanges(d, state).flatMap((c) =>
@@ -473,8 +475,14 @@ test('a VLAN with its own DNS server gets no redirect of port 53, and gets it ba
     assert.ok(net !== undefined);
     return draftFromVlan(net, state);
   };
-  const caught = saved({}, [section('redirect', name, { src: 'vlan44', src_dport: '53', target: 'DNAT' })]);
+  const caught = saved({}, [
+    section('redirect', name, { src: 'vlan44', src_dport: '53', target: 'DNAT', proto: ['tcp', 'udp'] }),
+  ]);
   assert.deepEqual(redirect({ ...edit(caught), dnsServers: '192.168.8.53' }, caught), ['delete']);
+  const custom = saved({}, [
+    section('redirect', name, { src: 'vlan44', src_dport: '53', target: 'DNAT', proto: 'udp', dest_ip: '192.168.44.20' }),
+  ]);
+  assert.deepEqual(redirect({ ...edit(custom), dnsServers: '192.168.8.53' }, custom), []);
   const own = saved({ dhcp_option: ['6,192.168.8.53'] });
   assert.deepEqual(redirect({ ...edit(own), dnsServers: '' }, own), ['add']);
 });
@@ -501,7 +509,9 @@ test('the main network can use a DNS server on a VLAN, as on the DNS page', () =
     section('interface', 'vlan20', { proto: 'static', device: 'br-vlan20', ipaddr: '192.168.20.1', netmask: '255.255.255.0' }),
   );
   assert.deepEqual(saveMainDns(inputs), []);
-  inputs.firewall.push(section('redirect', 'milkflint_dns_intercept', { src: 'lan', src_dport: '53', target: 'DNAT' }));
+  inputs.firewall.push(
+    section('redirect', 'milkflint_dns_intercept', { src: 'lan', src_dport: '53', target: 'DNAT', proto: ['tcp', 'udp'] }),
+  );
   assert.deepEqual(saveMainDns(inputs, '192.168.20.53'), [
     'dhcp_option 6,192.168.20.53',
     'dns_service 0',
@@ -565,13 +575,7 @@ test('a DNS server on another network of the router gets one narrow firewall rul
     firewall: [
       ...inputs.firewall,
       section('zone', 'zone_vlan44', { name: 'vlan44', network: ['vlan44'], input: 'REJECT', forward: 'REJECT' }),
-      section('rule', 'milkflint_vlan_dnssrv_vlan44', {
-        src: 'vlan44',
-        dest: '*',
-        dest_ip: ['192.168.8.53'],
-        dest_port: '53',
-        target: 'ACCEPT',
-      }),
+      section('rule', 'milkflint_vlan_dnssrv_vlan44', added.values),
     ],
   });
   const net = saved.networks.find((n) => n.id === 'vlan44');

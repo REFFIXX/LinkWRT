@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { applyUnchecked, bool, type Change, getConfig, type Section, stage, str } from '@/lib/api/uci';
+import { applyUnchecked, type Change, getConfig, type Section, stage } from '@/lib/api/uci';
 import { withUndo } from '@/lib/undo';
 import { call, exec } from '@/lib/ubus';
 import { type Person, parsePeople } from '../device-control/model';
-import { addIntercept, isInterceptSection, isInterceptZone, type InterceptZone, interceptSection } from '../dns/intercept';
+import { activeDnsZones, customDnsZones, addIntercept, interceptRule, type InterceptZone } from '../dns/intercept';
 import { type GlobalFilterConfig, parseGlobalConfig, parseProfiles, type ProfileFilterConfig } from './model';
 
 const readySchema = z.object({
@@ -13,7 +13,15 @@ const readySchema = z.object({
   answered: z.boolean().optional(),
   intercept: z.boolean().optional(),
   /** the last time the router gave AdGuard Home the settings, and what it did not take: people's ids, 'network' */
-  sync: z.object({ synced_at: z.number(), refused: z.array(z.string()).optional() }).nullish(),
+  sync: z
+    .object({
+      request: z.string().optional(),
+      synced_at: z.number().nullish(),
+      refused: z.array(z.string()).optional(),
+      ok: z.boolean().optional(),
+      disabled_lists: z.number().optional(),
+    })
+    .nullish(),
   allowed_dns: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
 });
 
@@ -115,6 +123,7 @@ export interface ContentFilteringData {
     state: string | null;
     answered: boolean;
     intercept: boolean;
+    sync?: z.output<typeof readySchema>['sync'];
     /** The addresses that the router found for each allowed DNS server. */
     allowedDns: Record<string, string[]>;
   };
@@ -126,9 +135,11 @@ export interface ContentFilteringData {
 }
 
 export async function loadContentFiltering(): Promise<ContentFilteringData> {
-  const [milkflint, firewall, st, cat] = await Promise.all([
+  const [milkflint, firewall, dhcp, network, st, cat] = await Promise.all([
     getConfig('milkflint'),
     getConfig('firewall'),
+    getConfig('dhcp'),
+    getConfig('network'),
     call('milkflint.contentfilter', 'status', {}, statusSchema).catch(() => undefined),
     call('milkflint.contentfilter', 'catalog', {}, catalogSchema).catch(() => undefined),
   ]);
@@ -137,18 +148,10 @@ export async function loadContentFiltering(): Promise<ContentFilteringData> {
   const global = parseGlobalConfig(milkflint);
   const profiles = parseProfiles(milkflint);
 
-  // Determine which inside zones (incl. custom VLANs) do not yet have an active port-53 DNS intercept rule.
-  const interceptZones: InterceptZone[] = [];
-  for (const z of firewall) {
-    if (z['.type'] !== 'zone') continue;
-    const zname = str(z, 'name');
-    if (isInterceptZone(zname)) {
-      const secName = interceptSection(zname);
-      const sec = firewall.find((r) => r['.name'] === secName && r['.type'] === 'redirect');
-      const enabled = sec !== undefined && bool(sec, 'enabled', true);
-      if (!enabled) interceptZones.push(zname);
-    }
-  }
+  const custom = customDnsZones(firewall, dhcp, network);
+  const interceptZones = activeDnsZones(firewall).filter(
+    (zone) => !custom.includes(zone) && interceptRule(firewall, zone)?.enabled !== true,
+  );
 
   return {
     global,
@@ -160,7 +163,8 @@ export async function loadContentFiltering(): Promise<ContentFilteringData> {
       enabled: st?.ready?.enabled ?? false,
       state: st?.ready?.state ?? null,
       answered: st?.ready?.answered ?? false,
-      intercept: st?.ready?.intercept ?? interceptZones.length === 0,
+      intercept: (st?.ready?.intercept ?? true) && interceptZones.length === 0,
+      sync: st?.ready?.sync,
       allowedDns: st?.ready?.allowed_dns ?? {},
     },
     statsToday: st?.stats_today ?? null,
@@ -183,26 +187,43 @@ export async function saveChangesAndSync(changes: Change[], who: string): Promis
     await stage(changes);
     await applyUnchecked();
   }
-  const { at } = await call('milkflint.contentfilter', 'sync', {}, z.object({ at: z.number() }));
+  const { ok, request, at } = await call(
+    'milkflint.contentfilter',
+    'sync',
+    {},
+    z.object({
+      ok: z.boolean().optional(),
+      request: z.string().optional(),
+      at: z.number(),
+    }),
+  );
+  if (ok === false) return 'waiting';
   for (let i = 0; i < SYNC_SECONDS; i++) {
     const { ready } = await call('milkflint.contentfilter', 'status', {}, statusSchema);
     if (ready?.enabled !== true) break;
     const { sync } = ready;
-    if (sync && sync.synced_at >= at) return sync.refused?.includes(who) === true ? 'refused' : 'taken';
+    if (sync !== undefined && sync !== null && (request !== undefined ? sync.request === request : (sync.synced_at ?? 0) >= at)) {
+      if (sync.refused?.includes(who) === true || sync.refused?.includes('network') === true) return 'refused';
+      if (sync.ok === false && (sync.refused?.length ?? 0) === 0) return 'waiting';
+      return 'taken';
+    }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   return 'waiting';
 }
 
 export async function enableDnsIntercept(zones: readonly InterceptZone[]): Promise<void> {
-  const firewall = await getConfig('firewall');
+  const [firewall, dhcp, network] = await Promise.all([getConfig('firewall'), getConfig('dhcp'), getConfig('network')]);
+  const custom = customDnsZones(firewall, dhcp, network);
   const changes: Change[] = [];
+  const active = activeDnsZones(firewall);
   for (const z of zones) {
-    const secName = interceptSection(z);
-    if (!isInterceptSection(secName)) continue;
-    const existing = firewall.find((r) => r['.name'] === secName);
+    if (!active.includes(z) || custom.includes(z)) continue;
+    const existing = interceptRule(firewall, z);
     if (existing !== undefined) {
-      changes.push({ op: 'set', config: 'firewall', section: secName, values: { enabled: '1' } });
+      if (existing.conflict !== undefined) throw new Error(existing.conflict);
+      if (existing.enabled) continue;
+      changes.push({ op: 'set', config: 'firewall', section: existing.section, values: { enabled: '1' } });
     } else {
       changes.push(addIntercept(z));
     }
@@ -254,7 +275,7 @@ export async function fetchBlockedLog(params?: {
     },
     queryLogSchema,
   );
-  if (parsed.items === undefined) return [];
+  if (parsed.ok === false || parsed.items === undefined) throw new Error('No query log');
   return parsed.items.map((x) => ({
     time: x.time,
     domain: x.domain,

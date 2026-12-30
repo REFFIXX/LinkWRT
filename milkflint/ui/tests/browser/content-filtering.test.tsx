@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import type * as Api from '@/features/content-filtering/api';
+import * as Api from '@/features/content-filtering/api';
 import { DEFAULT_GLOBAL_CONFIG, defaultProfileConfig } from '@/features/content-filtering/model';
 import { ContentFilteringPage } from '@/features/content-filtering/page';
 
@@ -194,4 +194,36 @@ test('a save says that it is in use only when AdGuard Home took it', async () =>
   await dismiss();
   await saveProfile('waiting');
   await expect.element(screen.getByText('AdGuard Home has not answered.')).toBeVisible();
+});
+
+test('explain when a selected subscription is disabled outside LinkWRT', async () => {
+  vi.mocked(Api.loadContentFiltering).mockResolvedValueOnce({
+    ...baseData,
+    ready: { ...baseData.ready, sync: { ok: true, disabled_lists: 1 } },
+  });
+  const screen = await render(
+    <TooltipProvider>
+      <ContentFilteringPage />
+    </TooltipProvider>,
+  );
+  await expect.element(screen.getByText(/Some selected lists are disabled/)).toBeVisible();
+});
+
+test('a failed log refresh keeps the last results and explains why they may be stale', async () => {
+  const screen = await render(
+    <TooltipProvider>
+      <ContentFilteringPage />
+    </TooltipProvider>,
+  );
+  await screen.getByRole('tab', { name: 'Blocked Activity' }).click();
+  const entry = screen.getByRole('cell', { name: 'tiktok.com' });
+  await expect.element(entry).toBeVisible();
+  apiMocks.fetchBlockedLog.mockRejectedValueOnce(new Error('offline'));
+  const refresh = screen.getByRole('button', { name: 'Refresh log' });
+  await refresh.click();
+  const warning = screen.getByText(/Could not refresh the log/);
+  await expect.element(warning).toBeVisible();
+  await expect.element(entry).toBeVisible();
+  await refresh.click();
+  await expect.element(warning).not.toBeInTheDocument();
 });

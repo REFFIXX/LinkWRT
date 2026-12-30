@@ -126,7 +126,7 @@ function zone_devices() {
 	});
 	const caught = [];
 	c.foreach('firewall', 'redirect', (r) => {
-		if (!match(r['.name'], /^milkflint_dns_intercept(_[A-Za-z0-9_]+)?$/s) || r.enabled == '0')
+		if (!cf.dns_intercept(r))
 			return;
 		for (let d in devices[r.src] ?? [])
 			if (!(d in caught))
@@ -448,13 +448,14 @@ function devctl_clients(w, list, theirs, cf_parsed) {
 
 function vpn_sync() {
 	const started = time();
+	const request = readfile('/var/run/milkflint/contentfilter-request') ?? '';
 	const w = vpn_wanted();
 	const cf_parsed = cf.read_config(cursor());
 	cf_cfg = cf_parsed.global;
 	// Device control's clients first: they let go of what the VPN's client takes
 	const have = agh.api('GET', '/control/clients', null, API_S);
 	let dc_res = null;
-	if (type(have) == 'object') {
+	if (type(have?.clients) == 'array') {
 		const theirs = {};
 		for (let cl in have.clients ?? [])
 			if (!agh.own_client(cl.name))
@@ -464,20 +465,28 @@ function vpn_sync() {
 		cf_ips = dc_res.enforced_ips ?? [];
 		state.devctl = { people: dc_res.people, skipped: dc_res.skipped };
 	}
-	const want_hash = sprintf('%J', { g: cf_parsed.global, p: cf_parsed.profiles, ips: dc_res?.person_ips ?? {} });
-	if (cf_hash != want_hash) {
-		const r = cf.sync_global_and_lists(agh, cf_parsed.global, cf_parsed.profiles, dc_res?.person_ips ?? {}, API_S);
-		if (r.ok) {
-			cf_hash = want_hash;
+	// A failed client lookup doesn't mean that a profile lost all its devices.
+	// Keep the previous rules until we have a fresh list of addresses.
+	if (dc_res != null) {
+		const ips = dc_res.person_ips;
+		const want_hash = sprintf('%J', { g: cf_parsed.global, p: cf_parsed.profiles, ips, request });
+		if (cf_hash != want_hash) {
+			const r = cf.sync_global_and_lists(agh, cf_cfg, cf_parsed.profiles, ips, API_S);
 			state.contentfilter = {
-				enabled: cf_parsed.global.enabled,
+				enabled: cf_cfg.enabled,
+				ok: r.ok && !length(dc_res.refused ?? []),
 				active_lists: r.active_lists,
-				managed_rules: r.managed_rules,
-				// what AdGuard Home did not take: people's ids, and 'network'
-				refused: [ ...(dc_res?.refused ?? keys(cf_parsed.profiles)), ...(r.refused ? [ 'network' ] : []) ],
-				synced_at: started
+				disabled_lists: r.disabled_lists ?? 0,
+				managed_rules: r.managed_rules ?? 0,
+				refused: [ ...(dc_res.refused ?? []), ...(r.ok ? [] : [ 'network' ]) ],
+				request, synced_at: started
 			};
+			cf_hash = r.ok && !length(dc_res.refused ?? []) ? want_hash : null;
 		}
+	}
+	else {
+		cf_hash = null;
+		state.contentfilter = { enabled: cf_cfg.enabled, ok: false, request, synced_at: started, refused: [ ...keys(cf_parsed.profiles), 'network' ] };
 	}
 	if (vpn_clients(w)) {
 		state.vpn = w;

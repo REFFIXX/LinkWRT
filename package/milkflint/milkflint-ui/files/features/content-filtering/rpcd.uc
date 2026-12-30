@@ -28,7 +28,7 @@ function adguard_readiness() {
 	let lan_intercept = false;
 	const active_intercepts = {};
 	c.foreach('firewall', 'redirect', (r) => {
-		if (r.enabled != '0' && match(r['.name'], /^milkflint_dns_intercept(_[A-Za-z0-9_]+)?$/s)) {
+		if (cf.dns_intercept(r)) {
 			if (r['.name'] == 'milkflint_dns_intercept')
 				lan_intercept = true;
 			if (r.src)
@@ -44,9 +44,9 @@ function adguard_readiness() {
 		});
 		c.foreach('firewall', 'zone', (z) => {
 			const zn = z.name;
-			if (!zn || z.enabled == '0')
+			if (!zn || !((z.enabled ?? '1') in [ '1', 'true', 'on', 'yes', 'enabled' ]))
 				return;
-			let inside = match(zn, /^(guest[0-9]*|vlan[0-9]{1,4})$/is) != null;
+			let inside = zn == 'wg_in' || match(zn, /^(guest[0-9]*|vlan[0-9]{1,4})$/is) != null;
 			if (!inside) {
 				for (let n in cf.as_list(z.network)) {
 					if (vlan_nets[n] || match(n, /^(guest[0-9]*|vlan[0-9]{1,4})$/is)) {
@@ -273,13 +273,13 @@ const methods = {
 
 			const readiness = adguard_readiness();
 			if (!readiness.enabled || readiness.state != 'active')
-				return { ok: true, items: [], note: 'AdGuard Home is not active.' };
+				return { ok: false, error: 'AdGuard Home is not active.' };
 
 			const people = person_ip_map(cursor());
 			const filter_ips = mac ? agh.addresses_of([ mac ]) : pid ? (people.by_person[pid] ?? []) : null;
 			const raw = agh.api('GET', '/control/querylog?limit=250&response_status=filtered', null, API_S);
 			if (type(raw?.data) != 'array')
-				return { ok: true, items: [] };
+				return { ok: false, error: 'AdGuard Home did not return a query log.' };
 
 			const items = [];
 			for (let e in raw.data) {
@@ -361,16 +361,21 @@ const methods = {
 			const r = agh.api('POST', '/control/filtering/refresh', { whitelist: false }, 8);
 			if (r == null)
 				return { ok: false, error: 'Filter list refresh did not complete in time.' };
+			signal_monitor();
 			return { ok: true, updated: r.updated ?? 0 };
 		}
 	},
 
-	// `at`: a sync in status's ready.sync from then on has what is saved now
+	// Match a save to a specific monitor pass, even if two saves occur in the same second.
 	sync: {
 		call: function() {
 			const at = time();
+			const request = trim(readfile('/proc/sys/kernel/random/uuid') ?? '');
+			mkdir('/var/run/milkflint', 0o700);
+			if (!request || writefile('/var/run/milkflint/contentfilter-request', request) != length(request))
+				return { ok: false, at };
 			signal_monitor();
-			return { ok: true, at };
+			return { ok: true, at, request };
 		}
 	}
 };

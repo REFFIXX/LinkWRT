@@ -47,19 +47,18 @@ import { href } from '@/lib/router';
 import { type AdGuardStatus, getAdGuardStatus } from '../adguardhome/api';
 import { Segmented } from '../firewall/parts';
 import { Answer, AnswerCell, ChoiceCards, Figure, GoLink } from '@/components/page-kit';
-import { SERVER } from '../remote-access/sections';
 import { explain } from '@/components/explain';
 import { MoreSettings } from '@/components/more-settings';
-import { type GuestId, isGuestNetwork } from '../wifi-guest/guest';
 import { dnsAnswer, moreSummary, outsideNote } from './answer';
 import { getDnsStatus } from './api';
 import { CacheCard } from './cache-card';
-import { homeDhcp, LAN_SERVER_RULE, loops, readDeviceDns, routerFirst, splitAddresses, usesOwnDns } from './device-dns';
+import { homeDhcp, LAN_SERVER_RULE, loops, readDeviceDns, routerFirst, splitAddresses } from './device-dns';
 import {
   INTERCEPT,
-  type InterceptZone,
-  isInterceptSection,
-  isInterceptZone,
+  activeDnsZones,
+  canManageIntercepts,
+  customDnsZones,
+  readIntercepts,
   interceptOn,
   interceptPlace,
   interceptSection,
@@ -184,28 +183,8 @@ async function loadDns(): Promise<DnsData> {
   const cache = proxy.find((s) => s['.name'] === 'cache');
   const cacheRr = cacheRrTypes(list(dnsmasq, 'cache_rr'));
   const stale = str(dnsmasq, 'use_stale_cache');
-  const ownDnsZones = firewall.flatMap((s): InterceptZone[] => {
-    const zone = str(s, 'name');
-    if (s['.type'] !== 'zone' || zone === 'lan' || !isInterceptZone(zone)) return [];
-    const pool = dhcp.find((d) => d['.type'] === 'dhcp' && str(d, 'interface') === zone);
-    const iface = network.find((n) => n['.name'] === zone);
-    return usesOwnDns(pool, str(iface, 'ipaddr')?.split('/')[0]) ? [zone] : [];
-  });
-  const zones: InterceptZone[] = [
-    'lan',
-    ...firewall.flatMap((s): GuestId[] => {
-      const name = str(s, 'name');
-      return s['.type'] === 'zone' && isGuestNetwork(name) ? [name] : [];
-    }),
-    ...firewall.flatMap((s): InterceptZone[] => {
-      const name = str(s, 'name');
-      return s['.type'] === 'zone' && name !== undefined && /^vlan\d{1,4}$/.test(name) ? [name as `vlan${number}`] : [];
-    }),
-    // Remote access's zone while it's on (off, the page turns its redirect off with the rest)
-    ...firewall.flatMap((s): (typeof SERVER)[] =>
-      s['.type'] === 'zone' && str(s, 'name') === SERVER && bool(s, 'enabled', true) ? [SERVER] : [],
-    ),
-  ];
+  const ownDnsZones: DnsData['ownDnsZones'] = customDnsZones(firewall, dhcp, network).filter((zone) => zone !== 'lan');
+  const zones = activeDnsZones(firewall);
   return {
     form: {
       mode: mode === 'static' || mode === 'encrypted' ? mode : 'auto',
@@ -241,9 +220,7 @@ async function loadDns(): Promise<DnsData> {
     hasMilkflintDns: rf !== undefined,
     hasProxyCache: cache !== undefined,
     hasStaleCache: stale !== undefined,
-    intercepts: firewall
-      .filter((s) => s['.type'] === 'redirect' && isInterceptSection(s['.name']))
-      .map((s) => ({ section: s['.name'], enabled: bool(s, 'enabled', true) })),
+    intercepts: readIntercepts(firewall),
     interceptZones: zones.filter((zone) => !ownDnsZones.includes(zone)),
     ownDnsZones,
     proxyInstalled: proxy.some((s) => s['.name'] === 'global'),
@@ -407,7 +384,9 @@ export function DnsPage(): ReactElement {
   const uncovered = catching && data.interceptZones.some((z) => !data.intercepts.some((x) => x.section === interceptSection(z)));
   // turned off by a person under Port Forwards: their choice, so it is said and left alone
   const leftOut = catching
-    ? data.interceptZones.filter((z) => data.intercepts.some((x) => x.section === interceptSection(z) && !x.enabled))
+    ? data.interceptZones.filter((z) =>
+        data.intercepts.some((x) => x.section === interceptSection(z) && !x.enabled && x.conflict === undefined),
+      )
     : [];
   const dirty = (edit !== undefined && JSON.stringify(edit) !== JSON.stringify(data?.form)) || uncovered;
 
@@ -876,7 +855,7 @@ export function DnsPage(): ReactElement {
                         <Switch
                           id="dns-intercept"
                           checked={form.intercept && !form.devices.own}
-                          disabled={form.devices.own}
+                          disabled={form.devices.own || !canManageIntercepts(data.interceptZones, data.intercepts)}
                           onCheckedChange={(v) => {
                             set('intercept', v);
                           }}
@@ -885,6 +864,13 @@ export function DnsPage(): ReactElement {
                           <p className="text-xs text-muted-foreground">
                             Off while devices use another DNS server, because it would catch that server’s lookups too.
                           </p>
+                        )}
+                        {data.intercepts.map((rule) =>
+                          rule.conflict === undefined ? null : (
+                            <p key={rule.section} role="alert" className="text-xs text-warning">
+                              {rule.conflict}
+                            </p>
+                          ),
                         )}
                         {uncovered && (
                           <p className="text-xs text-muted-foreground">Not on every network yet. Save to add it there.</p>

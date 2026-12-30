@@ -5,10 +5,13 @@ import { test } from 'node:test';
 import {
   type DeviceDns,
   deviceDnsChanges,
+  dnsServerRuleChanges,
+  LAN_SERVER_RULE,
   homeDhcp,
   loops,
   readDeviceDns,
   routerFirst,
+  usesOwnDns,
   validateDeviceDns,
 } from '../src/features/dns/device-dns.ts';
 import type { Section } from '../src/lib/api/uci.ts';
@@ -123,4 +126,43 @@ test('a loop: the router’s plain DNS server is the devices’ server', () => {
   assert.ok(loops(own('192.168.1.53'), ['192.168.1.53#53']));
   assert.ok(!loops(own('192.168.1.53'), ['9.9.9.9']));
   assert.ok(!loops(router, ['192.168.1.53']));
+});
+
+test('only change the generated rule for reaching a DNS server on another network', () => {
+  const rule = { section: LAN_SERVER_RULE, label: 'Home network', zone: 'lan' };
+  const networks = [{ name: 'guest', address: '10.0.0.1', mask: 24 }];
+  const managed = {
+    '.name': LAN_SERVER_RULE,
+    '.type': 'rule',
+    src: 'lan',
+    dest: '*',
+    dest_ip: ['10.0.0.53'],
+    dest_port: '53',
+    proto: 'tcp udp',
+    family: 'ipv4',
+    target: 'ACCEPT',
+  };
+  const servers = ['10.0.0.52'];
+  assert.equal(dnsServerRuleChanges(rule, servers, networks, managed)[0]?.op, 'set');
+  assert.equal(dnsServerRuleChanges(rule, [], networks, managed)[0]?.op, 'delete');
+  const custom: Section[] = [
+    { ...managed, '.type': 'redirect' },
+    { ...managed, target: 'REJECT' },
+    { ...managed, src: 'guest' },
+    { ...managed, src_ip: '192.168.1.25' },
+    { ...managed, dest_port: '123' },
+    { ...managed, proto: 'udp' },
+  ];
+  for (const other of custom) {
+    assert.deepEqual(dnsServerRuleChanges(rule, servers, networks, other), []);
+    assert.deepEqual(dnsServerRuleChanges(rule, [], networks, other), []);
+  }
+});
+
+test('an IPv6-only announcement counts as custom DNS on an active pool', () => {
+  assert.equal(usesOwnDns(lan({ dns: ['fd00::53'] }), '192.168.1.1'), true);
+  assert.equal(usesOwnDns(lan({ dns: ['fd00::53'], ignore: '1' }), '192.168.1.1'), false);
+  for (const bad of ['1::2::3', 'fd00::1/64', ':::', '1:2:3']) {
+    assert.ok(validateDeviceDns(own('', bad), '192.168.1.1').ipv6 !== undefined);
+  }
 });

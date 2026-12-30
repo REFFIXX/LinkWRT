@@ -18,7 +18,7 @@
 // account of its own (API_USER), whose password only root can read (KEY).
 'use strict';
 
-import { readfile, writefile, rename, open, access, mkdir, unlink, stat, popen } from 'fs';
+import { readfile, writefile, rename, chmod, open, access, mkdir, unlink, stat, popen } from 'fs';
 import * as socket from 'socket';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
@@ -90,16 +90,12 @@ export function write_atomic(path, data, mode) {
 	const f = open(tmp, 'w', mode ?? 0o600);
 	if (!f)
 		return false;
-	// a full disk: half a file must not replace the old one
-	const all = f.write(data) == length(data);
-	if (f.close() != true || !all) {
-		unlink(tmp);
-		return false;
-	}
-	// on the flash before the name: a power cut must not leave an empty file
-	if (match(path, /^\/(etc|srv)\//))
-		system([ 'fsync', tmp ]);
-	return rename(tmp, path);
+	const written = f.write(data);
+	if (f.close() && written === length(data) && chmod(tmp, mode ?? 0o600) &&
+	    (!match(path, /^\/(etc|srv)\//) || system([ 'fsync', tmp ]) == 0) && rename(tmp, path))
+		return true;
+	unlink(tmp);
+	return false;
 };
 
 export function random_token(n) {
