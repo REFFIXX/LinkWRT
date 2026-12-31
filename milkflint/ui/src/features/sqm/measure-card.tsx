@@ -1,7 +1,7 @@
 // Smart Queue sets itself up: the router measures the line, and the page
 // fills in the limits. The person looks at them and saves.
 import { GaugeIcon } from 'lucide-react';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { CardHeading, InfoRow } from '@/components/card-heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,34 +13,42 @@ const POLL_MS = 1500;
 /** a run takes about 25 seconds; after this it is not coming */
 const GIVE_UP_MS = 75_000;
 
-export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (down: string, up: string) => void }): ReactElement {
+const busy = (m: Measured): boolean => m.phase === 'down' || m.phase === 'up';
+
+export function MeasureCard({
+  disabled,
+  stopped = false,
+  onUse,
+  onRunning,
+}: {
+  disabled: boolean;
+  /** Smart Queue doesn't run as saved: a measurement may be why */
+  stopped?: boolean;
+  onUse: (down: string, up: string) => void;
+  /** a measurement starts, and ends: Smart Queue is off in between */
+  onRunning?: (running: boolean) => void;
+}): ReactElement {
   const [running, setRunning] = useState(false);
   const [now, setNow] = useState<Measured>();
   const [failed, setFailed] = useState<string>();
   const [used, setUsed] = useState(false);
   const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
-  const measure = async (): Promise<void> => {
+  /** shows a run until it ends; start begins one, and gives when the last one was */
+  const follow = async (start?: () => Promise<number>): Promise<void> => {
     setRunning(true);
+    onRunning?.(true);
     setFailed(undefined);
     setNow(undefined);
     setUsed(false);
     try {
-      const before = (await getMeasured())?.at ?? 0;
-      await startMeasure();
+      const before = (await start?.()) ?? 0;
       const end = Date.now() + GIVE_UP_MS;
       for (;;) {
         await new Promise((r) => setTimeout(r, POLL_MS));
         if (!alive.current) return;
         // the line is full: one lost answer is nothing
         const m = await getMeasured().catch(() => undefined);
-        if (m !== undefined && m !== null && (m.at > before || m.phase === 'down' || m.phase === 'up')) {
+        if (m !== undefined && m !== null && (m.at > before || busy(m))) {
           setNow(m);
           if (m.phase === 'failed') throw new Error(measureError(m.error));
           if (m.phase === 'done') return;
@@ -51,8 +59,27 @@ export function MeasureCard({ disabled, onUse }: { disabled: boolean; onUse: (do
       setFailed(errorMessage(err));
     } finally {
       setRunning(false);
+      onRunning?.(false);
     }
   };
+  const measure = (): Promise<void> =>
+    follow(async () => {
+      const before = (await getMeasured())?.at ?? 0;
+      await startMeasure();
+      return before;
+    });
+
+  // a run that this page did not start: before a reload, or from another tab
+  const resume = useEffectEvent((m: Measured | null) => {
+    if (alive.current && !running && m !== null && busy(m)) void follow();
+  });
+  useEffect(() => {
+    alive.current = true;
+    getMeasured().then(resume, () => undefined);
+    return () => {
+      alive.current = false;
+    };
+  }, [stopped]);
 
   const done = now?.phase === 'done' && now.down !== undefined && now.up !== undefined ? now : undefined;
   return (

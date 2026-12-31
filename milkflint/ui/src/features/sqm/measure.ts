@@ -51,5 +51,7 @@ export function advice(m: Measured): string {
 export function measureError(code: string | undefined): string {
   return code === 'offline'
     ? 'The router has no internet connection now.'
-    : 'The router could not reach the speed test. Try again in a minute.';
+    : code === 'refused'
+      ? 'The speed test service refuses this router for now. Try again later.'
+      : 'The router could not reach the speed test. Try again in a minute.';
 }

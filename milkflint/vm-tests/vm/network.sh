@@ -47,7 +47,14 @@ ln -sf /tmp/isp/big /www/vm-big
 printf '#!/bin/sh\n{ echo "== $HTTP_TITLE"; cat; echo; } >>/tmp/isp/messages\nprintf "Content-Type: text/plain\\r\\n\\r\\nok"\n' >/tmp/isp/cgi-bin/ntfy
 touch /tmp/isp/messages
 # a speed test (sqm.sh)
-printf '#!/bin/sh\nprintf "Content-Type: application/octet-stream\\r\\n\\r\\n"\ncat /tmp/isp/big\n' >/tmp/isp/cgi-bin/__down
+# it refuses the queries that match the pattern in /tmp/isp/refuse, as a speed test service does after a few tests
+cat >/tmp/isp/cgi-bin/__down <<'X'
+#!/bin/sh
+refuse=$(cat /tmp/isp/refuse 2>/dev/null || echo none)
+case "$QUERY_STRING" in $refuse) printf 'Status: 429 Too Many Requests\r\nContent-Type: text/plain\r\n\r\n'; exit ;; esac
+printf 'Content-Type: application/octet-stream\r\n\r\n'
+cat /tmp/isp/big
+X
 printf '#!/bin/sh\ncat >/dev/null\nprintf "Content-Type: text/plain\\r\\n\\r\\nok"\n' >/tmp/isp/cgi-bin/__up
 chmod 755 /tmp/isp/cgi-bin /tmp/isp/cgi-bin/*
 chmod 644 /tmp/isp/big

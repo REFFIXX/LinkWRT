@@ -35,6 +35,8 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 1' INT TERM
+# before Smart Queue is off: an open page asks why it is
+say down
 if tc qdisc show | grep -q 'qdisc cake'; then
 	shaped=1
 	/etc/init.d/sqm stop >/dev/null 2>&1
@@ -44,21 +46,35 @@ fi
 # the middle round trip of some pings, in ms; nothing if none came back
 delay() { ping -c "$1" -w "$1" "$PING" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | sort -n | sed -n "$((($1 + 1) / 2))p"; }
 hundredths() { local s; read -r s _ </proc/uptime; echo "${s%.*}${s#*.}"; }
+# For some time after a few tests Cloudflare refuses (429) large downloads, but not small ones.
+SMALL='bytes=5000000&n=[1-3]'
 stream() {
-	local end=$(($(hundredths) + (RAMP + SECONDS_EACH + 1) * 100))
+	local end=$(($(hundredths) + (RAMP + SECONDS_EACH + 1) * 100)) get='bytes=50000000' said
 	while [ "$(hundredths)" -lt $end ]; do
 		if [ "$1" = down ]; then
-			curl -sf -m $((RAMP + SECONDS_EACH + 1)) -o /dev/null "$URL/__down?bytes=50000000"
+			said=$(curl -sf --fail-early -m $((RAMP + SECONDS_EACH + 1)) -o /dev/null -w '%{http_code} ' "$URL/__down?$get")
 		else
-			dd if=/dev/zero bs=64k count=400 2>/dev/null |
-				curl -sf -m $((RAMP + SECONDS_EACH + 1)) -o /dev/null -X POST -H 'Content-Type: application/octet-stream' -T - "$URL/__up"
-		fi || sleep 1
+			said=$(dd if=/dev/zero bs=64k count=400 2>/dev/null |
+				curl -sf -m $((RAMP + SECONDS_EACH + 1)) -o /dev/null -w '%{http_code} ' -X POST -H 'Content-Type: application/octet-stream' -T - "$URL/__up")
+		fi && continue
+		case "$said" in
+		*429*)
+			if [ "$1" = down ] && [ "$get" != "$SMALL" ]; then
+				get=$SMALL
+				continue
+			fi
+			echo "$1" >>$OUT.refused
+			return
+			;;
+		esac
+		sleep 1
 	done
 }
 # WAY COUNTER: sets rate (kbit/s) and busy (ms)
 fill() {
-	local i=0 a b t u
+	local i=0 a b t u refused
 	pids=
+	: >$OUT.refused
 	while [ $i -lt $STREAMS ]; do
 		stream "$1" 9>&- &
 		pids="$pids $!"
@@ -73,13 +89,16 @@ fill() {
 		sleep 1
 		b=$(cat "/sys/class/net/$dev/statistics/$2"); u=$(hundredths)
 	done
+	# before the wait: a refusal after the count does not change it
+	refused=$(wc -l <$OUT.refused)
 	wait $pids
 	pids=
+	# half of the streams refused: the others may not fill the line
+	[ $((refused * 2)) -lt $STREAMS ] || fail refused
 	# bytes in hundredths of a second: *8*100/1000 is kbit/s
 	rate=$(((b - a) * 8 / (u - t) / 10))
 }
 
-say down
 idle=$(delay 3)
 fill down rx_bytes
 down=$rate down_ms=$busy
