@@ -65,6 +65,8 @@ CONFIG_TARGET_ROOTFS_PARTSIZE=768
 CONFIG_PACKAGE_kmod-mac80211-hwsim=y
 # virtual cables to a client and to an internet provider that are inside the VM
 CONFIG_PACKAGE_kmod-veth=y
+# in the router's device profile, and so not in its diffconfig
+CONFIG_PACKAGE_bridger=y
 """
 
 PACKAGE = re.compile(r"^CONFIG_PACKAGE_([^=\s]+)=y$", re.M)

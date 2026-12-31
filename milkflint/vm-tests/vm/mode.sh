@@ -6,7 +6,9 @@ rpc milkflint.mode switch '{"mode":"ap","proto":"static","ipaddr":"192.168.1.1",
 want "it is an access point" 'switched ap' 180
 want "that gives no addresses" '[ "$(uci -q get dhcp.lan.ignore)" = 1 ]' 10
 want "that looks for the devices of the main router" '[ "$(rpc milkflint.devices names @.ap)" = true ] && [ -s /tmp/milkflint/lan-names.json ]' 60
-never "without Smart Queue" 'tc qdisc show | grep -q "^qdisc cake"'
+# the guests' own limit stays: only the queue of the internet line goes
+never "without Smart Queue" 'tc qdisc show | grep "^qdisc cake" | grep -qv br-guest'
+want "with the limit of the guests" 'tc qdisc show dev br-guest root | grep -q "^qdisc cake"' 60
 want "without banIP" '! enabled banip && ! nft list table inet banIP' 60
 rpc milkflint.mode switch '{"mode":"router"}' @
 want "it is a router again" 'switched router' 120
