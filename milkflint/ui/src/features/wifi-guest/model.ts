@@ -300,7 +300,7 @@ function credsErrors(c: Creds, at: string, e: Errors): void {
  * What's wrong with a network's settings, by field id (`<id>-ssid`,
  * `<id>-radio0-key`…). `others` are the other networks, as they'll be.
  */
-export function validate(f: NetForm, net: NetData, d: GuestData, others: readonly NetForm[]): Errors {
+export function validate(f: NetForm, net: NetData, d: GuestData, others: readonly NetForm[], onAp = false): Errors {
   const e: Errors = {};
   const id = f.id;
   if (new TextEncoder().encode(f.label).length > 32) e[`${id}-label`] = 'Use up to 32 characters.';
@@ -308,7 +308,8 @@ export function validate(f: NetForm, net: NetData, d: GuestData, others: readonl
   else for (const { radio, creds } of bandCreds(f, d.radios)) credsErrors(creds, `${id}-${radio.name}`, e);
   // while it's off, having no band doesn't stop a save
   if (f.enabled && !Object.values(f.bands).some(Boolean)) e[`${id}-bands`] = 'Pick at least one band.';
-  if (!net.addressFixed) {
+  // an access point gives it no address
+  if (!onAp && !net.addressFixed) {
     const ip = ipToInt(f.ipaddr);
     const first = ip === undefined ? 0 : Math.floor(ip / 16777216);
     const second = ip === undefined ? 0 : Math.floor(ip / 65536) % 256;
@@ -325,7 +326,9 @@ export function validate(f: NetForm, net: NetData, d: GuestData, others: readonl
       e[`${id}-ip`] = `That’s the range of another network on the router (${clash.name}). Pick another.`;
     else if (sibling !== undefined) e[`${id}-ip`] = `${labelOf(sibling)} uses that range. Pick another.`;
   }
-  if (!speedOk(f.downMbit) || !speedOk(f.upMbit)) e[`${id}-speed`] = 'Use 0.5 to 10,000 Mbit/s, or leave it empty for no limit.';
+  // the access point doesn't show the speed limit, so it doesn't check it
+  if (!onAp && (!speedOk(f.downMbit) || !speedOk(f.upMbit)))
+    e[`${id}-speed`] = 'Use 0.5 to 10,000 Mbit/s, or leave it empty for no limit.';
   for (const r of d.radios) {
     const mac = (f.bssid[r.name] ?? '').trim();
     if (mac !== '' && mac !== 'random' && !isValidUnicastMac(mac))
@@ -344,80 +347,11 @@ function restChanged(f: NetForm, saved: NetForm): boolean {
   return rest(f) !== rest(saved);
 }
 
-/** Everything a network needs to be what its settings say. */
-export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
+/** What only a router gives a network: addresses, its firewall zone and its speed limit. */
+function routerChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
   const changes: Change[] = [];
   const id = f.id;
   const bridge = guestBridge(id);
-  // one added and turned off again before it was ever saved: nothing to make yet
-  if (!f.enabled && net.iface === undefined && Object.keys(net.aps).length === 0) return changes;
-  // its label and role, where OpenWrt has none; defaults aren't written unnecessarily
-  const label = f.label.trim();
-  const prevLabel = str(net.meta, 'label') ?? '';
-  const fallbackLabel = f.kind === 'devices' ? kinds.devices.label : defaultGuestLabel(id);
-  const isDefaultLabel = f.kind !== 'devices' && (label === '' || label === fallbackLabel);
-  const labelChanged = prevLabel === '' ? !isDefaultLabel : label !== prevLabel;
-  const prevKind = str(net.meta, 'kind');
-  const shouldPersistKind = f.kind !== undefined && (f.kind === 'devices' || prevKind !== undefined || isIotNetwork(label));
-  const nextKind = shouldPersistKind && f.kind !== prevKind ? f.kind : undefined;
-  if (labelChanged || nextKind !== undefined) {
-    if (net.meta === undefined) {
-      const vals: Record<string, string> = {};
-      if (!isDefaultLabel) vals['label'] = label;
-      if (nextKind !== undefined) vals['kind'] = nextKind;
-      if (Object.keys(vals).length > 0) {
-        changes.push({ op: 'add', config: 'milkflint', type: 'guest_network', name: id, values: vals });
-      }
-    } else {
-      const setVals: Record<string, string> = {};
-      if (labelChanged && label !== '') setVals['label'] = label;
-      if (nextKind !== undefined) setVals['kind'] = nextKind;
-      if (Object.keys(setVals).length > 0) {
-        changes.push({ op: 'set', config: 'milkflint', section: net.meta['.name'], values: setVals });
-      }
-      if (labelChanged && label === '') {
-        changes.push({ op: 'unset', config: 'milkflint', section: net.meta['.name'], options: ['label'] });
-      }
-    }
-  }
-
-  // Off, and nothing else was edited: stop the access points and leave a
-  // hand-edited config for next time. Edits made while it is off are written
-  // below, and the access points stay down.
-  if (!f.enabled && !restChanged(f, net.form)) {
-    for (const s of Object.values(net.aps))
-      changes.push({ op: 'set', config: 'wireless', section: s['.name'], values: { disabled: '1' } });
-    return changes;
-  }
-
-  // a bridge of its own, so the bands' access points share one network; up
-  // even while they're down, so the address and DHCP don't come and go
-  if (net.device === undefined) {
-    changes.push({
-      op: 'add',
-      config: 'network',
-      type: 'device',
-      name: `${id}_dev`,
-      values: { name: bridge, type: 'bridge', bridge_empty: '1' },
-    });
-  }
-  const cidr = `${f.ipaddr}/${String(PREFIX)}`;
-  if (net.iface === undefined) {
-    changes.push({
-      op: 'add',
-      config: 'network',
-      type: 'interface',
-      name: id,
-      values: { proto: 'static', device: bridge, ipaddr: [cidr] },
-    });
-  } else if (!net.addressFixed && f.ipaddr !== net.form.ipaddr) {
-    changes.push({ op: 'set', config: 'network', section: net.iface['.name'], values: { ipaddr: [cidr] } });
-    changes.push({ op: 'unset', config: 'network', section: net.iface['.name'], options: ['netmask'] });
-  }
-  // the network itself can be off too, and then no device gets an address
-  if (net.iface !== undefined && f.enabled && bool(net.iface, 'disabled')) {
-    changes.push({ op: 'set', config: 'network', section: net.iface['.name'], values: { disabled: '0' } });
-  }
   if (net.dhcp === undefined) {
     changes.push({
       op: 'add',
@@ -518,6 +452,96 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
     }
   }
 
+  return changes;
+}
+
+/** Everything a network needs to be what its settings say. */
+export function toChanges(f: NetForm, net: NetData, d: GuestData, onAp = false): Change[] {
+  // `onAp` (an access point): the Wi-Fi and a bare network only; address, DHCP, firewall and speed limit are the main router's
+  const changes: Change[] = [];
+  const id = f.id;
+  const bridge = guestBridge(id);
+  // an access point set up by hand can give this network addresses itself: its network stays as it is
+  const serves = net.dhcp !== undefined && !bool(net.dhcp, 'ignore') && str(net.dhcp, 'dhcpv4') !== 'disabled';
+  // one added and turned off again before it was ever saved: nothing to make yet
+  if (!f.enabled && net.iface === undefined && Object.keys(net.aps).length === 0) return changes;
+  // its label and role, where OpenWrt has none; defaults aren't written unnecessarily
+  const label = f.label.trim();
+  const prevLabel = str(net.meta, 'label') ?? '';
+  const fallbackLabel = f.kind === 'devices' ? kinds.devices.label : defaultGuestLabel(id);
+  const isDefaultLabel = f.kind !== 'devices' && (label === '' || label === fallbackLabel);
+  const labelChanged = prevLabel === '' ? !isDefaultLabel : label !== prevLabel;
+  const prevKind = str(net.meta, 'kind');
+  const shouldPersistKind = f.kind !== undefined && (f.kind === 'devices' || prevKind !== undefined || isIotNetwork(label));
+  const nextKind = shouldPersistKind && f.kind !== prevKind ? f.kind : undefined;
+  if (labelChanged || nextKind !== undefined) {
+    if (net.meta === undefined) {
+      const vals: Record<string, string> = {};
+      if (!isDefaultLabel) vals['label'] = label;
+      if (nextKind !== undefined) vals['kind'] = nextKind;
+      if (Object.keys(vals).length > 0) {
+        changes.push({ op: 'add', config: 'milkflint', type: 'guest_network', name: id, values: vals });
+      }
+    } else {
+      const setVals: Record<string, string> = {};
+      if (labelChanged && label !== '') setVals['label'] = label;
+      if (nextKind !== undefined) setVals['kind'] = nextKind;
+      if (Object.keys(setVals).length > 0) {
+        changes.push({ op: 'set', config: 'milkflint', section: net.meta['.name'], values: setVals });
+      }
+      if (labelChanged && label === '') {
+        changes.push({ op: 'unset', config: 'milkflint', section: net.meta['.name'], options: ['label'] });
+      }
+    }
+  }
+
+  // Off, and nothing else was edited: stop the access points and leave a
+  // hand-edited config for next time. Edits made while it is off are written
+  // below, and the access points stay down.
+  if (!f.enabled && !restChanged(f, net.form)) {
+    for (const s of Object.values(net.aps))
+      changes.push({ op: 'set', config: 'wireless', section: s['.name'], values: { disabled: '1' } });
+    return changes;
+  }
+
+  // a bridge of its own, so the bands' access points share one network; up
+  // even while they're down, so the address and DHCP don't come and go
+  if (net.device === undefined) {
+    changes.push({
+      op: 'add',
+      config: 'network',
+      type: 'device',
+      name: `${id}_dev`,
+      // no IPv6 on an access point: its link-local address would open this router's pages to guests
+      values: { name: bridge, type: 'bridge', bridge_empty: '1', ...(onAp ? { ipv6: '0', milkflint_ipv6: '1' } : {}) },
+    });
+  } else if (onAp && !serves && str(net.device, 'ipv6') !== '0') {
+    changes.push({ op: 'set', config: 'network', section: net.device['.name'], values: { ipv6: '0', milkflint_ipv6: '1' } });
+  }
+  const cidr = `${f.ipaddr}/${String(PREFIX)}`;
+  if (net.iface === undefined) {
+    changes.push({
+      op: 'add',
+      config: 'network',
+      type: 'interface',
+      name: id,
+      values: onAp ? { proto: 'none', device: bridge } : { proto: 'static', device: bridge, ipaddr: [cidr] },
+    });
+  } else if (onAp) {
+    if (!serves && str(net.iface, 'proto') !== 'none') {
+      changes.push({ op: 'set', config: 'network', section: net.iface['.name'], values: { proto: 'none' } });
+      changes.push({ op: 'unset', config: 'network', section: net.iface['.name'], options: ['ipaddr', 'netmask'] });
+    }
+  } else if (!net.addressFixed && f.ipaddr !== net.form.ipaddr) {
+    changes.push({ op: 'set', config: 'network', section: net.iface['.name'], values: { ipaddr: [cidr] } });
+    changes.push({ op: 'unset', config: 'network', section: net.iface['.name'], options: ['netmask'] });
+  }
+  // the network itself can be off too, and then no device gets an address
+  if (net.iface !== undefined && f.enabled && bool(net.iface, 'disabled')) {
+    changes.push({ op: 'set', config: 'network', section: net.iface['.name'], values: { disabled: '0' } });
+  }
+  if (!onAp) changes.push(...routerChanges(f, net, d));
+
   for (const r of d.radios) {
     const on = f.bands[r.name] === true;
     const ap = net.aps[r.name];
@@ -574,11 +598,12 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData): Change[] {
  * supplied, any physical ports bound untagged to the guest bridge are returned
  * to `br-lan` so they are never orphaned.
  */
-export function removal(net: NetData, network?: readonly Section[]): Change[] {
+export function removal(net: NetData, network?: readonly Section[], onAp = false): Change[] {
   const del = (config: string, s: Section | null | undefined): Change[] =>
     s === undefined || s === null ? [] : [{ op: 'delete', config, section: s['.name'] }];
   const returnPorts: Change[] = [];
-  if (network !== undefined && net.device !== undefined) {
+  // on an access point its own cable may go to the main router's guest port: in the home network it would join the two
+  if (!onAp && network !== undefined && net.device !== undefined) {
     const guestPorts = list(net.device, 'ports').filter((p) => !p.includes('.'));
     const brLan = network.find((s) => s['.type'] === 'device' && str(s, 'type') === 'bridge' && str(s, 'name') === 'br-lan');
     if (guestPorts.length > 0 && brLan !== undefined) {

@@ -13,7 +13,9 @@ import { CardHeading } from '@/components/card-heading';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { SaveArea } from '@/components/save-area';
+import { Note } from '@/components/note';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { list } from '@/lib/api/uci';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -24,7 +26,7 @@ import { href } from '@/lib/router';
 import { withSqmSync } from '../sqm/sync';
 import { loadAllGuests, loadGuest } from './api';
 import { GUEST_IDS, type GuestId, isIotNetwork } from './guest';
-import { VlanCard } from './vlan-card';
+import { useRouterMode } from '@/lib/router-mode';
 import {
   blankNet,
   type Errors,
@@ -40,6 +42,7 @@ import {
 } from './model';
 import { GuestOverview } from './overview';
 import { NetworkSettings } from './settings';
+import { VlanCard } from './vlan-card';
 import { ConnectedNow, WhatItGets } from './side';
 
 export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } = {}): ReactElement {
@@ -56,6 +59,8 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
     reload();
   }, [reload]);
   const { state, apply } = useApply(onApplied);
+  // on an access point: the VLAN and Wi-Fi only, the rest is the main router's
+  const ap = useRouterMode() === 'ap';
   // the devices on every guest network, in one look at the access points
   const anySaved = (data?.nets.length ?? 0) > 0;
   const guests = usePoll(() => (anySaved ? loadAllGuests() : Promise.resolve(undefined)), 5000, anySaved ? 'on' : 'off').data;
@@ -81,6 +86,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
           net,
           data,
           forms.filter((o) => o.id !== f.id),
+          ap,
         );
   };
   const changed = (f: NetForm): boolean => JSON.stringify(f) !== JSON.stringify(saved.find((s) => s.id === f.id));
@@ -202,12 +208,19 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
               onSelect={setSelected}
               scope={scope}
             />
-            <LivePicture
-              key={current.id}
-              title={`What ${labelOf(current)} can reach`}
-              now={guestScene(setUp ? currentNet.form : undefined, currentNet.form, currentNet.access, look)}
-              next={guestScene(current, current, currentNet.access, look)}
-            />
+            {!ap && (
+              <LivePicture
+                key={current.id}
+                title={`What ${labelOf(current)} can reach`}
+                now={guestScene(setUp ? currentNet.form : undefined, currentNet.form, currentNet.access, look)}
+                next={guestScene(current, current, currentNet.access, look)}
+              />
+            )}
+            {ap && current.enabled && list(currentNet.device, 'ports').length === 0 && (
+              <Note tone="warning" icon={<TriangleAlertIcon />} title="No cable carries this network">
+                Devices that join it get no address. {setUp ? 'Set' : 'Save it, then set'} its VLAN ID and port on its VLAN card.
+              </Note>
+            )}
             <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
               <NetworkSettings
                 key={current.id}
@@ -223,11 +236,14 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
                   switchKind(current, k);
                 }}
                 onRemove={remove}
+                ap={ap}
               />
               <div className="flex flex-col gap-4">
                 {setUp && <VlanCard key={current.id} id={current.id} />}
                 {setUp && <ConnectedNow guests={guests?.[current.id]} on={currentNet.form.enabled} />}
-                <WhatItGets form={current} access={currentNet.access} others={forms.filter((f) => f.id !== current.id)} />
+                {!ap && (
+                  <WhatItGets form={current} access={currentNet.access} others={forms.filter((f) => f.id !== current.id)} />
+                )}
               </div>
             </div>
           </>
@@ -249,7 +265,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
             if (net === undefined) return [];
             const base = saved.find((s) => s.id === f.id) ?? f;
             const resolvedKind: Kind = f.kind ?? kinds[f.id] ?? (isIotNetwork(labelOf(base)) ? 'devices' : 'visitors');
-            return toChanges(net.meta === undefined && f.kind === undefined ? f : { ...f, kind: resolvedKind }, net, data);
+            return toChanges(net.meta === undefined && f.kind === undefined ? f : { ...f, kind: resolvedKind }, net, data, ap);
           });
           void apply(changes, withSqmSync(changes));
         }}
@@ -268,8 +284,10 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
           <DialogHeader>
             <DialogTitle>Remove {confirmRemove === undefined ? 'this network' : labelOf(confirmRemove.form)}?</DialogTitle>
             <DialogDescription>
-              This removes its access points, address, DHCP pool, firewall zone and rules, and speed limit. To only pause it, turn
-              it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
+              {ap
+                ? 'This removes it from this access point: its Wi-Fi and VLAN. A cable port that is its own is left unassigned. Your main router keeps it.'
+                : 'This removes its access points, address, DHCP pool, firewall zone and rules, and speed limit.'}{' '}
+              To only pause it, turn it off instead.{dirty ? ' Changes you haven’t saved are dropped too.' : ''}
             </DialogDescription>
           </DialogHeader>
           {confirmRemove !== undefined && Object.keys(confirmRemove.aps).length > 0 && (
@@ -293,7 +311,7 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
                 const net = confirmRemove;
                 setConfirmRemove(undefined);
                 if (net !== undefined) {
-                  const changes = removal(net, data?.network);
+                  const changes = removal(net, data?.network, ap);
                   void apply(changes, withSqmSync(changes));
                 }
               }}

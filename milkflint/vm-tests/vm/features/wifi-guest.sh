@@ -75,3 +75,29 @@ check() {
 	never "a guest cannot open the router's page" 'guest curl -s -m 4 http://192.168.9.1/'
 	never "a guest cannot reach a device at home" "guest ping -c 1 -W 2 $HOME_IP"
 }
+# On an access point the page saves the network without an address, and VLANs & Ports puts it on the
+# main router's VLAN with a tag (wifi-guest/model.ts and vlans/model.ts). Called from ../mode.sh.
+on_ap() {
+	port=$(uci -q get network.@device[0].ports | cut -d' ' -f1)
+	radio=$(uci show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p' | head -n 1)
+	uci -q batch <<-X
+		set network.guest_dev.ipv6='0'
+		set network.guest_dev.milkflint_ipv6='1'
+		add_list network.guest_dev.ports='$port.30'
+		set network.guest.proto='none'
+		delete network.guest.ipaddr
+		commit network
+		set milkflint.guest=guest_network
+		set milkflint.guest.vid='30'
+		commit milkflint
+		set wireless.guest_$radio.disabled='0'
+		commit wireless
+	X
+	/etc/init.d/network reload
+}
+check_ap() {
+	want "it is on the air on the access point" "iw dev | grep -q 'ssid VM Guest'" 90
+	want "it has no address there" 'ip link show br-guest && ! ip -4 addr show br-guest | grep -q inet'
+	want "a tagged port carries it" "ip link show master br-guest | grep -q '[.]30@'"
+	want "IPv6 is off on its bridge" '[ "$(cat /proc/sys/net/ipv6/conf/br-guest/disable_ipv6)" = 1 ]'
+}

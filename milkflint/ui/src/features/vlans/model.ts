@@ -41,6 +41,8 @@ export interface PhysicalPortInfo {
   carrier: boolean;
   /** the internet port, or one that carries a connection of its own (a second internet line): not for a bridge */
   isWan: boolean;
+  /** An access point that couldn't ask: there may be a cable in it. */
+  linkUnknown?: boolean;
 }
 
 export interface WifiSsidGroup {
@@ -115,6 +117,8 @@ export interface VlanDraft {
 }
 
 export interface VlanState {
+  /** An access point: only cable ports and VLAN IDs are set here; the main router does the rest. */
+  ap?: boolean;
   wanPort: string;
   wanDevice: string;
   wanZone: string;
@@ -134,6 +138,7 @@ export interface VlanState {
 }
 
 export interface RawVlanInputs {
+  ap?: boolean;
   network: readonly Section[];
   dhcp: readonly Section[];
   firewall: readonly Section[];
@@ -383,7 +388,9 @@ function inferVid(id: string, kind: VlanKind, meta: Section | undefined): number
 export function parseVlanState(input: RawVlanInputs): VlanState {
   const wanIface = input.network.find((s) => s['.type'] === 'interface' && s['.name'] === 'wan');
   const wanDevice = str(wanIface, 'device') ?? factoryWan();
-  const liveWan = wanPort([...input.network], wanDevice);
+  const ap = input.ap === true;
+  // on an access point the WAN port is one more LAN port, often the cable to the main router
+  const livePort = ap ? '' : wanPort([...input.network], wanDevice).port;
   const wanLiveObj = input.interfaces.find((i) => i.interface === 'wan');
   const rawList = portList(input.builtin, input.devices, wanLiveObj);
   // What else a person put in a bridge (another card, a tunnel) is a port here too. Without it, a save
@@ -396,6 +403,8 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
   const ownLine = new Set(
     input.network.filter((s) => s['.type'] === 'interface' && !bool(s, 'disabled')).map((s) => str(s, 'device') ?? ''),
   );
+  // on an access point a port in the home network is never the internet port, whatever an unused wan names
+  const homePorts = new Set(ap ? list(findBridgeSection(input.network, 'br-lan'), 'ports') : []);
   const ports: PhysicalPortInfo[] = rawList
     .map((p): PhysicalPortInfo => {
       const dev = input.devices[p.device];
@@ -407,7 +416,8 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
         maxMbit: fastest(dev?.['link-supported']) ?? p.max,
         linkMbit: speed?.mbit,
         carrier: dev?.carrier === true,
-        isWan: p.device === liveWan.port || ownLine.has(p.device),
+        isWan: !homePorts.has(p.device) && (p.device === livePort || ownLine.has(p.device)),
+        ...(ap && dev?.carrier === undefined ? { linkUnknown: true } : {}),
       };
     })
     .sort(byCase);
@@ -422,14 +432,21 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
     const id = s['.name'];
     if (RESERVED_IFACES.has(id)) continue;
     const proto = str(s, 'proto') ?? 'static';
-    if (id !== 'lan' && SKIP_PROTO.has(proto)) continue;
+    // an access point's guest networks have no address of their own
+    const apGuest = ap && proto === 'none' && GUEST_RE.test(id);
+    if (id !== 'lan' && SKIP_PROTO.has(proto) && !apGuest) continue;
     const device = str(s, 'device') ?? '';
     const bridge = device !== '' ? findBridgeSection(input.network, device) : undefined;
     const kind = inferKind(id);
     if (kind === 'external' && bridge === undefined) continue;
 
     const meta = input.milkflint.find((m) => m['.name'] === id);
-    const vid = inferVid(id, kind, meta);
+    let vid = inferVid(id, kind, meta);
+    // tagged by hand, the ID stored nowhere: an access point reads it from the tag, so a change replaces it
+    if (ap && kind === 'guest' && vid === null) {
+      const tags = new Set((bridge === undefined ? [] : list(bridge, 'ports')).flatMap((p) => /\.(\d{1,4})$/.exec(p)?.[1] ?? []));
+      if (tags.size === 1) vid = Number([...tags][0]);
+    }
     const label = inferLabel(id, kind, meta);
     const dhcp = input.dhcp.find((d) => d['.type'] === 'dhcp' && str(d, 'interface') === id);
     const zone = findZoneForIface(input.firewall, id);
@@ -494,8 +511,8 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
         .flatMap((option) => /^\s*(?:6|option:dns-server)\s*,(.*)$/i.exec(option)?.[1]?.split(/[\s,]+/) ?? [])
         .filter((ip) => ip !== '')
         .join(', '),
-      untaggedPorts: untagged.filter((p) => p !== liveWan.port),
-      taggedPorts: tagged.filter((p) => p !== liveWan.port),
+      untaggedPorts: untagged.filter((p) => p !== livePort),
+      taggedPorts: tagged.filter((p) => p !== livePort),
       ssids: boundSsids,
       internetAccess,
       isolateFromLans,
@@ -524,7 +541,8 @@ export function parseVlanState(input: RawVlanInputs): VlanState {
   }
 
   return {
-    wanPort: liveWan.port,
+    ap,
+    wanPort: livePort,
     wanDevice,
     wanZone,
     dnsIntercept: interceptOn(input.firewall),
@@ -616,6 +634,19 @@ export function draftFromVlan(net: VlanNetwork, state: VlanState): VlanDraft {
   };
 }
 
+/**
+ * On an access point, a port with a cable in the home network may be the link to the main router:
+ * taking it out (untagged elsewhere) could cut the access point off, so it can only be tagged.
+ */
+export function mayBeUplink(port: string, state: VlanState): boolean {
+  const main = state.networks.find((n) => n.kind === 'main');
+  return (
+    state.ap === true &&
+    main?.untaggedPorts.includes(port) === true &&
+    state.ports.some((p) => p.device === port && (p.carrier || p.linkUnknown === true))
+  );
+}
+
 export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Record<keyof VlanDraft, string>> {
   const errors: Partial<Record<keyof VlanDraft, string>> = {};
   const current = d.isNew ? undefined : state.networks.find((n) => n.id === d.id);
@@ -662,7 +693,7 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
   const mask = d.netmask.trim();
   const maskInt = ipToInt(mask);
   const prefix = maskInt === undefined ? -1 : prefixLength(mask);
-  const skipAddressing = isMain && current.proto !== 'static';
+  const skipAddressing = state.ap === true || (isMain && current.proto !== 'static');
   if (!skipAddressing) {
     if (maskInt === undefined || !isContiguousMask(maskInt) || prefix < 8 || prefix > 30) {
       errors.netmask = 'Enter a valid contiguous subnet mask (e.g. 255.255.255.0).';
@@ -689,7 +720,7 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
     }
   }
 
-  if (d.dhcpEnabled) {
+  if (d.dhcpEnabled && state.ap !== true) {
     const startRaw = d.start.trim();
     const limitRaw = d.limit.trim();
     const startNum = Number(startRaw);
@@ -721,6 +752,17 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
         break;
       }
     }
+  }
+
+  if (state.ap === true && !isMain) {
+    const uplink = d.untaggedPorts.find((p) => mayBeUplink(p, state));
+    if (uplink !== undefined)
+      errors.untaggedPorts = `${uplink} has a cable in it and may be your link to the main router. Tag it instead.`;
+    if (current?.dhcpEnabled === true) errors.vid = 'This router still hands out addresses on it. Turn that off in LuCI first.';
+    else if (state.networkSections.some((s) => s['.type'] === 'bridge-vlan' && str(s, 'device') === 'br-lan'))
+      errors.vid = 'The LAN uses VLAN filtering, set up in LuCI. Change it there.';
+    if (d.vid.trim() !== '' && d.taggedPorts.length === 0 && d.untaggedPorts.length === 0)
+      errors.taggedPorts = 'Tag the port that goes to your main router, or the VLAN ID reaches nothing.';
   }
 
   return errors;
@@ -834,6 +876,8 @@ function applyPortAssignments(
   const existingOther = rawTargetEntries.filter((entry) => {
     const dot = /^([a-zA-Z0-9_-]+)\.(\d{1,4})$/.exec(entry);
     if (dot?.[1] === undefined || dot[2] === undefined) return false;
+    // an access point's guest bridge has one VLAN: a tag left beside it would join the two
+    if (state.ap === true && targetNet?.kind === 'guest') return !state.ports.some((p) => p.device === dot[1]);
     const tag = Number(dot[2]);
     // Strip old VID entries when changing VID; keep non-matching VIDs intact.
     if (prevVid !== null && tag === prevVid) return false;
@@ -1090,6 +1134,35 @@ function mainDnsChanges(d: VlanDraft, state: VlanState, dhcpName: string, dhcp: 
   return changes;
 }
 
+/** The label and VLAN ID of a network that isn't the main one. */
+function metaChanges(
+  d: VlanDraft,
+  id: string,
+  vidNum: number | null,
+  current: VlanNetwork | undefined,
+  state: VlanState,
+): Change[] {
+  const changes: Change[] = [];
+  const metaValues: Record<string, string> = { label: d.label.trim() };
+  if (vidNum !== null) metaValues['vid'] = String(vidNum);
+  if (current?.metaSection !== undefined) {
+    const existingMeta = state.milkflintSections.find((s) => s['.name'] === current.metaSection);
+    changes.push({ op: 'set', config: 'milkflint', section: current.metaSection, values: metaValues });
+    if (vidNum === null && str(existingMeta, 'vid') !== undefined) {
+      changes.push({ op: 'unset', config: 'milkflint', section: current.metaSection, options: ['vid'] });
+    }
+  } else {
+    changes.push({
+      op: 'add',
+      config: 'milkflint',
+      type: current?.kind === 'guest' ? 'guest_network' : 'vlan',
+      name: id,
+      values: metaValues,
+    });
+  }
+  return changes;
+}
+
 export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
   const changes: Change[] = [];
   const current = d.isNew ? undefined : state.networks.find((n) => n.id === d.id);
@@ -1101,6 +1174,17 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
 
   // 1. Physical port assignments (creates br-vlan<vid> when new)
   changes.push(...applyPortAssignments(id, bridgeName, bridgeSection, vidNum, d.untaggedPorts, d.taggedPorts, state));
+
+  // an access point stops here: address, DHCP, Wi-Fi and firewall aren't this page's to write there
+  if (state.ap === true) {
+    if (isMain) return changes;
+    // a router address an older version left: on the main router's VLAN it could clash with its gateway
+    if (current?.kind === 'guest' && current.proto === 'static' && !current.dhcpEnabled) {
+      changes.push({ op: 'set', config: 'network', section: id, values: { proto: 'none' } });
+      changes.push({ op: 'unset', config: 'network', section: id, options: ['ipaddr', 'netmask'] });
+    }
+    return [...changes, ...metaChanges(d, id, vidNum, current, state)];
+  }
 
   // 2. Network interface (never overwrite AP mode DHCP client addressing on Main Network)
   const existingIface = d.isNew ? undefined : state.networkSections.find((s) => s['.type'] === 'interface' && s['.name'] === id);
@@ -1173,23 +1257,7 @@ export function saveVlanChanges(d: VlanDraft, state: VlanState): Change[] {
 
   // 5. Metadata (label & vid) for non-main networks — keep guest_network type for Guest Wi-Fi compatibility.
   if (!isMain) {
-    const metaValues: Record<string, string> = { label: d.label.trim() };
-    if (vidNum !== null) metaValues['vid'] = String(vidNum);
-    if (current?.metaSection !== undefined) {
-      const existingMeta = state.milkflintSections.find((s) => s['.name'] === current.metaSection);
-      changes.push({ op: 'set', config: 'milkflint', section: current.metaSection, values: metaValues });
-      if (vidNum === null && str(existingMeta, 'vid') !== undefined) {
-        changes.push({ op: 'unset', config: 'milkflint', section: current.metaSection, options: ['vid'] });
-      }
-    } else {
-      changes.push({
-        op: 'add',
-        config: 'milkflint',
-        type: current?.kind === 'guest' ? 'guest_network' : 'vlan',
-        name: id,
-        values: metaValues,
-      });
-    }
+    changes.push(...metaChanges(d, id, vidNum, current, state));
     const zoneName = current?.zoneName ?? id;
     changes.push(...ensureFirewallForVlan(d, id, zoneName, state));
   }

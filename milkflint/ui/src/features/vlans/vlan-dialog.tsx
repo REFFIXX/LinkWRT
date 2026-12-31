@@ -14,7 +14,15 @@ import { Switch } from '@/components/ui/switch';
 import { cn, errorMessage } from '@/lib/utils';
 import { factoryWan } from '@/lib/device';
 import { speedText } from '../dashboard/ports';
-import { isGuestSsid, nextFreeSubnet, type PortBindMode, validateVlanDraft, type VlanDraft, type VlanState } from './model';
+import {
+  isGuestSsid,
+  nextFreeSubnet,
+  mayBeUplink,
+  type PortBindMode,
+  validateVlanDraft,
+  type VlanDraft,
+  type VlanState,
+} from './model';
 
 const LEASE_OPTIONS = [
   { value: '1h', label: '1 hour' },
@@ -30,8 +38,8 @@ function portModeOf(d: VlanDraft, device: string): PortBindMode {
   return 'off';
 }
 
-function cyclePortMode(current: PortBindMode, allowTagged: boolean): PortBindMode {
-  if (current === 'off') return 'untagged';
+function cyclePortMode(current: PortBindMode, allowTagged: boolean, allowUntagged: boolean): PortBindMode {
+  if (current === 'off') return allowUntagged ? 'untagged' : allowTagged ? 'tagged' : 'off';
   if (current === 'untagged') return allowTagged ? 'tagged' : 'off';
   return 'off';
 }
@@ -57,6 +65,8 @@ export function VlanDialog({
   const [error, setError] = useState<string>();
   const current = draft.isNew ? undefined : state.networks.find((n) => n.id === draft.id);
   const isMain = current?.kind === 'main';
+  // an access point sets ports and the VLAN ID only
+  const ap = state.ap === true;
   const mainNotStatic = isMain && current.proto !== 'static';
   const allowTagged = !isMain && /^\d+$/.test(draft.vid.trim()) && Number(draft.vid.trim()) >= 2;
   const errors = validateVlanDraft(draft, state);
@@ -105,7 +115,7 @@ export function VlanDialog({
 
   const togglePort = (device: string): void => {
     setDraft((prev) => {
-      const next = cyclePortMode(portModeOf(prev, device), allowTagged);
+      const next = cyclePortMode(portModeOf(prev, device), allowTagged, !mayBeUplink(device, state));
       const untagged = prev.untaggedPorts.filter((p) => p !== device);
       const tagged = prev.taggedPorts.filter((p) => p !== device);
       if (next === 'untagged') untagged.push(device);
@@ -152,9 +162,11 @@ export function VlanDialog({
         <DialogHeader>
           <DialogTitle>{draft.isNew ? 'Add VLAN network' : `Edit ${current?.label ?? draft.label}`}</DialogTitle>
           <DialogDescription>
-            {isMain
-              ? 'Gateway, DHCP pool, ports, and Wi-Fi of the Main Network (VLAN 1).'
-              : 'Each VLAN gets its own bridge, IP subnet, DHCP pool, and firewall zone. Untagged ports you pick leave their previous network.'}
+            {ap
+              ? 'The cable ports that carry this network. Its addresses and access are your main router’s.'
+              : isMain
+                ? 'Gateway, DHCP pool, ports, and Wi-Fi of the Main Network (VLAN 1).'
+                : 'Each VLAN gets its own bridge, IP subnet, DHCP pool, and firewall zone. Untagged ports you pick leave their previous network.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -197,45 +209,53 @@ export function VlanDialog({
             </Field>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="vlan-ip" label="Gateway IP" error={errors.ipaddr}>
-              <Input
-                id="vlan-ip"
-                className="font-mono tabular"
-                placeholder="192.168.44.1"
-                disabled={mainNotStatic}
-                value={draft.ipaddr}
-                aria-invalid={errors.ipaddr !== undefined}
-                onChange={(e) => {
-                  set('ipaddr', e.target.value.trim());
-                }}
-              />
-            </Field>
-            <Field id="vlan-mask" label="Netmask" error={errors.netmask}>
-              <Input
-                id="vlan-mask"
-                className="font-mono tabular"
-                placeholder="255.255.255.0"
-                disabled={mainNotStatic}
-                value={draft.netmask}
-                aria-invalid={errors.netmask !== undefined}
-                onChange={(e) => {
-                  set('netmask', e.target.value.trim());
-                }}
-              />
-            </Field>
-          </div>
-          {mainNotStatic && (
-            <p className="-mt-3 text-xs text-muted-foreground">
-              Main Network uses {current.proto} addressing (Access Point mode). Change it on the Operating Mode page.
-            </p>
+          {!ap && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field id="vlan-ip" label="Gateway IP" error={errors.ipaddr}>
+                  <Input
+                    id="vlan-ip"
+                    className="font-mono tabular"
+                    placeholder="192.168.44.1"
+                    disabled={mainNotStatic}
+                    value={draft.ipaddr}
+                    aria-invalid={errors.ipaddr !== undefined}
+                    onChange={(e) => {
+                      set('ipaddr', e.target.value.trim());
+                    }}
+                  />
+                </Field>
+                <Field id="vlan-mask" label="Netmask" error={errors.netmask}>
+                  <Input
+                    id="vlan-mask"
+                    className="font-mono tabular"
+                    placeholder="255.255.255.0"
+                    disabled={mainNotStatic}
+                    value={draft.netmask}
+                    aria-invalid={errors.netmask !== undefined}
+                    onChange={(e) => {
+                      set('netmask', e.target.value.trim());
+                    }}
+                  />
+                </Field>
+              </div>
+              {mainNotStatic && (
+                <p className="-mt-3 text-xs text-muted-foreground">
+                  Main Network uses {current.proto} addressing (Access Point mode). Change it on the Operating Mode page.
+                </p>
+              )}
+            </>
           )}
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">Physical Ethernet ports</span>
               <span className="text-xs text-muted-foreground">
-                {allowTagged ? 'Click to cycle: Off → Untagged → Tagged' : 'Click to toggle access port binding'}
+                {ap
+                  ? 'A port with a cable in can only be tagged'
+                  : allowTagged
+                    ? 'Click to cycle: Off → Untagged → Tagged'
+                    : 'Click to toggle access port binding'}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -254,9 +274,11 @@ export function VlanDialog({
                     title={
                       p.isWan
                         ? 'In use for an internet connection. Move that to another port first.'
-                        : owner !== undefined
-                          ? `Currently on ${owner.label}. Click to move it here.`
-                          : p.label
+                        : mayBeUplink(p.device, state)
+                          ? 'Has a cable in it and may be your link to the main router, so it can only be tagged.'
+                          : owner !== undefined
+                            ? `Currently on ${owner.label}. Click to move it here.`
+                            : p.label
                     }
                     onClick={() => {
                       togglePort(p.device);
@@ -306,7 +328,7 @@ export function VlanDialog({
             )}
           </div>
 
-          {state.ssids.length > 0 && (
+          {!ap && state.ssids.length > 0 && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-medium">Wi-Fi networks</span>
@@ -357,141 +379,145 @@ export function VlanDialog({
             </div>
           )}
 
-          <div className="divide-y rounded-lg border px-4">
-            <Field id="vlan-dhcp" label="DHCP server" hint="Assign IPv4 addresses automatically to devices on this network.">
-              <Switch
-                id="vlan-dhcp"
-                disabled={mainNotStatic}
-                checked={draft.dhcpEnabled}
-                onCheckedChange={(v) => {
-                  set('dhcpEnabled', v);
-                }}
-              />
-            </Field>
-            {draft.dhcpEnabled && (
-              <div className="grid gap-3 py-3 sm:grid-cols-3">
-                <Field id="vlan-start" label="Pool start" error={errors.start}>
-                  <Input
-                    id="vlan-start"
-                    inputMode="numeric"
-                    className="tabular"
-                    value={draft.start}
-                    onChange={(e) => {
-                      set('start', e.target.value.replace(/\D/g, ''));
+          {!ap && (
+            <>
+              <div className="divide-y rounded-lg border px-4">
+                <Field id="vlan-dhcp" label="DHCP server" hint="Assign IPv4 addresses automatically to devices on this network.">
+                  <Switch
+                    id="vlan-dhcp"
+                    disabled={mainNotStatic}
+                    checked={draft.dhcpEnabled}
+                    onCheckedChange={(v) => {
+                      set('dhcpEnabled', v);
                     }}
                   />
                 </Field>
-                <Field id="vlan-limit" label="Pool size" error={errors.limit}>
-                  <Input
-                    id="vlan-limit"
-                    inputMode="numeric"
-                    className="tabular"
-                    value={draft.limit}
-                    onChange={(e) => {
-                      set('limit', e.target.value.replace(/\D/g, ''));
-                    }}
-                  />
-                </Field>
-                <Field id="vlan-lease" label="Lease time">
-                  <Select
-                    value={draft.leasetime}
-                    onValueChange={(v) => {
-                      set('leasetime', v);
-                    }}
-                  >
-                    <SelectTrigger id="vlan-lease">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {LEASE_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field
-                  id="vlan-dns"
-                  label={isMain ? 'DNS servers for this network' : 'DNS servers for this VLAN'}
-                  hint={
-                    isMain
-                      ? 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another VLAN, the firewall opens only port 53 of that server. This is the same setting as “Your devices’ DNS server” on the DNS page. It turns “Catch devices with their own DNS” off.'
-                      : 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another network of this router, the firewall opens only port 53 of that server. The DNS page then does not catch this VLAN’s lookups.'
-                  }
-                  error={errors.dnsServers}
-                >
-                  <Input
-                    id="vlan-dns"
-                    className="font-mono tabular"
-                    placeholder="192.168.44.153, 1.1.1.1"
-                    value={draft.dnsServers}
-                    aria-invalid={errors.dnsServers !== undefined}
-                    onChange={(e) => {
-                      set('dnsServers', e.target.value);
-                    }}
-                  />
-                </Field>
-              </div>
-            )}
+                {draft.dhcpEnabled && (
+                  <div className="grid gap-3 py-3 sm:grid-cols-3">
+                    <Field id="vlan-start" label="Pool start" error={errors.start}>
+                      <Input
+                        id="vlan-start"
+                        inputMode="numeric"
+                        className="tabular"
+                        value={draft.start}
+                        onChange={(e) => {
+                          set('start', e.target.value.replace(/\D/g, ''));
+                        }}
+                      />
+                    </Field>
+                    <Field id="vlan-limit" label="Pool size" error={errors.limit}>
+                      <Input
+                        id="vlan-limit"
+                        inputMode="numeric"
+                        className="tabular"
+                        value={draft.limit}
+                        onChange={(e) => {
+                          set('limit', e.target.value.replace(/\D/g, ''));
+                        }}
+                      />
+                    </Field>
+                    <Field id="vlan-lease" label="Lease time">
+                      <Select
+                        value={draft.leasetime}
+                        onValueChange={(v) => {
+                          set('leasetime', v);
+                        }}
+                      >
+                        <SelectTrigger id="vlan-lease">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {LEASE_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field
+                      id="vlan-dns"
+                      label={isMain ? 'DNS servers for this network' : 'DNS servers for this VLAN'}
+                      hint={
+                        isMain
+                          ? 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another VLAN, the firewall opens only port 53 of that server. This is the same setting as “Your devices’ DNS server” on the DNS page. It turns “Catch devices with their own DNS” off.'
+                          : 'Optional IPv4 DNS addresses, separated by commas. Devices use these instead of the router. For a server on another network of this router, the firewall opens only port 53 of that server. The DNS page then does not catch this VLAN’s lookups.'
+                      }
+                      error={errors.dnsServers}
+                    >
+                      <Input
+                        id="vlan-dns"
+                        className="font-mono tabular"
+                        placeholder="192.168.44.153, 1.1.1.1"
+                        value={draft.dnsServers}
+                        aria-invalid={errors.dnsServers !== undefined}
+                        onChange={(e) => {
+                          set('dnsServers', e.target.value);
+                        }}
+                      />
+                    </Field>
+                  </div>
+                )}
 
-            {!isMain && (
-              <>
-                <Field id="vlan-internet" label="Internet access">
-                  <Switch
-                    id="vlan-internet"
-                    checked={draft.internetAccess}
-                    onCheckedChange={(v) => {
-                      set('internetAccess', v);
-                    }}
-                  />
-                </Field>
-                <Field id="vlan-isolate" label="Isolate from other LANs">
-                  <Switch
-                    id="vlan-isolate"
-                    checked={draft.isolateFromLans}
-                    onCheckedChange={(v) => {
-                      set('isolateFromLans', v);
-                    }}
-                  />
-                </Field>
-                <Field
-                  id="vlan-block-admin"
-                  label="Block router admin access"
-                  {...explain(
-                    'Blocks SSH and the web interface from this VLAN. DHCP (UDP 67–68) and DNS (TCP/UDP 53) stay open.',
-                    [],
-                    { recommended: 'On for untrusted VLANs' },
-                  )}
-                >
-                  <Switch
-                    id="vlan-block-admin"
-                    checked={draft.blockRouterAdmin}
-                    onCheckedChange={(v) => {
-                      set('blockRouterAdmin', v);
-                    }}
-                  />
-                </Field>
-                <Field
-                  id="vlan-block-wan-subnet"
-                  label="Block WAN subnet"
-                  {...explain(
-                    'Blocks this VLAN from private addresses beyond the WAN port (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16).',
-                    [],
-                    { recommended: 'On when double-NATed behind another router' },
-                  )}
-                >
-                  <Switch
-                    id="vlan-block-wan-subnet"
-                    checked={draft.blockWanSubnet}
-                    onCheckedChange={(v) => {
-                      set('blockWanSubnet', v);
-                    }}
-                  />
-                </Field>
-              </>
-            )}
-          </div>
+                {!isMain && (
+                  <>
+                    <Field id="vlan-internet" label="Internet access">
+                      <Switch
+                        id="vlan-internet"
+                        checked={draft.internetAccess}
+                        onCheckedChange={(v) => {
+                          set('internetAccess', v);
+                        }}
+                      />
+                    </Field>
+                    <Field id="vlan-isolate" label="Isolate from other LANs">
+                      <Switch
+                        id="vlan-isolate"
+                        checked={draft.isolateFromLans}
+                        onCheckedChange={(v) => {
+                          set('isolateFromLans', v);
+                        }}
+                      />
+                    </Field>
+                    <Field
+                      id="vlan-block-admin"
+                      label="Block router admin access"
+                      {...explain(
+                        'Blocks SSH and the web interface from this VLAN. DHCP (UDP 67–68) and DNS (TCP/UDP 53) stay open.',
+                        [],
+                        { recommended: 'On for untrusted VLANs' },
+                      )}
+                    >
+                      <Switch
+                        id="vlan-block-admin"
+                        checked={draft.blockRouterAdmin}
+                        onCheckedChange={(v) => {
+                          set('blockRouterAdmin', v);
+                        }}
+                      />
+                    </Field>
+                    <Field
+                      id="vlan-block-wan-subnet"
+                      label="Block WAN subnet"
+                      {...explain(
+                        'Blocks this VLAN from private addresses beyond the WAN port (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16).',
+                        [],
+                        { recommended: 'On when double-NATed behind another router' },
+                      )}
+                    >
+                      <Switch
+                        id="vlan-block-wan-subnet"
+                        checked={draft.blockWanSubnet}
+                        onCheckedChange={(v) => {
+                          set('blockWanSubnet', v);
+                        }}
+                      />
+                    </Field>
+                  </>
+                )}
+              </div>
+            </>
+          )}
 
           <RoomsPicture bare now={rooms} next={after} only={touched(rooms, after, draft.id)} />
 

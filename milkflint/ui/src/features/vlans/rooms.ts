@@ -19,6 +19,8 @@ export interface Room {
   /** it can reach the other networks */
   others: boolean;
   router: boolean;
+  /** an access point: the main router decides which doors are open, so none are shown */
+  upstream: boolean;
 }
 
 export function roomsOf(state: VlanState, pending: PendingMap, draft?: VlanDraft): Room[] {
@@ -63,6 +65,7 @@ export function roomsOf(state: VlanState, pending: PendingMap, draft?: VlanDraft
       internet: doors.internetAccess,
       others: !doors.isolateFromLans,
       router: !doors.blockRouterAdmin,
+      upstream: state.ap === true,
     };
   });
   if (draft?.isNew === true)
@@ -75,6 +78,7 @@ export function roomsOf(state: VlanState, pending: PendingMap, draft?: VlanDraft
       internet: draft.internetAccess,
       others: !draft.isolateFromLans,
       router: !draft.blockRouterAdmin,
+      upstream: state.ap === true,
     });
   return rooms;
 }
@@ -101,6 +105,8 @@ const list = (words: readonly string[]): string => new Intl.ListFormat('en').for
 
 export function roomsText(now: readonly Room[], next: readonly Room[], after: boolean): string {
   if (!after) {
+    if (now.some((r) => r.upstream))
+      return 'Each network has its own ports and Wi-Fi here. Your main router decides what each can reach.';
     const closed = now.filter((r) => !r.main && !r.others).map((r) => r.label);
     return closed.length > 0
       ? `Each network is a room of its own. ${list(closed)} can’t start connections to the others.`

@@ -1,5 +1,6 @@
 import { getBuiltinPorts, getDevices, getInterfaces, type NetworkDevice, type NetworkInterface } from '@/lib/api/network';
 import { getConfig } from '@/lib/api/uci';
+import { refreshRouterMode, routerModeNow } from '@/lib/router-mode';
 import { parseVlanState, type VlanState } from './model';
 
 export async function loadVlans(): Promise<VlanState> {
@@ -14,5 +15,8 @@ export async function loadVlans(): Promise<VlanState> {
     getInterfaces().catch((): NetworkInterface[] => []),
     getBuiltinPorts().catch(() => []),
   ]);
-  return parseVlanState({ network, dhcp, firewall, wireless, milkflint, sqm, devices, interfaces, builtin });
+  // ask only if nobody has yet (the page opened by its address)
+  if (routerModeNow() === undefined) await refreshRouterMode();
+  const ap = routerModeNow() === 'ap';
+  return parseVlanState({ ap, network, dhcp, firewall, wireless, milkflint, sqm, devices, interfaces, builtin });
 }

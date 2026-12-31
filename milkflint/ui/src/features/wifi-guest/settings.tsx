@@ -251,6 +251,7 @@ export function NetworkSettings({
   onChange,
   onKind,
   onRemove,
+  ap = false,
 }: {
   form: NetForm;
   net: NetData;
@@ -264,6 +265,8 @@ export function NetworkSettings({
   onChange: (f: NetForm) => void;
   onKind: (k: Kind) => void;
   onRemove: () => void;
+  /** An access point: the main router gives addresses, access and limits. */
+  ap?: boolean;
 }): ReactElement {
   const id = form.id;
   const set = <K extends keyof NetForm>(key: K, value: NetForm[K]): void => {
@@ -397,7 +400,7 @@ export function NetworkSettings({
           )}
           {bandsField}
         </div>
-        <MoreSettings summary={moreSummary(form, data.radios)}>
+        <MoreSettings summary={moreSummary(ap ? { ...form, ipaddr: '', downMbit: '', upMbit: '' } : form, data.radios)}>
           <Field
             id={`${id}-label`}
             label="What it’s for"
@@ -464,7 +467,7 @@ export function NetworkSettings({
               }}
             />
           </Field>
-          {net.shaper !== undefined && (
+          {!ap && net.shaper !== undefined && (
             <Field
               id={`${id}-down`}
               label="Speed limit"
@@ -535,53 +538,57 @@ export function NetworkSettings({
                 </div>
               );
             })}
-          <Field
-            id={`${id}-ip`}
-            label="Router address"
-            error={errors[`${id}-ip`]}
-            status={addressFixed}
-            {...explain(addressHint ?? 'The router’s address on this network.', [`network.${id}.ipaddr`])}
-          >
-            <Input
-              id={`${id}-ip`}
-              className="font-mono"
-              value={form.ipaddr}
-              disabled={net.addressFixed}
-              aria-invalid={errors[`${id}-ip`] !== undefined}
-              onChange={(e) => {
-                set('ipaddr', e.target.value.trim());
-              }}
-            />
-          </Field>
-          <Field
-            id={`${id}-lease`}
-            label="Address lease"
-            {...explain(
-              'How long a device keeps its address before it asks again. With many visitors, a short time frees addresses sooner.',
-              [`dhcp.${pool}.leasetime`],
-            )}
-          >
-            <Select
-              value={form.leasetime}
-              onValueChange={(v) => {
-                set('leasetime', v);
-              }}
-            >
-              <SelectTrigger id={`${id}-lease`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LEASE_TIMES.map((l) => (
-                  <SelectItem key={l.value} value={l.value}>
-                    {l.label}
-                  </SelectItem>
-                ))}
-                {!LEASE_TIMES.some((l) => l.value === form.leasetime) && (
-                  <SelectItem value={form.leasetime}>{leaseLabel(form.leasetime)} (set elsewhere)</SelectItem>
+          {!ap && (
+            <>
+              <Field
+                id={`${id}-ip`}
+                label="Router address"
+                error={errors[`${id}-ip`]}
+                status={addressFixed}
+                {...explain(addressHint ?? 'The router’s address on this network.', [`network.${id}.ipaddr`])}
+              >
+                <Input
+                  id={`${id}-ip`}
+                  className="font-mono"
+                  value={form.ipaddr}
+                  disabled={net.addressFixed}
+                  aria-invalid={errors[`${id}-ip`] !== undefined}
+                  onChange={(e) => {
+                    set('ipaddr', e.target.value.trim());
+                  }}
+                />
+              </Field>
+              <Field
+                id={`${id}-lease`}
+                label="Address lease"
+                {...explain(
+                  'How long a device keeps its address before it asks again. With many visitors, a short time frees addresses sooner.',
+                  [`dhcp.${pool}.leasetime`],
                 )}
-              </SelectContent>
-            </Select>
-          </Field>
+              >
+                <Select
+                  value={form.leasetime}
+                  onValueChange={(v) => {
+                    set('leasetime', v);
+                  }}
+                >
+                  <SelectTrigger id={`${id}-lease`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LEASE_TIMES.map((l) => (
+                      <SelectItem key={l.value} value={l.value}>
+                        {l.label}
+                      </SelectItem>
+                    ))}
+                    {!LEASE_TIMES.some((l) => l.value === form.leasetime) && (
+                      <SelectItem value={form.leasetime}>{leaseLabel(form.leasetime)} (set elsewhere)</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </>
+          )}
         </MoreSettings>
       </CardContent>
       <div className="flex flex-wrap items-center gap-3 border-t px-5 pt-4">

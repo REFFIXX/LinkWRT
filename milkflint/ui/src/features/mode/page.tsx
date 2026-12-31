@@ -282,8 +282,9 @@ function ToAccessPoint({
               LinkWRT stops handing out addresses and IPv6 settings. Your main router does that for every device.
             </ChangeItem>
             <ChangeItem icon={RouterIcon}>
-              Smart Queue, UPnP and guest Wi-Fi turn off. Their pages leave the menu, and so do Internet, LAN, IPv6, Firewall,
-              DNS, VPN and Data Usage.
+              Smart Queue, UPnP and guest Wi-Fi turn off. The Guest and IoT Wi-Fi and VLANs & Ports pages stay, to put those
+              networks on your main router’s VLANs; they come back as they were in router mode. Internet, LAN, IPv6, Firewall,
+              DNS, VPN and Data Usage leave the menu.
             </ChangeItem>
             <ChangeItem icon={WifiIcon}>Your Wi-Fi networks keep their names and passwords.</ChangeItem>
             <ChangeItem icon={Undo2Icon}>
@@ -376,7 +377,7 @@ function ToRouter({ status, busy, onSwitch }: { status: ModeStatus; busy: boolea
             <ChangeItem icon={RouterIcon}>
               {handmade
                 ? 'Faster bridging turns off.'
-                : 'Smart Queue, UPnP and guest Wi-Fi come back as they were. Faster bridging turns off.'}
+                : 'Smart Queue, UPnP, and guest and IoT Wi-Fi come back as they were; networks added here stay off. Faster bridging turns off.'}
             </ChangeItem>
             <ChangeItem icon={LaptopIcon}>Your device then needs LinkWRT’s Wi-Fi or a LAN port to reach it.</ChangeItem>
           </ul>

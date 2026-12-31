@@ -73,6 +73,6 @@ watch/init                                                     79cc96c00913  rea
 wifi/init                                                      2861b5f30e29  off (first-start)
 wifi/uci-defaults                                              8a38847a3fa8  not packed; it changes Wi-Fi
 wifi/hotplug.d/ieee80211/35-milkflint-muru-flags               44a7be8d4a0e  does nothing without a choice of the page
-wifi-guest/uci-defaults                                        fe41db486290  not packed; it changes networks
+wifi-guest/uci-defaults                                        9fd4571390fd  not packed; it changes networks
 wifi-roaming/uci-defaults                                      625e0c5282d2  not packed; it changes usteer
 wifi-uplink/init                                               15d8e765e73c  does nothing until the page has joined a network
