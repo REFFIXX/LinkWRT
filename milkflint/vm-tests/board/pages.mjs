@@ -215,7 +215,6 @@ if (only === 'travel')
     sh('ifdown wan; ifdown wan6; sleep 1');
     await page.goto(`${base}#/internet`);
     await page.getByRole('button', { name: 'Join a network…' }).click();
-    await page.getByRole('button', { name: 'Look for networks' }).click();
     await page
       .getByRole('button', { name: /Grand Hotel/ })
       .first()

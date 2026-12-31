@@ -6,7 +6,6 @@ import { ArrowDownIcon, ArrowUpIcon, EyeOffIcon, LockIcon, LockOpenIcon, SearchI
 import { type ReactElement, useId, useMemo, useState } from 'react';
 import { SignalBars } from '@/components/charts/signal-bars';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -14,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import { LOCALE } from '@/lib/locale';
 import type { ScannedNetwork } from './api';
+import { BandFilter } from './band-filter';
 import type { Blip } from './radar';
 import { bandLabel, type BandId, channelRange, securityOf, standardLabel } from './spectrum';
 
@@ -127,7 +127,9 @@ export function NetworkList({
   onSelect: (bssid: string) => void;
 }): ReactElement {
   const id = useId();
-  const [band, setBand] = useState<BandId | 'all'>('all');
+  const [wanted, setBand] = useState<BandId | 'all'>('all');
+  // a band can be gone after the next scan
+  const band = bands.some((b) => b === wanted) ? wanted : 'all';
   const [mineOnly, setMineOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>({ key: 'signal', desc: true });
@@ -178,25 +180,7 @@ export function NetworkList({
     <div className="flex flex-col">
       {/* one row of filters: band, your channels, a name; on a phone the sort too */}
       <div className={cn('flex flex-wrap items-center gap-x-5 gap-y-3 border-b px-5 pb-4', blips.length === 0 && 'hidden')}>
-        {bands.length > 1 && (
-          <div role="group" aria-label="Band" className="inline-flex w-fit gap-0.5 rounded-lg border p-0.5">
-            {(['all', ...bands] as const).map((b) => (
-              <Button
-                key={b}
-                type="button"
-                size="sm"
-                variant={band === b ? 'secondary' : 'ghost'}
-                className="h-7 px-2.5"
-                aria-pressed={band === b}
-                onClick={() => {
-                  setBand(b);
-                }}
-              >
-                {b === 'all' ? 'All bands' : bandLabel(b)}
-              </Button>
-            ))}
-          </div>
-        )}
+        <BandFilter bands={bands} value={band} onChange={setBand} />
         <span className="flex items-center gap-2">
           <Switch id={`${id}-mine`} checked={mineOnly} onCheckedChange={setMineOnly} />
           <label htmlFor={`${id}-mine`} className="text-sm">

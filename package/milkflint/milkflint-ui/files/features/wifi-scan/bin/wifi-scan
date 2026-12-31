@@ -1,11 +1,12 @@
 #!/usr/bin/ucode
 // Nearby Wi-Fi networks, for the "wifi-scan" feature: scans the given access
-// point interfaces (one per band), one after another, and writes what they
+// point interfaces or radios (one per band), one after another, and writes what they
 // heard to /tmp/milkflint/wifi-scan.json for the feature's rpcd plugin,
 // which starts it in the background (a scan takes seconds; rpcd answers
 // one call at a time).
 //
 //   wifi-scan wlan0 wlan0.1 wlan0.2
+//   wifi-scan radio0 radio1
 //
 // Callers pass ifnames, not phy names: on MT7996 multi-radio the three
 // bands share one phy, so a phy list would trigger the same radio three
@@ -21,12 +22,18 @@
 // listed. Results are collected after each band before the next FLUSH
 // (shared MT7996 phy). Information elements are parsed as IEEE
 // 802.11-2020 9.4.2 lays them out.
+//
+// A radio, by its section in the settings, listens through its own access point,
+// else through its station, else through a station made for this search only.
 'use strict';
 
 import * as nl from 'nl80211';
 import { mkdir, readfile, readlink, rename, writefile } from 'fs';
+import { connect } from 'ubus';
+import { cursor } from 'uci';
 
 const OUT = '/tmp/milkflint/wifi-scan.json';
+const TEMP = 'wifiscan0';
 const SCAN_FLAG_FLUSH = 1 << 1;
 const SCAN_FLAG_AP = 1 << 2;
 // three bands in sequence, each a few seconds, plus busy retries
@@ -331,6 +338,8 @@ function write(state) {
 function trigger(ifname) {
 	const req = { dev: ifname, scan_flags: SCAN_FLAG_AP | SCAN_FLAG_FLUSH, scan_ssids: [ '' ] };
 	for (let attempt = 0; attempt <= BUSY_RETRIES; attempt++) {
+		// drain stale events so the end of another scan, or one that drop_temp() ended, doesn't count for ours
+		while (nl.waitfor([ c.NL80211_CMD_NEW_SCAN_RESULTS, c.NL80211_CMD_SCAN_ABORTED ], 1));
 		nl.error();
 		nl.request(c.NL80211_CMD_TRIGGER_SCAN, 0, req);
 		const err = nl.error();
@@ -359,6 +368,51 @@ function await_scan(wiphy, deadline_ms) {
 			return 'scan aborted';
 		return null;
 	}
+}
+
+function interfaces() {
+	return nl.request(c.NL80211_CMD_GET_INTERFACE, c.NLM_F_DUMP) ?? [];
+}
+
+// the radios as the page reads them: it names the phy of one that is off too
+function wireless() {
+	const ubus = connect();
+	const status = ubus?.call('luci-rpc', 'getWirelessDevices');
+	ubus?.disconnect();
+	return status;
+}
+
+// also what a search that was killed left behind, but not a station of that name in the settings
+function drop_temp() {
+	if (!length(filter(interfaces(), (i) => i.ifname == TEMP && i.iftype == c.NL80211_IFTYPE_STATION)))
+		return;
+	const status = wireless();
+	if (!status)
+		return;
+	for (let name, r in status)
+		if (length(filter(r.interfaces ?? [], (i) => i.ifname == TEMP)))
+			return;
+	nl.request(c.NL80211_CMD_DEL_INTERFACE, 0, { dev: TEMP });
+}
+
+// null, or why there is no station to listen with
+function add_temp(phy, radio) {
+	const wiphy = readfile(`/sys/class/ieee80211/${phy}/index`);
+	if (wiphy == null)
+		return 'no such radio';
+	// an address of its own: the driver would give it the one of an access point that is about to start
+	const mac = '02' + replace(hexenc(readfile('/dev/urandom', 5)), /../g, ':$&');
+	const req = { wiphy: +trim(wiphy), ifname: TEMP, iftype: c.NL80211_IFTYPE_STATION, mac };
+	if (radio != null && radio >= 0)
+		req.vif_radio_mask = 1 << radio;
+	nl.error();
+	nl.request(c.NL80211_CMD_NEW_INTERFACE, 0, req);
+	const err = nl.error();
+	if (err)
+		return `can't add the listening interface: ${err}`;
+	if (system([ 'ip', 'link', 'set', TEMP, 'up' ]) != 0)
+		return `can't bring the listening interface ${TEMP} up`;
+	return null;
 }
 
 let prev = null;
@@ -391,16 +445,15 @@ if (pid != null)
 	base_meta.pid = pid;
 write({ state: 'running', ...base_meta });
 
-const ifaces = nl.request(c.NL80211_CMD_GET_INTERFACE, c.NLM_F_DUMP) ?? [];
+const ifaces = interfaces();
 // this router's own access points, on any radio: not neighbours
 const own = map(filter(ifaces, (i) => i.iftype == c.NL80211_IFTYPE_AP && i.mac != null), (i) => lc(i.mac));
 
-const radios = [];
-for (let ifname in asked) {
+function target(ifname, ifaces) {
 	const ap = filter(ifaces, (i) => i.ifname == ifname)[0];
 	const phy = trim(readfile(`/sys/class/net/${ifname}/phy80211/name`) ?? '') || null;
 	const freq = ap?.wiphy_freq;
-	push(radios, {
+	return {
 		phy: phy ?? ifname,
 		wiphy: ap?.wiphy,
 		ifname,
@@ -412,17 +465,35 @@ for (let ifname in asked) {
 			: ap.iftype != c.NL80211_IFTYPE_AP ? 'not an access point'
 			: freq == null ? 'no access point running'
 			: null
-	});
+	};
 }
 
-// drain stale events so a previous scan doesn't count for the first band
-nl.waitfor([ c.NL80211_CMD_NEW_SCAN_RESULTS, c.NL80211_CMD_SCAN_ABORTED ], 1);
+function radio_target(name) {
+	const r = wireless()?.[name], now = interfaces();
+	// not a Multi-Link one: it is on several radios
+	const aps = filter(r?.interfaces ?? [], (i) => (i.config?.mode ?? 'ap') == 'ap' && !i.config?.mlo);
+	const on_air = filter(aps, (i) => !target(i.ifname, now).error);
+	const stas = filter(r?.interfaces ?? [], (i) => i.config?.mode == 'sta' && i.ifname);
+	let ifname = on_air[0]?.ifname ?? stas[0]?.ifname, error = null;
+	if (!ifname) {
+		// its own access point is about to start: a station could be in its way
+		error = length(aps) ? 'no access point running' : add_temp(r?.iwinfo?.phy, r?.config?.radio);
+		ifname = error ? null : TEMP;
+	}
+	const t = target(ifname, interfaces());
+	return { ...t, phy: t.phy ?? r?.iwinfo?.phy ?? name, band: t.band ?? cursor().get('wireless', name, 'band'), error };
+}
 
 // Collect after each band. FLUSH is per-wiphy: on MT7996 the three bands share
 // one phy, so a later band's FLUSH would wipe earlier results if we only dumped
 // once at the end (LuCI Channel Analysis still shows neighbours; Nearby looks empty).
-const found = {};
-for (let r in radios) {
+const found = {}, radios = [];
+for (let name in asked) {
+	drop_temp();
+	let r = target(name, ifaces);
+	if (r.error == 'no such interface' && cursor().get('wireless', name) == 'wifi-device')
+		r = radio_target(name);
+	push(radios, r);
 	if (r.error)
 		continue;
 	if (now_ms() >= deadline_ms) {
@@ -452,6 +523,8 @@ for (let r in radios) {
 			found[n.bssid] = n;
 	}
 }
+
+drop_temp();
 
 for (let r in radios)
 	delete r.wiphy;

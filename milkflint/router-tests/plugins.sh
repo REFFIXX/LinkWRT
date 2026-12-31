@@ -131,6 +131,28 @@ done
 rm -f $profiles
 [ ! -f /tmp/profiles.kept ] || mv /tmp/profiles.kept $profiles
 
+# a search for networks also takes a radio by its name in the settings; there is none here to hear anything
+[ ! -f /etc/config/wireless ] || mv /etc/config/wireless /tmp/wireless.kept
+printf "config wifi-device 'radio0'\n\toption band '2g'\n" >/etc/config/wireless
+search() { ubus call milkflint.wifiscan start '{"ifaces":["'"$1"'"]}' 2>&1; }
+case "$(search nope)" in
+*'"invalid iface"'*) ;;
+*) echo "not ok - a search took a name that is no radio"; failed=1 ;;
+esac
+started=$(search radio0)
+for i in 1 2 3 4 5; do
+	results=$(ubus call milkflint.wifiscan results)
+	case "$results" in *'"running"'*) sleep 1 ;; *) break ;; esac
+done
+case "$started" in
+*'"started": true'*) ;;
+*) echo "not ok - a search did not take a radio: $started"; failed=1 ;;
+esac
+[ "$(echo "$results" | jsonfilter -e '@.state' -e '@.radios[0].band' -e '@.radios[0].error' | tr '\n' ' ')" = 'done 2g no such radio ' ] ||
+	{ echo "not ok - a radio that is not there: $results"; failed=1; }
+rm -f /etc/config/wireless
+[ ! -f /tmp/wireless.kept ] || mv /tmp/wireless.kept /etc/config/wireless
+
 [ "$tried" -ge 60 ] || { echo "not ok - only $tried methods were called"; failed=1; }
 if [ "$failed" = 0 ]; then
 	echo "ok - $tried methods answered"

@@ -397,6 +397,7 @@ let meshRunning = false;
 let homeWidgets = null;
 let themeSettings = { theme: null, custom: [] };
 let cpuTick = 0;
+let wifiScan = { seq: 1, ifaces: ['phy0-ap0', 'phy1-ap0'] };
 let luciLanguage = 'auto';
 const packagesBack = {
   enabled: true,
@@ -1480,6 +1481,7 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.wifiscan results':
       return {
         state: 'done',
+        ...wifiScan,
         started: NOW() - 60,
         finished: NOW() - 50,
         now: NOW(),
@@ -1507,6 +1509,7 @@ function milkflintStub(object, method, params = {}) {
         })),
       };
     case 'milkflint.wifiscan start':
+      wifiScan = { seq: wifiScan.seq + 1, ifaces: params.ifaces };
       return { started: true };
     case 'milkflint.radarscan status': {
       const now = Math.floor(Date.now() / 1000);

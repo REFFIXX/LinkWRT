@@ -1,0 +1,1 @@
+import{r as e,s as t}from"./uci-ClF8GMys.js";function n(e){return t(e,`device`)}function r(t){return e(t,`mlo`)}function i(e,t){return n(e).includes(t)}export{n,r,i as t};

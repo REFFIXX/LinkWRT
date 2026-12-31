@@ -62,7 +62,7 @@ const scanState = z.object({
   pid: z.number().optional(),
   finished: z.number().optional(),
   now: z.number(),
-  /** Access-point ifnames this scan was asked to listen on. */
+  /** Access-point ifnames or radios this scan was asked to listen on. */
   ifaces: z.array(z.string()).optional(),
   /** Pre-1.6.1 scans stored phy names; still accepted when reading old state. */
   phys: z.array(z.string()).optional(),
@@ -76,7 +76,7 @@ export function scanTargets(state: Pick<ScanState, 'ifaces' | 'phys'> | undefine
   return state?.ifaces ?? state?.phys ?? [];
 }
 
-/** Scan these access points for nearby networks, in the background on the router. */
+/** Scan these access points or radios for nearby networks, in the background on the router. */
 export async function startScan(ifaces: readonly string[]): Promise<void> {
   const res = await call(
     'milkflint.wifiscan',
@@ -85,7 +85,7 @@ export async function startScan(ifaces: readonly string[]): Promise<void> {
     z.object({ started: z.boolean().optional(), error: z.string().optional() }),
   );
   if (res.error !== undefined) {
-    if (res.error === 'busy') throw new Error('A scan is already running.');
+    if (res.error === 'busy') throw new Error('A scan is already running.', { cause: 'busy' });
     if (res.error === 'radar-busy')
       throw new Error('A 5 GHz radar scan is running. Wait for it to finish (or stop it), then try again.');
     throw new Error(`The router refused the scan (${res.error}).`);

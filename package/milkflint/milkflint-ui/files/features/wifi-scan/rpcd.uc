@@ -5,9 +5,11 @@
 //
 // Callers pass access-point ifnames (not phy names): on MT7996 multi-radio
 // the bands share one phy, so a phy list would scan the wrong interfaces.
+// Or radios, by their section in the settings: wifi-scan finds what listens there.
 'use strict';
 
 import { mkdir, readfile, rename, writefile } from 'fs';
+import { cursor } from 'uci';
 
 const STATE = '/tmp/milkflint/wifi-scan.json';
 // a scan that hasn't finished by then died (wifi-scan allows ~90 s for three
@@ -46,9 +48,14 @@ function valid_iface(name) {
 		&& readfile(`/sys/class/net/${name}/phy80211/name`) != null;
 }
 
+function valid_radio(name) {
+	return type(name) == 'string' && match(name, /^[A-Za-z0-9_]+$/s)
+		&& cursor().get('wireless', name) == 'wifi-device';
+}
+
 return {
 	'milkflint.wifiscan': {
-		// scan these access points, one band after another; their devices
+		// scan these access points or radios, one band after another; their devices
 		// hear nothing from them for the second or few each scan takes
 		start: {
 			args: { ifaces: [] },
@@ -58,7 +65,7 @@ return {
 					return { error: 'invalid ifaces' };
 				const unique = [];
 				for (let name in ifaces) {
-					if (!valid_iface(name))
+					if (!valid_iface(name) && !valid_radio(name))
 						return { error: 'invalid iface' };
 					if (index(unique, name) < 0)
 						push(unique, name);

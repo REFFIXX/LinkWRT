@@ -3,8 +3,10 @@
 // in client mode, on an interface with DHCP in the firewall's internet zone.
 // LuCI's "Join Network" makes the same, so one from there is shown here too.
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
+import { ifaceRadios } from '@/lib/wifi-iface';
 import { backupChanges, isBackup, withoutBackup } from '../modem/model';
 import type { ScannedNetwork } from '../wifi-scan/api';
+import type { BandId } from '../wifi-scan/spectrum';
 import type { Reading } from '@/components/charts/place';
 import type { Station } from '@/lib/api/wireless';
 
@@ -94,17 +96,46 @@ export interface Joinable {
   security: Security | undefined;
 }
 
-/** What was heard, one row for each name on a band, the strongest first. */
+/** A network in the list: its name and its kind. An open one is never the protected one of that name. */
+export function joinKey({ ssid, security }: Pick<Joinable, 'ssid' | 'security'>): string {
+  const kind = security === undefined ? 'other' : needsKey(security) ? 'password' : 'open';
+  return `${kind}/${ssid}`;
+}
+
+/** What was heard, one entry for each network on a band, the strongest first. */
 export function joinable(networks: readonly ScannedNetwork[]): Joinable[] {
   const best = new Map<string, Joinable>();
   for (const n of networks) {
     if (n.ssid === null || n.ssid === '') continue;
-    const id = `${n.band}/${n.ssid}`;
+    const security = securityFrom(n.security);
+    const id = `${n.band}/${joinKey({ ssid: n.ssid, security })}`;
     const seen = best.get(id);
     if (seen !== undefined && (seen.signal ?? -200) >= (n.signal ?? -200)) continue;
-    best.set(id, { ssid: n.ssid, band: n.band, signal: n.signal, channel: n.channel, security: securityFrom(n.security) });
+    best.set(id, { ssid: n.ssid, band: n.band, signal: n.signal, channel: n.channel, security });
   }
   return [...best.values()].sort((a, b) => (b.signal ?? -200) - (a.signal ?? -200));
+}
+
+/** The rows of the list: each network with the bands it was heard on, the strongest first. */
+export function joinRows(heard: readonly Joinable[], band: BandId | 'all'): Joinable[][] {
+  // one that can't be joined comes last, however strong it is
+  const rank = (n: Joinable): number => (n.signal ?? -200) - (n.security === undefined ? 1000 : 0);
+  const shown = heard.filter((n) => band === 'all' || n.band === band).sort((a, b) => rank(b) - rank(a));
+  const rows = new Map<string, Joinable[]>();
+  for (const n of shown) {
+    const row = rows.get(joinKey(n));
+    if (row === undefined) rows.set(joinKey(n), [n]);
+    else row.push(n);
+  }
+  return [...rows.values()];
+}
+
+/** dBm at which 5 and 6 GHz are the better choice, also beside a stronger 2.4 GHz */
+const FAST_ENOUGH = -70;
+
+/** The band that a tap takes. */
+export function bestBand(row: readonly Joinable[]): Joinable | undefined {
+  return row.find((n) => n.band !== '2g' && (n.signal ?? -200) >= FAST_ENOUGH) ?? row[0];
 }
 
 /** A repeater of the home's own network: its Wi-Fi client is in another zone than the internet. It is not ours. */
@@ -210,6 +241,17 @@ export function uplinkChanges(c: UplinkConfigs, d: UplinkDraft): UplinkResult {
     if (stale.length > 0) changes.push({ op: 'unset', config: 'wireless', section: saved.section, options: stale });
   }
   const section = saved?.section ?? IFACE;
+  const isOff = (name: string): boolean => c.wireless.some((s) => s['.name'] === name && bool(s, 'disabled'));
+  if (isOff(d.radio)) {
+    changes.push({ op: 'set', config: 'wireless', section: d.radio, values: { disabled: '0' } });
+    // what was not on the air with it stays off, on whatever page it was set up
+    for (const s of c.wireless) {
+      const on = ifaceRadios(s);
+      if (s['.type'] !== 'wifi-iface' || s['.name'] === section || bool(s, 'disabled')) continue;
+      if (on.includes(d.radio) && on.every(isOff))
+        changes.push({ op: 'set', config: 'wireless', section: s['.name'], values: { disabled: '1' } });
+    }
+  }
   const guard = c.milkflint.find((s) => s['.name'] === GUARD);
   if (guard === undefined) {
     changes.push({ op: 'add', config: 'milkflint', type: 'wifi_uplink', name: GUARD, values: { section } });

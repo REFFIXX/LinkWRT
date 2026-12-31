@@ -324,28 +324,182 @@ async function packages() {
   );
 }
 
+// A search through an interface or a radio, as the pages ask for it: it leaves nothing behind.
+async function search(name, what) {
+  const before = sh("uci show wireless");
+  const last = JSON.parse(sh("ubus call milkui.wifiscan results"));
+  const started = JSON.parse(
+    sh(`ubus call milkui.wifiscan start '{"ifaces":["${name}"]}'; true`),
+  );
+  let found = {};
+  await until(() => {
+    found = JSON.parse(sh("ubus call milkui.wifiscan results"));
+    return found.seq !== last.seq && found.state !== "running";
+  });
+  const radio = found.radios?.[0];
+  check(
+    `a search through ${what}`,
+    started.started === true && radio?.error === null,
+    JSON.stringify([started, radio]),
+  );
+  check(
+    "and it leaves nothing behind",
+    !sh("ls /sys/class/net").includes("wifiscan0") &&
+      sh("uci show wireless") === before,
+    sh("iw dev; uci show wireless"),
+  );
+  return {
+    ...found,
+    through: radio?.ifname,
+    phone: found.networks?.some((n) => n.ssid === "Phone") ?? false,
+  };
+}
+
+// The phone is heard on 2.4 GHz, whatever the first radio does.
+async function searches() {
+  const own = () => sh("iwinfo").includes('ESSID: "Milk 0"');
+  const first = () =>
+    JSON.parse(
+      sh("ubus call luci-rpc getWirelessDevices"),
+    ).radio0.interfaces.map((i) => i.ifname);
+  await until(own);
+  const [ap] = first();
+
+  const old = await search(ap, "an interface");
+  check(
+    "an interface gets the answer that Nearby Networks knows",
+    Object.keys(old.radios[0]).sort().join(" ") ===
+      "band center duration_ms error ifname mhz phy width" &&
+      old.radios[0].ifname === ap,
+    JSON.stringify(old.radios),
+  );
+  let heard = await search("radio0", "a radio with its own Wi-Fi");
+  check(
+    "its own Wi-Fi hears the phone",
+    heard.phone && heard.through === ap,
+    JSON.stringify(heard),
+  );
+
+  sh("uci set wireless.radio0.disabled=1; uci commit wireless; wifi reload");
+  await until(() => !own() && first().length === 0);
+  heard = await search("radio0", "a radio that is off");
+  check(
+    "it hears the phone too",
+    heard.phone && heard.through === "wifiscan0",
+    JSON.stringify(heard),
+  );
+  // as a search that was killed leaves it
+  sh(`iw phy ${old.radios[0].phy} interface add wifiscan0 type station`);
+  heard = await search("radio0", "a radio after a search that was killed");
+  check("and it hears the phone", heard.phone, JSON.stringify(heard));
+
+  sh("uci delete wireless.radio0.disabled; uci commit wireless; wifi reload");
+  check("its own Wi-Fi is back", await until(own), sh("iwinfo"));
+}
+
+// The same with the other Wi-Fi joined, and without an own one on that radio.
+async function searchesJoined(own, routes) {
+  const joined = () => routes().includes("10.77.0.1");
+  sh(
+    "uci set wireless.default_radio0.disabled=1; uci commit wireless; wifi reload",
+  );
+  await wait(5000);
+  await until(() => !sh("iwinfo").includes('ESSID: "Milk 0"') && joined());
+  const heard = await search("radio0", "a radio that only joined a Wi-Fi");
+  check(
+    "the connection hears the phone, and stays",
+    heard.phone && heard.through !== "wifiscan0" && joined(),
+    JSON.stringify(heard),
+  );
+  sh("/root/phone off");
+  await wait(15000);
+  await search("radio0", "a radio that looks for its Wi-Fi");
+  sh(
+    "/root/phone on; uci delete wireless.default_radio0.disabled; uci commit wireless; wifi reload",
+  );
+  await wait(5000);
+  check(
+    "both are back",
+    await until(() => own() === "Channel: 11" && joined()),
+    sh("iwinfo; ip route"),
+  );
+}
+
+async function joinPhone() {
+  await go("internet");
+  await page.getByRole("button", { name: "Join a network…" }).click();
+  // it searches by itself, and a search can miss the phone
+  const phone = page.getByRole("button", { name: /^Phone/ });
+  const again = page.getByRole("button", { name: "Look again" });
+  await again.waitFor({ timeout: 90000 });
+  for (let i = 0; i < 2 && !(await phone.count()); i++) {
+    await again.click();
+    await page.getByRole("button", { name: "Listening…" }).waitFor();
+    await again.waitFor({ timeout: 90000 });
+  }
+  await phone.click();
+  await page.getByLabel("Password of Phone").fill("phone-password");
+  await page.getByRole("button", { name: "Join", exact: true }).click();
+}
+
+async function leavePhone() {
+  await go("internet");
+  await page.getByRole("button", { name: "Remove…" }).click();
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+}
+
+// The radio is off, and its own Wi-Fi is still on in the settings: joining must not bring that back.
+async function joinRadioOff(routes) {
+  const ownOff = () => !sh("iwinfo").includes('ESSID: "Milk 0"');
+  const joined = () => routes().includes("10.77.0.1");
+  sh("uci set wireless.radio0.disabled=1; uci commit wireless; wifi reload");
+  await until(ownOff);
+  const before = sh("uci show wireless");
+
+  await joinPhone();
+  await until(() => sh("uci show wireless").includes("'Phone'"));
+  // the page can't say any more that it still reaches the router
+  await page.context().setOffline(true);
+  check(
+    "it joins on a radio that was off, without its own Wi-Fi",
+    (await until(joined)) && ownOff(),
+    sh("iwinfo; uci show wireless"),
+  );
+  let back = false;
+  for (let i = 0; i < 48 && !back; i++) {
+    await wait(5000);
+    back = sh("uci show wireless") === before;
+  }
+  check(
+    "a page that lost the router takes the radio back too",
+    back && (await until(() => ownOff() && !joined())),
+    sh("uci show wireless; iwinfo"),
+  );
+  await page.context().setOffline(false);
+
+  await joinPhone();
+  check(
+    "and it stays when the page is there",
+    (await until(joined)) && ownOff(),
+    sh("iwinfo; uci show wireless"),
+  );
+  await wait(15000);
+  await leavePhone();
+  await until(() => !sh("uci show wireless").includes("'Phone'"));
+  sh(
+    "uci delete wireless.default_radio0.disabled; uci commit wireless; wifi reload",
+  );
+  check("its own Wi-Fi can go on again", await until(() => !ownOff()));
+}
+
 // Internet over Wi-Fi: the phone next to the router is a line, and when it leaves, the router's own
 // Wi-Fi on that band stays.
 async function uplink() {
   const own = () =>
     sh(`iwinfo | grep -A3 'ESSID: "Milk 0"' | grep -o 'Channel: [0-9]*'`);
   const routes = () => sh("ip -4 route show default");
-  await go("internet");
-  await page.getByRole("button", { name: "Join a network…" }).click();
-  for (
-    let i = 0;
-    i < 3 && !(await page.getByRole("button", { name: /^Phone/ }).count());
-    i++
-  ) {
-    await page.getByRole("button", { name: "Look for networks" }).click();
-    await page.getByRole("button", { name: "Listening…" }).waitFor();
-    await page
-      .getByRole("button", { name: "Look for networks" })
-      .waitFor({ timeout: 90000 });
-  }
-  await page.getByRole("button", { name: /^Phone/ }).click();
-  await page.getByLabel("Password of Phone").fill("phone-password");
-  await page.getByRole("button", { name: "Join", exact: true }).click();
+  await searches();
+  await joinPhone();
   check(
     "it joins another Wi-Fi",
     await until(() => routes().includes("10.77.0.1")),
@@ -367,6 +521,7 @@ async function uplink() {
     await until(() => sh("mwan3 interfaces 2>&1; true").includes("wwan")),
     sh("uci show mwan3"),
   );
+  await searchesJoined(own, routes);
 
   sh("/root/phone off");
   await wait(15000);
@@ -393,9 +548,7 @@ async function uplink() {
   );
   sh("ifup wan");
 
-  await go("internet");
-  await page.getByRole("button", { name: "Remove…" }).click();
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await leavePhone();
   check(
     "it leaves without a trace",
     await until(
@@ -408,6 +561,7 @@ async function uplink() {
     ),
     sh("uci show network; uci show mwan3"),
   );
+  await joinRadioOff(routes);
 }
 
 // Five networks beside the main one, and one of them tagged for an access point that knows VLANs.

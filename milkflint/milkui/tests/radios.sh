@@ -12,6 +12,7 @@ driver=nl80211
 ssid=Phone
 hw_mode=g
 channel=11
+beacon_int=20
 ieee80211n=1
 wpa=2
 wpa_key_mgmt=WPA-PSK

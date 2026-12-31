@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ScannedNetwork } from '../src/features/wifi-scan/api.ts';
 import {
+  bestBand,
   joinable,
+  type Joinable,
+  joinKey,
+  joinRows,
   removeUplinkChanges,
   savedUplink,
   securityFrom,
@@ -191,6 +195,94 @@ test('how to join, from what was heard', () => {
       ['A', -60],
     ],
   );
+});
+
+const row = (ssid: string, band: Joinable['band'], signal: number, security: Joinable['security'] = 'psk2'): Joinable => ({
+  ssid,
+  band,
+  signal,
+  channel: 1,
+  security,
+});
+
+test('a name is one row for all its bands, and an open one of that name is another', () => {
+  const psk = { privacy: true, rsn: { ciphers: ['ccmp'], akm: ['psk'], mfp: null } };
+  const found = joinable([
+    heard({ ssid: 'Cafe', band: '2g', signal: -40 }),
+    heard({ ssid: 'Cafe', band: '2g', signal: -60, security: psk }),
+    heard({ ssid: 'Cafe', band: '5g', signal: -50, security: psk }),
+  ]);
+  assert.deepEqual(
+    joinRows(found, 'all').map((r) => r.map((n) => [n.band, n.security])),
+    [
+      [['2g', 'none']],
+      [
+        ['5g', 'psk2'],
+        ['2g', 'psk2'],
+      ],
+    ],
+  );
+  assert.notEqual(joinKey(row('Cafe', '2g', -40, 'none')), joinKey(row('Cafe', '2g', -40)));
+  assert.equal(joinKey(row('Cafe', '2g', -40, 'sae')), joinKey(row('Cafe', '5g', -40)));
+});
+
+test('the strongest row is first, and one that cannot be joined is last', () => {
+  const rows = joinRows(
+    [
+      { ...row('Staff', '5g', -30), security: undefined },
+      row('Weak', '2g', -80),
+      row('Hotel', '2g', -60),
+      row('Hotel', '5g', -75),
+    ],
+    'all',
+  );
+  assert.deepEqual(
+    rows.map((r) => r[0]?.ssid),
+    ['Hotel', 'Weak', 'Staff'],
+  );
+});
+
+test('a tap takes 5 or 6 GHz when that is good enough, and only the band of the filter', () => {
+  const best = (all: Joinable[], band: Parameters<typeof joinRows>[1] = 'all'): string | undefined => {
+    const [first] = joinRows(all, band);
+    return first && bestBand(first)?.band;
+  };
+  assert.equal(best([row('Hotel', '2g', -40), row('Hotel', '5g', -70)]), '5g');
+  assert.equal(best([row('Hotel', '2g', -40), row('Hotel', '5g', -71)]), '2g');
+  assert.equal(best([row('Hotel', '2g', -80), row('Hotel', '5g', -75)]), '5g');
+  assert.equal(best([row('Hotel', '2g', -40), row('Hotel', '5g', -60)], '2g'), '2g');
+});
+
+test('a radio that is off is turned on, and brings back nothing that was off with it', () => {
+  const c = start();
+  c.wireless = [
+    section('wifi-device', 'radio0', { band: '2g' }),
+    section('wifi-device', 'radio1', { band: '5g', disabled: '1' }),
+    section('wifi-device', 'radio2', { band: '6g', disabled: '1' }),
+    section('wifi-iface', 'default_radio0', { device: 'radio0', mode: 'ap' }),
+    section('wifi-iface', 'default_radio1', { device: 'radio1', mode: 'ap' }),
+    section('wifi-iface', 'guest', { device: 'radio1', mode: 'ap', disabled: '0' }),
+    section('wifi-iface', 'default_radio2', { device: 'radio2', mode: 'ap' }),
+    section('wifi-iface', 'mlo_on', { device: ['radio0', 'radio1'], mode: 'ap', mlo: '1' }),
+    section('wifi-iface', 'mlo_off', { device: ['radio1', 'radio2'], mode: 'ap', mlo: '1' }),
+  ];
+  const off = (u: UplinkConfigs): string[] => u.wireless.filter((s) => s['disabled'] === '1').map((s) => s['.name']);
+  const next = join(c, phone);
+  assert.deepEqual(off(next), ['radio2', 'default_radio1', 'guest', 'mlo_off']);
+  assert.equal(next.wireless.find((s) => s['.name'] === 'radio1')?.['disabled'], '0');
+  assert.equal(savedUplink(next)?.enabled, true);
+  // the radio of the other band is on: nothing changes there
+  assert.deepEqual(join(c, { ...phone, radio: 'radio0' }).wireless.slice(0, -1), c.wireless);
+});
+
+test('a joined network that moves to a radio that is off is not turned off with it', () => {
+  const c = join(start(), phone);
+  c.wireless = c.wireless.map((s) =>
+    s['.name'] === 'radio1' ? section('wifi-device', 'radio1', { band: '5g', disabled: '1' }) : s,
+  );
+  const next = join(c, phone);
+  assert.equal(savedUplink(next)?.enabled, true);
+  assert.equal(next.wireless.find((s) => s['.name'] === 'default_radio1')?.['disabled'], '1');
 });
 
 test('a password that cannot be right is refused', () => {
