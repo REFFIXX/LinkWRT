@@ -17,10 +17,13 @@ const busy = (m: Measured): boolean => m.phase === 'down' || m.phase === 'up';
 
 export function MeasureCard({
   disabled,
+  stopped = false,
   onUse,
   onRunning,
 }: {
   disabled: boolean;
+  /** Smart Queue doesn't run as saved: a measurement may be why */
+  stopped?: boolean;
   onUse: (down: string, up: string) => void;
   /** a measurement starts, and ends: Smart Queue is off in between */
   onRunning?: (running: boolean) => void;
@@ -66,7 +69,7 @@ export function MeasureCard({
       return before;
     });
 
-  // a run that began before this page did: a reload, or another tab
+  // a run that this page did not start: before a reload, or from another tab
   const resume = useEffectEvent((m: Measured | null) => {
     if (alive.current && !running && m !== null && busy(m)) void follow();
   });
@@ -76,7 +79,7 @@ export function MeasureCard({
     return () => {
       alive.current = false;
     };
-  }, []);
+  }, [stopped]);
 
   const done = now?.phase === 'done' && now.down !== undefined && now.up !== undefined ? now : undefined;
   return (

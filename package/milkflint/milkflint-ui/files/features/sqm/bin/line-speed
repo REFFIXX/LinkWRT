@@ -35,6 +35,8 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 1' INT TERM
+# before Smart Queue is off: an open page asks why it is
+say down
 if tc qdisc show | grep -q 'qdisc cake'; then
 	shaped=1
 	/etc/init.d/sqm stop >/dev/null 2>&1
@@ -97,7 +99,6 @@ fill() {
 	rate=$(((b - a) * 8 / (u - t) / 10))
 }
 
-say down
 idle=$(delay 3)
 fill down rx_bytes
 down=$rate down_ms=$busy

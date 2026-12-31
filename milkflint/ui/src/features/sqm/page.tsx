@@ -224,6 +224,7 @@ export function SqmPage(): ReactElement {
             {data.installed && (
               <MeasureCard
                 disabled={state.phase === 'applying'}
+                stopped={running.length > 0}
                 onRunning={setMeasuring}
                 onUse={(down, up) => {
                   set('downloadMbit', down);

@@ -54,7 +54,8 @@ const BIN = {
   ping: '#!/bin/dash\necho "64 bytes: time=10.0 ms"\n',
   flock: '#!/bin/dash\nexit 0\n',
   uptime_now: '#!/usr/bin/perl\nuse Time::HiRes "time"; printf "%.2f 0\\n", time - 1.7e9;\n',
-  sqm: '#!/bin/dash\necho "$1" >> "$ROOT/sqm"\n',
+  // and what a page would read at that moment
+  sqm: '#!/bin/dash\necho "$1" >> "$ROOT/sqm"\n/bin/cat "$ROOT/out/line-speed.json" >> "$ROOT/seen" 2>/dev/null\n',
 };
 
 interface Result {
@@ -64,7 +65,7 @@ interface Result {
   error?: string;
 }
 
-function measure(refuse: string, limit = ''): Promise<{ result: Result; asked: string; sqm: string }> {
+function measure(refuse: string, limit = ''): Promise<{ result: Result; asked: string; sqm: string; seen: string }> {
   const root = mkdtempSync(join(scratch, 'router-'));
   for (const d of ['bin', 'net/eth1', 'out']) mkdirSync(join(root, d), { recursive: true });
   for (const [name, text] of Object.entries(BIN)) {
@@ -93,6 +94,7 @@ function measure(refuse: string, limit = ''): Promise<{ result: Result; asked: s
         result: JSON.parse(readFileSync(join(root, 'out/line-speed.json'), 'utf8')) as Result,
         asked: readFileSync(join(root, 'asked'), 'utf8'),
         sqm: readFileSync(join(root, 'sqm'), 'utf8'),
+        seen: readFileSync(join(root, 'seen'), 'utf8'),
       });
     });
   });
@@ -100,11 +102,13 @@ function measure(refuse: string, limit = ''): Promise<{ result: Result; asked: s
 
 void describe('line-speed', { concurrency: 4 }, () => {
   test('nothing refused: both speeds, with large downloads', async () => {
-    const { result, asked, sqm } = await measure('none');
+    const { result, asked, sqm, seen } = await measure('none');
     assert.equal(result.phase, 'done');
     assert.ok((result.down ?? 0) > 10_000 && (result.up ?? 0) > 10_000, JSON.stringify(result));
     assert.doesNotMatch(asked, /bytes=5000000&/);
     assert.equal(sqm, 'stop\nstart\n');
+    // a page has to know of the run before Smart Queue is off
+    assert.match(seen, /^\{"phase":"down"/);
   });
 
   test('large downloads refused: small ones measure the line', async () => {
