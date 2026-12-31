@@ -17,7 +17,7 @@ const inputs = (ap: boolean) => ({
     section('device', 'guest_dev', { type: 'bridge', name: 'br-guest', ports: ['wan.30'] }),
     section('interface', 'guest', { proto: 'none', device: 'br-guest' }),
   ],
-  dhcp: [],
+  dhcp: [] as ReturnType<typeof section>[],
   firewall: [],
   wireless: [
     section('wifi-device', 'radio0', { band: '2g' }),
@@ -126,6 +126,18 @@ test('a router address left by an older version goes with the save', () => {
   const changes = saveVlanChanges(d, parsed);
   assert.ok(changes.some((c) => c.op === 'set' && c.section === 'guest' && c.values['proto'] === 'none'));
   assert.ok(changes.some((c) => c.op === 'unset' && c.section === 'guest' && c.options.includes('ipaddr')));
+});
+
+test('a leftover pool stops a save only where the network has an address to serve from', () => {
+  const input = {
+    ...inputs(true),
+    dhcp: [section('dhcp', 'guest', { interface: 'guest', ignore: '0', dhcpv4: 'server' })],
+  };
+  const bare = guestOf(input);
+  assert.equal(validateVlanDraft({ ...bare.draft, vid: '31' }, bare.parsed).vid, undefined);
+  input.network[4] = section('interface', 'guest', { proto: 'static', device: 'br-guest', ipaddr: ['192.168.9.1/24'] });
+  const serving = guestOf(input);
+  assert.ok(validateVlanDraft({ ...serving.draft, vid: '31' }, serving.parsed).vid !== undefined);
 });
 
 test('a network with a port of its own saves with its stored ID', () => {

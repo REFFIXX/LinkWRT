@@ -462,7 +462,12 @@ export function toChanges(f: NetForm, net: NetData, d: GuestData, onAp = false):
   const id = f.id;
   const bridge = guestBridge(id);
   // an access point set up by hand can give this network addresses itself: its network stays as it is
-  const serves = net.dhcp !== undefined && !bool(net.dhcp, 'ignore') && str(net.dhcp, 'dhcpv4') !== 'disabled';
+  // (a pool alone is no sign of that: LinkWRT up to 4.0.5 adds one on an access point too)
+  const serves =
+    net.dhcp !== undefined &&
+    !bool(net.dhcp, 'ignore') &&
+    str(net.dhcp, 'dhcpv4') !== 'disabled' &&
+    str(net.iface, 'proto') !== 'none';
   // one added and turned off again before it was ever saved: nothing to make yet
   if (!f.enabled && net.iface === undefined && Object.keys(net.aps).length === 0) return changes;
   // its label and role, where OpenWrt has none; defaults aren't written unnecessarily

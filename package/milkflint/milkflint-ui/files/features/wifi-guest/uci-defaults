@@ -40,7 +40,8 @@ ensure_pool() {
 for id in guest guest2 guest3 guest4 guest5 guest6 guest7 guest8; do
 	ensure_pool "$id"
 	# no IPv6 on a guest bridge of an access point: it would open the router's pages to guests
-	if [ -n "$ap" ] && [ "$(uci -q get "dhcp.$id.ignore" || echo 1)" = 1 ]; then
+	# (a pool on a network without an address hands out nothing)
+	if [ -n "$ap" ] && { [ "$(uci -q get "dhcp.$id.ignore" || echo 1)" = 1 ] || [ "$(uci -q get "network.$id.proto")" = none ]; }; then
 		dev=$(uci -q show network | sed -n "s/^network\.\([^.]*\)\.name='br-$id'\$/\1/p" | head -n 1)
 		if [ -n "$dev" ] && [ "$(uci -q get "network.$dev.ipv6")" != 0 ]; then
 			uci set "network.$dev.ipv6=0"

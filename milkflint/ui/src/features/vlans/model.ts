@@ -758,7 +758,9 @@ export function validateVlanDraft(d: VlanDraft, state: VlanState): Partial<Recor
     const uplink = d.untaggedPorts.find((p) => mayBeUplink(p, state));
     if (uplink !== undefined)
       errors.untaggedPorts = `${uplink} has a cable in it and may be your link to the main router. Tag it instead.`;
-    if (current?.dhcpEnabled === true) errors.vid = 'This router still hands out addresses on it. Turn that off in LuCI first.';
+    // LinkWRT up to 4.0.5 adds a pool on an access point too; without an address of its own, it hands out nothing
+    if (current?.dhcpEnabled === true && current.proto !== 'none')
+      errors.vid = 'This router still hands out addresses on it. Turn that off in LuCI first.';
     else if (state.networkSections.some((s) => s['.type'] === 'bridge-vlan' && str(s, 'device') === 'br-lan'))
       errors.vid = 'The LAN uses VLAN filtering, set up in LuCI. Change it there.';
     if (d.vid.trim() !== '' && d.taggedPorts.length === 0 && d.untaggedPorts.length === 0)

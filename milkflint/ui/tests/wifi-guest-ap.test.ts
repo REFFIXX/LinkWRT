@@ -72,6 +72,13 @@ test('a hand-made access point that serves its own guest addresses keeps them', 
   );
 });
 
+test('a leftover pool on a network without an address does not keep IPv6 on', () => {
+  const bare = { ...saved, iface: { '.name': 'guest', '.type': 'interface', proto: 'none', device: 'br-guest' }, dhcp: pool };
+  assert.ok(
+    toChanges(form, bare, data, true).some((c) => c.op === 'set' && c.section === 'guest_dev' && c.values['ipv6'] === '0'),
+  );
+});
+
 test('an access point turns IPv6 off on the guest bridge', () => {
   const added = toChanges(form, fresh, data, true).find((c) => c.op === 'add' && c.name === 'guest_dev');
   assert.equal(added?.op === 'add' ? added.values['ipv6'] : undefined, '0');

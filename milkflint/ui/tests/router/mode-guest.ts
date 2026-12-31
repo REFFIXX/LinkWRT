@@ -174,3 +174,14 @@ test('an upgrade on an access point set up by hand adds no address pool, and tur
   assert.equal(get('dhcp.guest'), '');
   assert.equal(get('network.guest_dev.ipv6'), '0');
 });
+
+test('a leftover address pool keeps guest IPv6 on only where the network has an address', () => {
+  const ipv6After = (proto: string): string => {
+    sh(`uci set dhcp.guest=dhcp; uci set dhcp.guest.interface=guest; uci set dhcp.guest.ignore=0; uci set dhcp.guest.dhcpv4=server
+      uci set network.guest.proto=${proto}; uci -q delete network.guest_dev.ipv6; uci commit`);
+    sh(upgrade);
+    return get('network.guest_dev.ipv6');
+  };
+  assert.equal(ipv6After('static'), '');
+  assert.equal(ipv6After('none'), '0');
+});
