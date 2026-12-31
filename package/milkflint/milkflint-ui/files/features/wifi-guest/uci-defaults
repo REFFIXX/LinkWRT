@@ -6,8 +6,20 @@
 # dnsmasq hands out no addresses without dhcpv4, which the Guest Wi-Fi and
 # VLANs pages did not save before 3.2.5. Off is ignore=1 or dhcpv4=disabled.
 
+# An access point, as this page switched to it or set up by hand: its main router hands out the
+# addresses, so no pool is made or turned on here.
+access_point() {
+	[ "$(uci -q get milkflint.mode.mode)" = ap ] && return 0
+	proto=$(uci -q get network.lan.proto)
+	[ "$proto" = dhcp ] || { [ "$proto" = static ] && uci -q get network.lan.gateway >/dev/null; } || return 1
+	! uci -q get dhcp.lan >/dev/null || [ "$(uci -q get dhcp.lan.ignore)" = 1 ] || ! /etc/init.d/dnsmasq enabled
+}
+ap=
+access_point && ap=1
+
 ensure_pool() {
 	id=$1
+	[ -z "$ap" ] || return 0
 	uci -q get "network.$id" >/dev/null || return 0
 	if ! uci -q get "dhcp.$id" >/dev/null; then
 		uci set "dhcp.$id=dhcp"
@@ -27,6 +39,15 @@ ensure_pool() {
 
 for id in guest guest2 guest3 guest4 guest5 guest6 guest7 guest8; do
 	ensure_pool "$id"
+	# no IPv6 on a guest bridge of an access point: it would open the router's pages to guests
+	# (a pool on a network without an address hands out nothing)
+	if [ -n "$ap" ] && { [ "$(uci -q get "dhcp.$id.ignore" || echo 1)" = 1 ] || [ "$(uci -q get "network.$id.proto")" = none ]; }; then
+		dev=$(uci -q show network | sed -n "s/^network\.\([^.]*\)\.name='br-$id'\$/\1/p" | head -n 1)
+		if [ -n "$dev" ] && [ "$(uci -q get "network.$dev.ipv6")" != 0 ]; then
+			uci set "network.$dev.ipv6=0"
+			uci set "network.$dev.milkflint_ipv6=1"
+		fi
+	fi
 	kind=$(uci -q get "milkflint.$id.kind")
 	label=$(uci -q get "milkflint.$id.label")
 	if [ "$kind" = devices ] && [ -z "$label" ]; then
@@ -41,7 +62,7 @@ for id in $(uci -q show milkflint | sed -n "s/^milkflint\.\([a-z0-9_]*\)=vlan$/\
 done
 
 [ -f /etc/config/milkflint ] || touch /etc/config/milkflint
-if [ -z "$(uci -q get milkflint.defaults.guest_dhcp)" ]; then
+if [ -z "$ap" ] && [ -z "$(uci -q get milkflint.defaults.guest_dhcp)" ]; then
 	for id in guest guest2 guest3 guest4 guest5 guest6 guest7 guest8; do
 		[ "$(uci -q get "dhcp.$id.ignore")" = 1 ] || continue
 		uci set "dhcp.$id.ignore=0"
@@ -54,5 +75,6 @@ if [ -z "$(uci -q get milkflint.defaults.guest_dhcp)" ]; then
 fi
 
 uci -q commit dhcp
+uci -q commit network
 uci -q commit milkflint
 exit 0

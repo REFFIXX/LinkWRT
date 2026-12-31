@@ -9,7 +9,6 @@ export const feature = {
   icon: UsersIcon,
   group: 'wifi',
   order: 20,
-  routerOnly: true,
   needs: { wifi: true },
   page: lazyPage(
     () => import('./page'),

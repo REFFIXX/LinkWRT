@@ -130,8 +130,8 @@ test('the real menu: radar opens the radar scan and the radar log, wifi finds th
     assert.ok(hits('traceroute').includes('#/network-diagnostics'), mode);
     assert.equal(hits('content filter').includes('#/content-filtering'), mode === 'router', mode);
     assert.equal(hits('tiktok').includes('#/content-filtering'), mode === 'router', mode);
-    // Guest Wi-Fi, the firewall and banIP are the main router's
-    assert.equal(hits('wifi').includes('#/wifi-guest'), mode === 'router', mode);
+    // an access point has Guest Wi-Fi too; the firewall and banIP are the main router's
+    assert.ok(hits('wifi').includes('#/wifi-guest'), mode);
     assert.equal(hits('zones').includes('#/firewall/zones'), mode === 'router', mode);
     assert.equal(hits('your lists').includes('#/banip/lists'), mode === 'router', mode);
   }

@@ -9,7 +9,6 @@ export const feature = {
   icon: LayersIcon,
   group: 'network',
   order: 9,
-  routerOnly: true,
   page: lazyPage(
     () => import('./page'),
     (m) => m.VlansPage,

@@ -95,11 +95,13 @@ function RoomView({
           {things.length === 0 && <li className="text-xs text-muted-foreground">No port and no Wi-Fi yet</li>}
         </ul>
       </div>
-      <ul className="flex flex-col gap-1.5" aria-label={`What ${room.label} can reach`}>
-        <Door icon={GlobeIcon} label="Internet" open={room.internet} was={was?.internet} />
-        {!alone && <Door icon={NetworkIcon} label="Other networks" open={room.others} was={was?.others} />}
-        <Door icon={SettingsIcon} label="Router settings" open={room.router} was={was?.router} />
-      </ul>
+      {!room.upstream && (
+        <ul className="flex flex-col gap-1.5" aria-label={`What ${room.label} can reach`}>
+          <Door icon={GlobeIcon} label="Internet" open={room.internet} was={was?.internet} />
+          {!alone && <Door icon={NetworkIcon} label="Other networks" open={room.others} was={was?.others} />}
+          <Door icon={SettingsIcon} label="Router settings" open={room.router} was={was?.router} />
+        </ul>
+      )}
     </li>
   );
 }

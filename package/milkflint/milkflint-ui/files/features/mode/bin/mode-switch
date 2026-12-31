@@ -177,6 +177,179 @@ function commit(c, target) {
 	}
 }
 
+const GUEST = /^guest[0-9]*$/s;
+
+// The networks with a bridge of their own, and the guest networks, as the router has them: an access
+// point can change their ports, VLAN IDs and Wi-Fi. A guest network is marked, so that one removed
+// and added again there counts as a new one.
+function keep_networks(c, brsec) {
+	const nets = [];
+	c.foreach('network', 'interface', (i) => {
+		const name = i['.name'];
+		if (name in [ 'loopback', 'lan', 'wan', 'wan6' ])
+			return;
+		const dev = device_section(c, i.device);
+		if (match(name, GUEST) || (dev != null && dev != brsec && c.get('network', dev, 'type') == 'bridge'))
+			push(nets, name);
+	});
+	const off = [], off_nets = [];
+	for (let name in nets) {
+		copy(c, 'network', name, SAVED, `network_${name}`);
+		const dev = device_section(c, c.get('network', name, 'device'));
+		if (dev != null)
+			copy(c, 'network', dev, SAVED, `device_${name}`);
+		const vid = c.get('milkflint', name, 'vid');
+		if (vid != null)
+			c.set(SAVED, 'mode', `vid_${name}`, vid);
+		let wifis = 0, wifis_off = 0;
+		c.foreach('wireless', 'wifi-iface', (w) => {
+			if (!(name in as_list(w.network)))
+				return;
+			wifis++;
+			if (w.disabled == '1') {
+				wifis_off++;
+				push(off, w['.name']);
+			}
+		});
+		if (wifis && wifis == wifis_off)
+			push(off_nets, name);
+		if (match(name, GUEST)) {
+			c.set('network', name, 'milkflint_kept', '1');
+			// no IPv6 on its bridge: the link-local address would open this router's pages to guests
+			// marked as ours, so that the way back removes it and leaves one the owner set
+			if (dev != null && c.get('network', dev, 'ipv6') != '0') {
+				c.set('network', dev, 'ipv6', '0');
+				c.set('network', dev, 'milkflint_ipv6', '1');
+			}
+		}
+	}
+	set_list(c, SAVED, 'mode', 'nets', nets);
+	set_list(c, SAVED, 'mode', 'wifi_off', off);
+	set_list(c, SAVED, 'mode', 'wifi_off_nets', off_nets);
+	c.set(SAVED, 'mode', 'nets_kept', '1');
+}
+
+// a guest network's address is the router's gateway on it: an access point
+// that kept it could clash with the main router on the same VLAN
+function drop_guest_addresses(c) {
+	const names = [];
+	c.foreach('network', 'interface', (i) => {
+		if (match(i['.name'], GUEST) && i.proto == 'static')
+			push(names, i['.name']);
+	});
+	for (let name in names) {
+		c.set('network', name, 'proto', 'none');
+		c.delete('network', name, 'ipaddr');
+		c.delete('network', name, 'netmask');
+	}
+}
+
+function wifi_off(c, net) {
+	const sections = [];
+	c.foreach('wireless', 'wifi-iface', (w) => {
+		if (net in as_list(w.network))
+			push(sections, w['.name']);
+	});
+	for (let w in sections)
+		c.set('wireless', w, 'disabled', '1');
+}
+
+// as it was before the switch: a power cut while switching back can have restored it already
+function same_as_saved(c, name) {
+	const options = (s) => {
+		const out = [];
+		for (let k in sort(keys(s ?? {})))
+			if (substr(k, 0, 1) != '.' && k != 'milkflint_kept')
+				push(out, [ k, s[k] ]);
+		return sprintf('%J', out);
+	};
+	return options(c.get_all('network', name)) == options(c.get_all(SAVED, `network_${name}`));
+}
+
+// The kept networks come back as they were. A guest network added on the access point has no router
+// settings: it's off, with its Wi-Fi's settings kept for the Guest or IoT page. None of them may stay
+// on the internet port.
+function put_back_networks(c, m, port, brsec) {
+	const restored = {};
+	const cables = [];
+	for (let name in as_list(m?.nets)) {
+		const guest = match(name, GUEST);
+		// one removed on the access point stays removed
+		if (c.get('network', name) != null &&
+		    (!guest || c.get('network', name, 'milkflint_kept') == '1' || same_as_saved(c, name))) {
+			// an access point leaves the interface of the others alone, so only a guest's goes back
+			if (guest)
+				put_back_section(c, `network_${name}`, 'network', name);
+			const dev = c.get(SAVED, `device_${name}`, 'name');
+			if (dev != null)
+				put_back_section(c, `device_${name}`, 'network', device_section(c, dev) ?? `${name}_dev`);
+			const vid = m[`vid_${name}`];
+			if (vid == null)
+				c.delete('milkflint', name, 'vid');
+			else {
+				if (c.get('milkflint', name) == null)
+					c.set('milkflint', name, guest ? 'guest_network' : 'vlan');
+				c.set('milkflint', name, 'vid', vid);
+			}
+			restored[name] = true;
+		}
+		else {
+			for (let p in as_list(c.get(SAVED, `device_${name}`, 'ports')))
+				if (index(p, '.') < 0)
+					push(cables, p);
+		}
+		c.delete(SAVED, `network_${name}`);
+		c.delete(SAVED, `device_${name}`);
+	}
+	const rest = [];
+	c.foreach('network', 'interface', (i) => {
+		if (match(i['.name'], GUEST) && !restored[i['.name']])
+			push(rest, i['.name']);
+	});
+	for (let name in rest) {
+		const dev = device_section(c, c.get('network', name, 'device'));
+		if (m?.nets_kept == '1') {
+			wifi_off(c, name);
+			c.delete('network', name);
+			if (dev != null)
+				c.delete('network', dev);
+			continue;
+		}
+		// switched by hand or by an older version: nothing to restore, so only what's ours comes off: the
+		// IPv6 setting an access point got, and the internet port
+		if (dev != null && c.get('network', dev, 'milkflint_ipv6') == '1') {
+			if (c.get('network', dev, 'ipv6') == '0')
+				c.delete('network', dev, 'ipv6');
+			c.delete('network', dev, 'milkflint_ipv6');
+		}
+		if (dev == null || port == null)
+			continue;
+		const ports = as_list(c.get('network', dev, 'ports'));
+		const left = filter(ports, (p) => p != port && index(p, `${port}.`) != 0);
+		if (length(left) != length(ports)) {
+			set_list(c, 'network', dev, 'ports', left);
+			wifi_off(c, name);
+		}
+	}
+	// a cable of a network that's gone would be in no network at all: it goes to the home network
+	const used = {};
+	c.foreach('network', 'device', (s) => {
+		for (let p in as_list(s.ports))
+			used[p] = true;
+	});
+	const home = as_list(brsec != null ? c.get('network', brsec, 'ports') : null);
+	const orphans = filter(cables, (p) => p != port && !used[p]);
+	if (brsec != null && length(orphans))
+		set_list(c, 'network', brsec, 'ports', [ ...home, ...orphans ]);
+	// Wi-Fi that was off stays off, though the access point turned it on
+	for (let w in as_list(m?.wifi_off))
+		if (c.get('wireless', w) != null)
+			c.set('wireless', w, 'disabled', '1');
+	for (let name in as_list(m?.wifi_off_nets))
+		if (restored[name])
+			wifi_off(c, name);
+}
+
 function to_ap(req) {
 	if (!access(`/etc/config/${SAVED}`))
 		writefile(`/etc/config/${SAVED}`, '');
@@ -209,6 +382,7 @@ function to_ap(req) {
 	c.delete(SAVED, 'mode');
 	c.set(SAVED, 'mode', 'mode');
 	set_list(c, SAVED, 'mode', 'extra_dhcp', extra_dhcp);
+	keep_networks(c, brsec);
 	const ports = as_list(c.get('network', brsec, 'ports'));
 	c.set(SAVED, 'mode', 'bridge', brsec);
 	set_list(c, SAVED, 'mode', 'ports', ports);
@@ -221,6 +395,12 @@ function to_ap(req) {
 			push(queues, q['.name']);
 	});
 	set_list(c, SAVED, 'mode', 'sqm', queues);
+	const guest_queues = [];
+	c.foreach('sqm', 'queue', (q) => {
+		if (q.enabled == '1' && match(q.interface ?? '', /^br-guest[0-9]*(\..*)?$/s))
+			push(guest_queues, q['.name']);
+	});
+	set_list(c, SAVED, 'mode', 'guest_sqm', guest_queues);
 	if (fw != null && c.get('firewall', fw, 'flow_offloading_hw') == '1') {
 		c.set(SAVED, 'mode', 'hw_offload', '1');
 	}
@@ -290,6 +470,7 @@ function to_ap(req) {
 		c.set('dhcp', 'lan', 'ra', 'disabled');
 		c.set('dhcp', 'lan', 'ndp', 'disabled');
 	}
+	drop_guest_addresses(c);
 	for (let name in extra_dhcp) {
 		if (c.get('dhcp', name) == null)
 			continue;
@@ -300,7 +481,7 @@ function to_ap(req) {
 	}
 	if (fw != null)
 		c.set('firewall', fw, 'flow_offloading_bridge', req.bridge_offload ? '1' : '0');
-	for (let q in queues)
+	for (let q in [ ...queues, ...guest_queues ])
 		c.set('sqm', q, 'enabled', '0');
 	if (fw != null && c.get('firewall', fw, 'flow_offloading_hw') == '1' && length(queues)) {
 		c.set('firewall', fw, 'flow_offloading_hw', '0');
@@ -405,6 +586,10 @@ function to_router() {
 	for (let w in as_list(m?.wifi))
 		if (c.get('wireless', w) != null)
 			c.delete('wireless', w, 'disabled');
+	for (let q in as_list(m?.guest_sqm))
+		if (c.get('sqm', q) != null)
+			c.set('sqm', q, 'enabled', '1');
+	put_back_networks(c, m, port, brsec);
 	set_mode(c, 'router');
 	for (let s in [ 'network_lan', 'network_wan', 'network_wan6', 'dhcp_lan', 'mode' ])
 		c.delete(SAVED, s);

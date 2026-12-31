@@ -108,6 +108,8 @@ jobs:
           - device-control
           - devices
           - firewall-log
+          - ap-guest
+          - mode-guest
           - firewall
           - phone-backup
           - second-port

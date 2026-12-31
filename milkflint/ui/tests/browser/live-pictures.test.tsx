@@ -58,6 +58,7 @@ const room = (id: string, things: Room['things'], others: boolean): Room => ({
   internet: true,
   others,
   router: others,
+  upstream: false,
 });
 const port = { key: 'port:lan5', label: 'LAN 5', kind: 'port', live: true } as const;
 

@@ -39,6 +39,7 @@ import {
   deleteVlanChanges,
   draftFromVlan,
   isGuestSsid,
+  mayBeUplink,
   newVlanDraft,
   saveVlanChanges,
   type VlanDraft,
@@ -87,6 +88,8 @@ export function VlansPage(): ReactElement {
   const { state: dialogApplyState, apply: applyDialog, reset: resetDialogApply } = useApply(onDialogApplied);
   const busy = applyState.phase === 'applying' || dialogApplyState.phase === 'applying';
   const mainId = data?.networks.find((n) => n.kind === 'main')?.id ?? 'lan';
+  // an access point: ports and VLAN IDs of the guest networks, nothing a router gives
+  const ap = data?.ap === true;
 
   const pendingChanges = useMemo(() => (data === undefined ? [] : buildPendingChanges(data, pending)), [data, pending]);
   const dirty = pendingChanges.length > 0;
@@ -103,6 +106,7 @@ export function VlansPage(): ReactElement {
 
   const togglePort = (portDevice: string, targetNet: VlanNetwork): void => {
     if (data === undefined || portDevice === data.wanPort) return;
+    if (targetNet.kind !== 'main' && mayBeUplink(portDevice, data)) return;
     if (data.networks.some((n) => n.id !== targetNet.id && n.taggedPorts.includes(portDevice))) return;
     setPending((prev) => {
       const currentOwner = effectiveUntaggedOwner(portDevice, data, prev);
@@ -151,19 +155,25 @@ export function VlansPage(): ReactElement {
     <>
       <PageHeader
         title="VLANs & Ports"
-        description="Isolate networks with VLANs and assign Ethernet ports and Wi-Fi to each."
+        description={
+          ap
+            ? 'Choose the cable ports that carry your guest and IoT networks.'
+            : 'Isolate networks with VLANs and assign Ethernet ports and Wi-Fi to each.'
+        }
         actions={
-          <Button
-            disabled={data === undefined || busy}
-            onClick={() => {
-              if (data !== undefined) {
-                setPending(EMPTY_PENDING);
-                setDialogDraft(newVlanDraft(data));
-              }
-            }}
-          >
-            <PlusIcon /> Add VLAN
-          </Button>
+          ap ? undefined : (
+            <Button
+              disabled={data === undefined || busy}
+              onClick={() => {
+                if (data !== undefined) {
+                  setPending(EMPTY_PENDING);
+                  setDialogDraft(newVlanDraft(data));
+                }
+              }}
+            >
+              <PlusIcon /> Add VLAN
+            </Button>
+          )
         }
       />
 
@@ -183,7 +193,7 @@ export function VlansPage(): ReactElement {
                 icon={EthernetPortIcon}
                 title="Physical port map"
                 description="Each VLAN uses its own br-vlan<ID> bridge."
-                action={<GoLink href={href('internet')}>Change Internet port</GoLink>}
+                action={ap ? undefined : <GoLink href={href('internet')}>Change Internet port</GoLink>}
               />
               <CardContent className="pt-3">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 xl:grid-cols-10">
@@ -266,6 +276,8 @@ export function VlansPage(): ReactElement {
                 );
                 const taggedSet = new Set(net.taggedPorts);
                 const boundSsids = data.ssids.filter((g) => effectiveSsidOwner(g.key, data, pending) === net.id);
+                // an access point edits its guest networks; the others are shown
+                const readOnly = ap && net.kind !== 'guest' && !isMain;
 
                 return (
                   <Card
@@ -298,20 +310,22 @@ export function VlansPage(): ReactElement {
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            aria-label={`Edit ${net.label}`}
-                            disabled={busy}
-                            onClick={() => {
-                              setPending(EMPTY_PENDING);
-                              setDialogDraft(draftFromVlan(net, data));
-                            }}
-                          >
-                            <PencilIcon className="size-4" />
-                          </Button>
-                          {!isMain && (
+                          {!(ap && net.kind !== 'guest') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8"
+                              aria-label={`Edit ${net.label}`}
+                              disabled={busy}
+                              onClick={() => {
+                                setPending(EMPTY_PENDING);
+                                setDialogDraft(draftFromVlan(net, data));
+                              }}
+                            >
+                              <PencilIcon className="size-4" />
+                            </Button>
+                          )}
+                          {!isMain && !ap && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -337,16 +351,18 @@ export function VlansPage(): ReactElement {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3 text-sm">
-                        <div>
-                          <span className="block text-xs text-muted-foreground">Gateway</span>
-                          <span className="font-mono tabular">{net.ipaddr !== '' ? net.ipaddr : '—'}</span>
+                      {!ap && (
+                        <div className="grid grid-cols-2 gap-3 text-sm">
+                          <div>
+                            <span className="block text-xs text-muted-foreground">Gateway</span>
+                            <span className="font-mono tabular">{net.ipaddr !== '' ? net.ipaddr : '—'}</span>
+                          </div>
+                          <div>
+                            <span className="block text-xs text-muted-foreground">Netmask</span>
+                            <span className="font-mono tabular">{net.netmask}</span>
+                          </div>
                         </div>
-                        <div>
-                          <span className="block text-xs text-muted-foreground">Netmask</span>
-                          <span className="font-mono tabular">{net.netmask}</span>
-                        </div>
-                      </div>
+                      )}
 
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
@@ -378,7 +394,14 @@ export function VlansPage(): ReactElement {
                               <button
                                 key={p.device}
                                 type="button"
-                                disabled={busy || p.isWan || isTaggedHere || taggedOther !== undefined}
+                                disabled={
+                                  busy ||
+                                  readOnly ||
+                                  p.isWan ||
+                                  isTaggedHere ||
+                                  taggedOther !== undefined ||
+                                  (!isMain && !isUntaggedHere && mayBeUplink(p.device, data))
+                                }
                                 aria-pressed={isUntaggedHere || isTaggedHere}
                                 title={
                                   isTaggedHere
@@ -414,7 +437,7 @@ export function VlansPage(): ReactElement {
                           })}
                         </div>
 
-                        {data.ssids.length > 0 && (
+                        {!ap && data.ssids.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             {data.ssids.map((g) => {
                               const here = effectiveSsidOwner(g.key, data, pending) === net.id;
@@ -459,21 +482,23 @@ export function VlansPage(): ReactElement {
                         )}
                       </div>
 
-                      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t pt-3">
-                        <Badge variant={net.dhcpEnabled ? 'success' : 'outline'}>DHCP {net.dhcpEnabled ? 'on' : 'off'}</Badge>
-                        {!isMain && boundPorts.length === 0 && taggedSet.size === 0 && boundSsids.length === 0 && (
-                          <Badge variant="warning">No ports or Wi-Fi</Badge>
-                        )}
-                        {!isMain && net.blockWanSubnet && (
-                          <Badge variant="warning" className="gap-1">
-                            <ShieldAlertIcon className="size-3" />
-                            Block WAN Subnet
-                          </Badge>
-                        )}
-                        {!isMain && net.isolateFromLans && <Badge variant="secondary">Isolated</Badge>}
-                        {!isMain && net.blockRouterAdmin && <Badge variant="outline">No admin UI</Badge>}
-                        {!isMain && !net.internetAccess && <Badge variant="outline">Offline only</Badge>}
-                      </div>
+                      {!ap && (
+                        <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t pt-3">
+                          <Badge variant={net.dhcpEnabled ? 'success' : 'outline'}>DHCP {net.dhcpEnabled ? 'on' : 'off'}</Badge>
+                          {!isMain && boundPorts.length === 0 && taggedSet.size === 0 && boundSsids.length === 0 && (
+                            <Badge variant="warning">No ports or Wi-Fi</Badge>
+                          )}
+                          {!isMain && net.blockWanSubnet && (
+                            <Badge variant="warning" className="gap-1">
+                              <ShieldAlertIcon className="size-3" />
+                              Block WAN Subnet
+                            </Badge>
+                          )}
+                          {!isMain && net.isolateFromLans && <Badge variant="secondary">Isolated</Badge>}
+                          {!isMain && net.blockRouterAdmin && <Badge variant="outline">No admin UI</Badge>}
+                          {!isMain && !net.internetAccess && <Badge variant="outline">Offline only</Badge>}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 );
