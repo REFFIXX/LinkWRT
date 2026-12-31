@@ -1,0 +1,200 @@
+From: LinkWRT <https://github.com/REFFIXX/LinkWRT>
+Subject: [PATCH] sqm: share the ingress hook with another service
+
+A device has one ingress hook. bridger puts a clsact there, also on the
+bridges of guest networks, so adding the ingress qdisc failed with "File
+exists" and an upload limit of a guest network never worked.
+
+Put the redirect to the IFB in a clsact that is there already. A stop
+then deletes only that redirect, and not the filters of the other service.
+---
+--- a/src/functions.sh
++++ b/src/functions.sh
+@@ -227,6 +227,27 @@
+ }
+ 
+ 
++# A device has one ingress hook, and a clsact of another service (bridger) can
++# have it: then the redirect to the ifb goes in there too, and only that
++# redirect (prio 10 in the scripts) is ours to delete.
++ingress_hook_is_shared() {
++    $TC_BINARY qdisc show dev $IFACE | grep -q '^qdisc clsact '
++}
++
++add_ingress_hook() {
++    SILENT=1 del_ingress_hook
++    ingress_hook_is_shared || $TC qdisc add dev $IFACE handle ffff: ingress
++}
++
++del_ingress_hook() {
++    if ingress_hook_is_shared; then
++        $TC filter del dev $IFACE ingress pref 10
++    else
++        $TC qdisc del dev $IFACE ingress
++    fi
++}
++
++
+ # find the ifb device associated with a specific interface, return nothing of no
+ # ifb is associated with IF
+ get_ifb_associated_with_if() {
+@@ -235,17 +256,17 @@
+     local TMP
+     CUR_IF=$1
+     # Stray ' in the comment is a fix for broken editor syntax highlighting
+-    CUR_IFB=$( $TC_BINARY -p filter show parent ffff: dev ${CUR_IF} | grep -o -E ifb'[^)\ ]+' )    # '
++    CUR_IFB=$( $TC_BINARY -p filter show dev ${CUR_IF} ingress pref 10 | grep -o -E ifb'[^)\ ]+' )    # '
+     sqm_debug "ifb associated with interface ${CUR_IF}: ${CUR_IFB}"
+ 
+     # we could not detect an associated IFB for CUR_IF
+     if [ -z "${CUR_IFB}" ]; then
+-        TMP=$( $TC_BINARY -p filter show parent ffff: dev ${CUR_IF} )
++        TMP=$( $TC_BINARY -p filter show dev ${CUR_IF} ingress pref 10 )
+         if [ ! -z "${TMP}" ]; then
+             # oops, there is output but we failed to properly parse it? Ask for a user report
+             sqm_error "#---- CUT HERE ----#"
+             sqm_error "get_ifb_associated_with_if failed to extrect the ifb name from:"
+-            sqm_error $( $TC_BINARY -p filter show parent ffff: dev ${CUR_IF} )
++            sqm_error $( $TC_BINARY -p filter show dev ${CUR_IF} ingress pref 10 )
+             sqm_error "Please report this as an issue at https://github.com/tohojo/sqm-scripts"
+             sqm_error "Please copy and paste everything below the cut-here line into your issue report, thanks."
+         else
+@@ -478,7 +499,7 @@
+     else
+         sqm_debug "sqm_start_default: ingress shaping deactivated"
+         SILENT=1 $TC qdisc del dev ${DEV} root
+-        SILENT=1 $TC qdisc del dev ${IFACE} ingress
++        SILENT=1 del_ingress_hook
+     fi
+ 
+     return 0
+@@ -500,7 +521,7 @@
+ 
+ 
+ sqm_stop() {
+-    [ "${DOWNLINK}" -ne 0 ] && $TC qdisc del dev $IFACE ingress
++    [ "${DOWNLINK}" -ne 0 ] && del_ingress_hook
+     $TC qdisc del dev $IFACE root
+ 
+     sqm_cleanup
+--- a/src/layer_cake.qos
++++ b/src/layer_cake.qos
+@@ -32,8 +32,7 @@
+     local qdisc
+     qdisc=$(select_cake $DEV)
+ 
+-    SILENT=1 $TC qdisc del dev $IFACE handle ffff: ingress
+-    $TC qdisc add dev $IFACE handle ffff: ingress
++    add_ingress_hook
+ 
+     SILENT=1 $TC qdisc del dev $DEV root
+ 
+@@ -47,7 +46,7 @@
+ 
+     # redirect all IP packets arriving in $IFACE to ifb0
+ 
+-    $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
++    $TC filter add dev $IFACE ingress protocol all prio 10 u32 \
+ 	match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+ }
+ 
+--- a/src/piece_of_cake.qos
++++ b/src/piece_of_cake.qos
+@@ -36,8 +36,7 @@
+     sqm_debug "ingress"
+     qdisc=$(select_cake $DEV)
+ 
+-    SILENT=1 $TC qdisc del dev $IFACE handle ffff: ingress
+-    $TC qdisc add dev $IFACE handle ffff: ingress
++    add_ingress_hook
+     SILENT=1 $TC qdisc del dev $DEV root
+ 
+     [ "$ZERO_DSCP_INGRESS" -eq "1" ] && INGRESS_CAKE_OPTS="$INGRESS_CAKE_OPTS wash"
+@@ -49,7 +48,7 @@
+ 
+     # redirect all IP packets arriving in $IFACE to ifb0
+ 
+-    $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
++    $TC filter add dev $IFACE ingress protocol all prio 10 u32 \
+ 	match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+ }
+ 
+--- a/src/simple.qos
++++ b/src/simple.qos
+@@ -197,7 +197,7 @@
+ 
+     # redirect all IP packets arriving in $IFACE to $DEV
+ 
+-    $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
++    $TC filter add dev $IFACE ingress protocol all prio 10 u32 \
+         match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+ }
+ 
+@@ -212,8 +212,7 @@
+     LQ="quantum `get_htb_quantum $IFACE $CEIL ${ISHAPER_QUANTUM_DUR_US}`"
+     BURST="`get_htb_burst $IFACE $CEIL ${ISHAPER_BURST_DUR_US}`"
+ 
+-    SILENT=1 $TC qdisc del dev $IFACE handle ffff: ingress
+-    $TC qdisc add dev $IFACE handle ffff: ingress
++    add_ingress_hook
+ 
+     SILENT=1 $TC qdisc del dev $DEV root
+ 
+@@ -250,7 +249,7 @@
+ 
+     # redirect all IP packets arriving in $IFACE to $DEV
+ 
+-    $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
++    $TC filter add dev $IFACE ingress protocol all prio 10 u32 \
+         match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+ 
+ }
+--- a/src/simplest.qos
++++ b/src/simplest.qos
+@@ -57,14 +57,13 @@
+ 
+     # redirect all IP packets arriving in $IFACE to $DEV
+ 
+-    $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
++    $TC filter add dev $IFACE ingress protocol all prio 10 u32 \
+         match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+ }
+ 
+ ingress() {
+     sqm_debug "ingress"
+-    SILENT=1 $TC qdisc del dev $IFACE handle ffff: ingress
+-    $TC qdisc add dev $IFACE handle ffff: ingress
++    add_ingress_hook
+ 
+     LQ="quantum `get_htb_quantum $IFACE ${DOWNLINK} ${ISHAPER_QUANTUM_DUR_US}`"
+     BURST="`get_htb_burst $IFACE ${DOWNLINK} ${ISHAPER_BURST_DUR_US}`"
+@@ -91,7 +90,7 @@
+ 
+     # redirect all IP packets arriving in $IFACE to ifb0
+ 
+-    $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
++    $TC filter add dev $IFACE ingress protocol all prio 10 u32 \
+         match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+ 
+ }
+--- a/src/simplest_tbf.qos
++++ b/src/simplest_tbf.qos
+@@ -47,8 +47,7 @@
+ 
+ ingress() {
+     sqm_debug "ingress"
+-    SILENT=1 $TC qdisc del dev $IFACE handle ffff: ingress
+-    $TC qdisc add dev $IFACE handle ffff: ingress
++    add_ingress_hook
+ 
+     MTU=$(get_mtu $IFACE)
+     BURST="$(get_burst ${MTU:-1514} ${DOWNLINK} ${ISHAPER_BURST_DUR_US})"
+@@ -66,7 +65,7 @@
+ 
+     # redirect all IP packets arriving in $IFACE to ifb0
+ 
+-    $TC filter add dev $IFACE parent ffff: protocol all prio 10 u32 \
++    $TC filter add dev $IFACE ingress protocol all prio 10 u32 \
+         match u32 0 0 flowid 1:1 action mirred egress redirect dev $DEV
+ 
+ }
