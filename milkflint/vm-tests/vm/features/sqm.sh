@@ -22,7 +22,16 @@ check() {
 	never "hardware offload does not go around it" '[ "$(uci -q get firewall.@defaults[0].flow_offloading_hw)" = 1 ]'
 	# measuring the line turns it off, and on again after
 	[ -x /usr/libexec/milkflint/line-speed ] || return
-	LINE_SPEED_URL=http://11.22.33.1/cgi-bin LINE_SPEED_PING=11.22.33.1 /usr/libexec/milkflint/line-speed
+	measure
 	want "the line is measured" '[ "$(rpc milkflint.sqm measured @.result.phase)" = done ] && [ "$(rpc milkflint.sqm measured @.result.up)" -gt 1000 ]' 2
 	want "it is shaped again after" "tc qdisc show dev $line root | grep -q cake"
+	echo 'bytes=50000000' >/tmp/isp/refuse
+	measure
+	want "it is measured with small downloads when large ones are refused" '[ "$(rpc milkflint.sqm measured @.result.phase)" = done ] && [ "$(rpc milkflint.sqm measured @.result.down)" -gt 1000 ]' 2
+	echo '*' >/tmp/isp/refuse
+	measure
+	rm /tmp/isp/refuse
+	want "a refused test gives no speed" '[ "$(rpc milkflint.sqm measured @.result.error)" = refused ]' 2
+	want "it is shaped again after a refusal" "tc qdisc show dev $line root | grep -q cake"
 }
+measure() { LINE_SPEED_URL=http://11.22.33.1/cgi-bin LINE_SPEED_PING=11.22.33.1 /usr/libexec/milkflint/line-speed; }
