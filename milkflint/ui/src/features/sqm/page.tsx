@@ -110,6 +110,8 @@ export function SqmPage(): ReactElement {
   // the advanced sheet, open at a tab
   const [advanced, setAdvanced] = useState<TabId>();
   const live = useSqmLive();
+  // measuring the line stops Smart Queue on purpose: not a problem
+  const [measuring, setMeasuring] = useState(false);
   const form = edit ?? data?.form;
   const errors: SqmErrors = form === undefined || data === undefined ? {} : validate(form, data);
   // what tc runs against what's saved, once it has lasted past a restart
@@ -124,7 +126,7 @@ export function SqmPage(): ReactElement {
             : []),
           ...shapingProblems(data.queue, live.data.net.qdiscs),
         ];
-  const problems = useLasting(running.length === 0 ? undefined : running.join('\n'), SETTLE_MS)?.split('\n') ?? [];
+  const problems = useLasting(measuring || running.length === 0 ? undefined : running.join('\n'), SETTLE_MS)?.split('\n') ?? [];
   // Functional update: several edits in one render can't overwrite each other.
   const set = <K extends keyof SqmForm>(key: K, value: SqmForm[K]): void => {
     setEdit((current) => {
@@ -222,6 +224,7 @@ export function SqmPage(): ReactElement {
             {data.installed && (
               <MeasureCard
                 disabled={state.phase === 'applying'}
+                onRunning={setMeasuring}
                 onUse={(down, up) => {
                   set('downloadMbit', down);
                   set('uploadMbit', up);
