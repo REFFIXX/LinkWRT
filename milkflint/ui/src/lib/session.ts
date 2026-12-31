@@ -2,6 +2,7 @@
 // kind LuCI uses); it lives in sessionStorage, so it ends with the tab.
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
+import { current } from './router';
 import { call, callAnonymous, exec, NULL_SESSION, onSessionExpired, setSessionId } from './ubus';
 
 const STORAGE_KEY = 'milkflint.session';
@@ -24,7 +25,7 @@ export const OLD_DEFAULT_PASSWORD = 'password';
 export type AdminPassword = 'none' | 'old-default' | 'set';
 
 export type SessionState =
-  | { status: 'anonymous'; reason?: 'expired' | 'logged-out' }
+  | { status: 'anonymous'; reason?: 'expired' | 'logged-out' | 'idle' }
   | {
       status: 'authenticated';
       id: string;
@@ -59,6 +60,29 @@ let state: SessionState = readStored();
 if (state.status === 'authenticated') setSessionId(state.id);
 const listeners = new Set<() => void>();
 
+/** Pages where work or a measurement goes on while nobody touches them: they get an hour. */
+const LONG_WORK = /^(backup-reset|internet|packages|terminal|test-bench|traffic-flow|upgrade|wifi|wifi-driver|wifi-scan)$/;
+let used = Date.now();
+
+/** Ten minutes without a person: the tab forgets its session, as if it was closed. */
+function checkIdle(): void {
+  if (state.status === 'authenticated' && Date.now() - used >= (LONG_WORK.test(current()) ? 60 : 10) * 60_000)
+    update({ status: 'anonymous', reason: 'idle' });
+}
+
+if (typeof window !== 'undefined') {
+  setInterval(checkIdle, 1000);
+  for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel'])
+    window.addEventListener(
+      event,
+      () => {
+        checkIdle(); // the first touch after the computer slept comes too late
+        used = Date.now();
+      },
+      { capture: true, passive: true },
+    );
+}
+
 function update(next: SessionState): void {
   state = next;
   setSessionId(next.status === 'authenticated' ? next.id : NULL_SESSION);
@@ -71,7 +95,8 @@ function update(next: SessionState): void {
     } else {
       sessionStorage.removeItem(STORAGE_KEY);
     }
-    if (next.status === 'anonymous' && next.reason === 'logged-out') sessionStorage.setItem(SIGNED_OUT_KEY, '1');
+    if (next.status === 'anonymous' && (next.reason === 'logged-out' || next.reason === 'idle'))
+      sessionStorage.setItem(SIGNED_OUT_KEY, '1');
     else sessionStorage.removeItem(SIGNED_OUT_KEY);
   } catch {
     // Storage unavailable: the session just won't survive a reload.

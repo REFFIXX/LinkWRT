@@ -160,3 +160,17 @@ test('a session of the password leaves Cloudflare alone', async () => {
   expect(left).toEqual([]);
   expect(order).toEqual(['destroy']);
 });
+
+test('after ten minutes without a person it signs out, and the pass does not sign in again', async () => {
+  answer = json({ sid: SID });
+  front = () => ({ headers: { 'cf-ray': '1' } });
+  const screen = await render(<Gate fresh />);
+  await expect.element(screen.getByText('in by access')).toBeVisible();
+  await screen.rerender(<Gate />);
+  later += 60_000;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600_000);
+  await expect.element(screen.getByText('You were signed out because nobody used this page for a while.')).toBeVisible();
+  await expect.element(screen.getByLabelText('Admin password')).toBeVisible();
+  expect(asked).toEqual(['POST']);
+  clock.mockRestore();
+});

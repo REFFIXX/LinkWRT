@@ -66,9 +66,9 @@ function AccessCheck(): ReactElement {
   );
 }
 
-export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undefined }): ReactElement {
+export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | 'idle' | undefined }): ReactElement {
   // signing out holds in this tab, also where the pass could not be taken away
-  const [asking, setAsking] = useState(() => reason !== 'logged-out' && !accessJustUsed());
+  const [asking, setAsking] = useState(() => reason !== 'logged-out' && reason !== 'idle' && !accessJustUsed());
   const [refusal, setRefusal] = useState<AccessRefusal>();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -134,6 +134,9 @@ export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undef
               </p>
             )}
             {reason === 'logged-out' && <p className="text-sm text-muted-foreground">You’ve signed out.</p>}
+            {reason === 'idle' && (
+              <p className="text-sm text-muted-foreground">You were signed out because nobody used this page for a while.</p>
+            )}
           </div>
           {refused !== undefined && (
             <Note tone="warning" icon={<TriangleAlertIcon />} title="You can’t sign in with Cloudflare Access">
