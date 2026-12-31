@@ -38,7 +38,8 @@ const tree = join(scratch, 'tree');
 execFileSync('sh', [testTree, tree], { stdio: ['ignore', 'pipe', 'inherit'] });
 
 // The pretend kernel's qdiscs, per device under /sys/class/net/<dev>/.tc:
-// root (kind, handle, options), leaves, ingress, redirect.
+// root (kind, handle, options), leaves, ingress, redirect. clsact is another
+// service's hook in the ingress qdisc's place, other its filter there.
 const TC = `#!/bin/dash
 R=$SQM_ROOT
 NET=$R/sys/class/net
@@ -53,6 +54,7 @@ while [ $# -gt 0 ]; do
 	parent) parent=$2; shift 2 ;;
 	handle) handle=$2; shift 2 ;;
 	root) where=root; shift ;;
+	ingress) [ "$obj" = filter ] || break; where=ingress; shift ;;
 	*) break ;;
 	esac
 done
@@ -113,6 +115,7 @@ handle() {
 case "$obj $cmd" in
 "qdisc add" | "qdisc replace")
 	if [ "$kind" = ingress ]; then
+		[ -f "$T/clsact" ] && { echo "Error: Exclusivity flag on, cannot modify." >&2; exit 2; }
 		[ "$cmd" = add ] && [ -f "$T/ingress" ] && { echo "Error: Exclusivity flag on, cannot modify." >&2; exit 2; }
 		touch "$T/ingress"
 		exit 0
@@ -151,13 +154,17 @@ case "$obj $cmd" in
 		[ -z "$where" ] && [ -f "$T/leaves" ] && while read -r k h p a; do echo "qdisc $k $h parent $p $a"; done < "$T/leaves"
 	fi
 	[ "$where" != root ] && [ -f "$T/ingress" ] && echo "qdisc ingress ffff: parent ffff:fff1 ----------------"
+	[ "$where" != root ] && [ -f "$T/clsact" ] && echo "qdisc clsact ffff: parent ffff:fff1 "
 	;;
 "class add")
 	[ -f "$T/root" ] || { echo "Error: Failed to find qdisc with specified handle." >&2; exit 2; }
 	;;
 "filter add")
-	if [ "$parent" = ffff: ]; then
-		[ -f "$T/ingress" ] || { echo "Error: Parent Qdisc doesn't exists." >&2; exit 2; }
+	if [ "$parent" = ffff: ] && [ -f "$T/clsact" ]; then
+		echo "RTNETLINK answers: Invalid argument" >&2
+		exit 2
+	elif [ "$parent" = ffff: ] || [ "$where" = ingress ]; then
+		[ -f "$T/ingress" ] || [ -f "$T/clsact" ] || { echo "Error: Parent Qdisc doesn't exists." >&2; exit 2; }
 		rest="$kind $args"
 		case "$rest" in
 		*"redirect dev "*)
@@ -171,8 +178,18 @@ case "$obj $cmd" in
 		[ -f "$T/root" ] || { echo "Error: Parent Qdisc doesn't exists." >&2; exit 2; }
 	fi
 	;;
+"filter del")
+	# only the redirect's own pref: without one, everyone's filters go
+	case "$kind $args" in
+	"pref 10" | "prio 10") rm "$T/redirect" 2>/dev/null || { echo "Error: Filter with specified priority/protocol not found." >&2; exit 2; } ;;
+	*) rm -f "$T/redirect" "$T/other" ;;
+	esac
+	;;
 "filter show")
-	if [ "$parent" = ffff: ] && [ -f "$T/redirect" ]; then
+	[ "$where" = ingress ] && [ -f "$T/other" ] && [ "$kind $args" != "pref 10" ] &&
+		echo "filter protocol all pref 47872 bpf chain 0 handle 0x1 bridger_input:[5] direct-action not_in_hw id 5 "
+	[ "$parent" = ffff: ] && [ -f "$T/clsact" ] && exit 0
+	if { [ "$parent" = ffff: ] || [ "$where" = ingress ]; } && [ -f "$T/redirect" ]; then
 		echo "filter parent ffff: protocol all pref 10 u32 chain 0 "
 		echo "filter parent ffff: protocol all pref 10 u32 chain 0 fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:1 not_in_hw "
 		echo "  match 00000000/00000000 at 0"
@@ -406,6 +423,11 @@ class Router {
   /** a device that's up, with that many transmit queues */
   dev(name: string, queues = 1, mtu = 1500): void {
     execFileSync(join(shared, 'bin/mkdev'), [name, String(queues), 'up', String(mtu)], { env: this.env });
+  }
+
+  /** bridger has its hook on the device: a clsact, with a filter of its own */
+  bridger(name: string): void {
+    for (const f of ['clsact', 'other']) writeFileSync(join(this.net, name, '.tc', f), '');
   }
 
   gone(name: string): void {
@@ -754,6 +776,32 @@ void describe('sqm-scripts', { concurrency: 8 }, () => {
       assert.equal((await r.run('start')).status, 0);
       assert.equal((await r.run('stop')).status, 0);
       assertNothing(r, 'eth1');
+    });
+  }
+
+  // bridger's clsact is where the ingress qdisc goes: sqm shares it, and leaves it there
+  for (const script of ['piece_of_cake.qos', 'layer_cake.qos', 'simple.qos', 'simplest.qos', 'simplest_tbf.qos']) {
+    test(`an upload limit on a guest network that bridger is on too: ${script}`, async () => {
+      const r = new Router();
+      r.bridger('br-guest');
+      const qdisc = script.includes('cake') ? 'cake' : 'fq_codel';
+      r.sqm({ guest: { ...GUEST, script, qdisc, upload: '0', iqdisc_opts: '', eqdisc_opts: '' } });
+      const theirs = (): boolean[] => ['clsact', 'other'].map((f) => r.sys('br-guest', `.tc/${f}`) !== undefined);
+      const run = await r.run('start');
+      assert.equal(run.status, 0, run.out);
+      assert.equal(r.qdiscs('br-guest').redirect, 'ifb4br-guest');
+      assert.ok(r.qdiscs('ifb4br-guest').root !== undefined);
+      assert.deepEqual(theirs(), [true, true]);
+      assert.deepEqual(
+        r.syslog().filter((l) => l.includes('ERROR')),
+        [],
+      );
+      // a save starts it again, a stop takes down only what is sqm's
+      assert.equal((await r.initReload()).status, 0);
+      assert.equal(r.qdiscs('br-guest').redirect, 'ifb4br-guest');
+      assert.equal((await r.run('stop')).status, 0);
+      assertNothing(r, 'br-guest');
+      assert.deepEqual(theirs(), [true, true]);
     });
   }
 

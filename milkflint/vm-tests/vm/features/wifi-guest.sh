@@ -54,10 +54,24 @@ on() {
 		set wireless.guest_$radio.bridge_isolate='1'
 		set wireless.guest_$radio.disabled='0'
 		commit wireless
+		set sqm.guest=queue
+		set sqm.guest.enabled='1'
+		set sqm.guest.interface='br-guest'
+		set sqm.guest.upload='20000'
+		set sqm.guest.download='10000'
+		set sqm.guest.qdisc='cake'
+		set sqm.guest.script='piece_of_cake.qos'
+		set sqm.guest.linklayer='none'
+		set sqm.guest.qdisc_advanced='1'
+		set sqm.guest.qdisc_really_really_advanced='1'
+		set sqm.guest.iqdisc_opts='nonat dual-srchost'
+		set sqm.guest.eqdisc_opts='nonat dual-dsthost'
+		commit sqm
 	X
 	/etc/init.d/network reload
 	/etc/init.d/firewall reload
 	/etc/init.d/dnsmasq restart
+	rpc milkflint.sqm sync @.enabled
 }
 # a guest's phone, on the bridge of the guests
 guest() { ip netns exec guest "$@"; }
@@ -72,6 +86,10 @@ check() {
 	ip -n guest route add default via 192.168.9.1 2>/dev/null
 	want "a guest finds a name" "guest nslookup vm-test.example 192.168.9.1 | grep -q $WEB"
 	want "a guest gets an address" 'guest udhcpc -i eth0 -n -q -t 3 -s /bin/true'
+	want "what guests download has a limit" 'tc qdisc show dev br-guest root | grep -q "cake.*bandwidth 20Mbit"' 20
+	want "what guests upload has a limit" 'tc qdisc show dev ifb4br-guest root | grep -q "cake.*bandwidth 10Mbit" && tc filter show dev br-guest ingress | grep -q ifb4br-guest' 20
+	# on the router it has the ingress hook of every bridge, and Smart Queue goes in there too
+	[ ! -x /usr/sbin/bridger ] || want "bridger is on their bridge too" 'tc qdisc show dev br-guest | grep -q clsact' 20
 	never "a guest cannot open the router's page" 'guest curl -s -m 4 http://192.168.9.1/'
 	never "a guest cannot reach a device at home" "guest ping -c 1 -W 2 $HOME_IP"
 }
