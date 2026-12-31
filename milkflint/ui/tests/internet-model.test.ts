@@ -336,6 +336,31 @@ test('where the page says Smart Queue goes, as its changes move it', () => {
   assert.equal(sqmQueueTo(form({ proto: 'pppoe' }), form()), undefined, 'no queue');
 });
 
+test('DHCP hostname: the router name and an explicit * both stay as stored on other edits', () => {
+  for (const dhcpHostname of ['router', '', undefined]) {
+    const before = form({ dhcpHostname });
+    const changes = toChanges({ ...before, mtu: '1492' }, before);
+    assert.equal(wanValues(changes)['hostname'], undefined);
+    assert.ok(!wanUnset(changes).includes('hostname'));
+  }
+});
+
+test('DHCP hostname: clearing either name sends none, typing a name sends it', () => {
+  for (const name of ['router', 'old.example']) {
+    const changes = toChanges(form({ dhcpHostname: '' }), form({ dhcpHostname: name }));
+    assert.equal(wanValues(changes)['hostname'], '*');
+    assert.ok(!wanUnset(changes).includes('hostname'));
+  }
+  const before = form({ dhcpHostname: '' });
+  assert.equal(wanValues(toChanges(form({ dhcpHostname: ' new.example ' }), before))['hostname'], 'new.example');
+});
+
+test('DHCP hostname: a name from the router only needs to pass validation when edited', () => {
+  const before = form({ dhcpHostname: 'my_router' });
+  assert.deepEqual(validate({ ...before, mtu: '1492' }, before), {});
+  assert.equal(validate(before, form({ dhcpHostname: 'router' })).dhcpHostname, 'Use letters, digits, hyphens, and dots only.');
+});
+
 test('WAN MAC, MTU, and DHCP hostname: validate and write to config device / wan', () => {
   assert.ok(validate(form({ macaddr: 'ff:ff:ff:ff:ff:ff' })).macaddr !== undefined);
   assert.ok(validate(form({ macaddr: '01:00:5e:00:00:01' })).macaddr !== undefined);

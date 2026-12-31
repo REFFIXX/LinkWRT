@@ -34,7 +34,7 @@ export interface InternetForm {
   macaddr?: string | undefined;
   /** Optional WAN MTU (`576`-`9000`, `''` for link default). */
   mtu?: string | undefined;
-  /** Optional DHCP hostname sent to ISP (`network.wan.hostname`). */
+  /** DHCP hostname sent to the ISP, '' for none, undefined if the router's name is unknown. */
   dhcpHostname?: string | undefined;
   /** Existing `config device` section matching `port` (when not using an 802.1q section). */
   devSection?: string | undefined;
@@ -119,7 +119,7 @@ const isIp = (v: string): boolean => ipToInt(v) !== undefined;
 
 const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 
-export function validate(f: InternetForm): Partial<Record<keyof InternetForm, string>> {
+export function validate(f: InternetForm, before?: InternetForm): Partial<Record<keyof InternetForm, string>> {
   const e: Partial<Record<keyof InternetForm, string>> = {};
   if (f.proto === 'pppoe' && f.username === '') e.username = 'Your provider gives you this.';
   if (f.proto === 'static') {
@@ -146,7 +146,7 @@ export function validate(f: InternetForm): Partial<Record<keyof InternetForm, st
     e.mtu = 'Enter a whole number from 576 to 9000, or leave blank for default.';
   }
   const host = (f.dhcpHostname ?? '').trim();
-  if (f.proto === 'dhcp' && host !== '' && !HOSTNAME.test(host)) {
+  if (f.proto === 'dhcp' && host !== '' && host !== before?.dhcpHostname?.trim() && !HOSTNAME.test(host)) {
     e.dhcpHostname = 'Use letters, digits, hyphens, and dots only.';
   }
   return e;
@@ -182,11 +182,9 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
     }
   }
 
-  const host = (f.dhcpHostname ?? '').trim();
-  const beforeHost = (before.dhcpHostname ?? '').trim();
-  if (f.proto === 'dhcp' && host !== beforeHost) {
-    if (host === '') unset.push('hostname');
-    else values['hostname'] = host;
+  const host = f.dhcpHostname?.trim();
+  if (f.proto === 'dhcp' && host !== undefined && host !== before.dhcpHostname?.trim()) {
+    values['hostname'] = host === '' ? '*' : host;
   }
 
   const macRaw = (f.macaddr ?? '').trim();
