@@ -1,5 +1,30 @@
 # Copyright (C) 2013 OpenWrt.org
 
+# LinkWRT's quiet hours and OpenWrt's ordinary LED writers share the case lights.
+milkflint_case_controls() {
+	[ -x /usr/libexec/milkflint/case-leds ] && [ ! -e /usr/share/milkflint/addon ] &&
+		[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = glinet,gl-mt3000 ] && command -v flock >/dev/null
+}
+
+milkflint_led_lock() {
+	if milkflint_case_controls; then
+		(
+			flock 8 || exit 1
+			"$@"
+		) 8>/tmp/milkflint-case-led.lock
+	else
+		"$@"
+	fi
+}
+
+milkflint_quiet_lights() {
+	milkflint_case_controls && /usr/libexec/milkflint/case-leds quiet
+}
+
+milkflint_case_led() {
+	[ "$1" = white:system ] || [ "$1" = blue:run ]
+}
+
 get_dt_led_path() {
 	local ledpath
 	local basepath="/proc/device-tree"

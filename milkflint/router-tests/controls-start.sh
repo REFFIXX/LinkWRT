@@ -36,3 +36,17 @@ test "$calls" = 3
 test "$started" = 1
 test "$(cat "$driver/bind")" = gpio-keys
 echo 'ok - only a missing side on a router with a switch asks for a new event'
+
+chosen=
+uci() { [ "$3" = milkflint.controls.quiet_enabled ] && printf '%s\n' "$chosen"; }
+ucode() { [ "$2" = 'import * as controls from "/usr/libexec/milkflint/controls.uc"; exit(controls.quiet_pair() && controls.quiet_hours().enabled ? 0 : 1)' ]; }
+procd_open_instance() { started=1; }
+procd_set_param() { :; }
+procd_close_instance() { :; }
+started=0
+start_service
+test "$started" = 0
+chosen=1
+start_service
+test "$started" = 1
+echo 'ok - quiet hours start their own controller with the daytime display off'

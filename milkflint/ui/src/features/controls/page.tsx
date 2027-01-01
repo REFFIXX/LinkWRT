@@ -6,6 +6,7 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -18,8 +19,11 @@ import {
   type Action,
   type Controls,
   getControls,
+  type QuietHours,
+  type QuietHoursSettings,
   setConnection,
   setLights,
+  setQuietHours,
   setSwitch,
   type SideSwitch,
   switchText,
@@ -27,7 +31,139 @@ import {
 import { FanCard } from './fan-card';
 import { feature } from './feature';
 
+// a switch in a form has a hidden input beside it, so its row does not see a lone switch and puts it below the label
+const SWITCH_ROW = '@max-[40rem]:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]:gap-4';
+
 const BLINK = 'motion-safe:animate-[mf-fade-in_1s_steps(2,jump-none)_infinite]';
+
+function hoursChanged(next: QuietHoursSettings, saved: QuietHoursSettings): boolean {
+  return (
+    next.enabled !== saved.enabled ||
+    (next.enabled && (next.from !== saved.from || next.until !== saved.until || next.blink !== saved.blink))
+  );
+}
+
+function QuietHoursFields({
+  saved,
+  lightsOn,
+  onDone,
+}: {
+  saved: QuietHours;
+  lightsOn: boolean;
+  onDone: (c: Controls) => void;
+}): ReactElement {
+  const [draft, setDraft] = useState<QuietHoursSettings>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  const current = draft ?? saved;
+  const { enabled, from, until, blink } = current;
+  const dirty = hoursChanged(current, saved);
+  const edit = (next: Partial<QuietHoursSettings>): void => {
+    const edited = { enabled, from, until, blink, ...next };
+    setDraft(hoursChanged(edited, saved) ? edited : undefined);
+    setFailed(undefined);
+  };
+  const save = async (): Promise<void> => {
+    if (enabled && from === until) {
+      setFailed('Choose different start and end times.');
+      return;
+    }
+    setBusy(true);
+    setFailed(undefined);
+    try {
+      onDone(
+        await setQuietHours(
+          enabled ? { enabled, from, until, blink } : { enabled, from: saved.from, until: saved.until, blink: saved.blink },
+        ),
+      );
+      setDraft(undefined);
+    } catch (err: unknown) {
+      setFailed(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="flex flex-col gap-3 border-y py-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && !busy) void save();
+      }}
+    >
+      <Field id="controls-quiet-hours" label="Do not disturb" className={SWITCH_ROW}>
+        <Switch
+          id="controls-quiet-hours"
+          checked={enabled}
+          disabled={busy || !lightsOn}
+          onCheckedChange={(next) => {
+            edit({ enabled: next });
+          }}
+        />
+      </Field>
+      {enabled && lightsOn && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            {(
+              [
+                ['from', 'From', from],
+                ['until', 'Until', until],
+              ] as const
+            ).map(([name, label, value]) => (
+              <label key={name} className="flex min-w-0 flex-col gap-1 text-sm">
+                {label}
+                <Input
+                  type="time"
+                  required
+                  value={value}
+                  disabled={busy}
+                  onChange={(e) => {
+                    edit({ [name]: e.target.value });
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <Field
+            id="controls-quiet-alerts"
+            label="Blink for connection problems"
+            hint="White: no internet. Blue: VPN not responding."
+            className={SWITCH_ROW}
+          >
+            <Switch
+              id="controls-quiet-alerts"
+              checked={blink}
+              disabled={busy}
+              onCheckedChange={(next) => {
+                edit({ blink: next });
+              }}
+            />
+          </Field>
+          {saved.legacyTasks === true && (
+            <p className="text-sm text-muted-foreground">
+              Review your existing light schedules in <a href="#/schedules">Scheduled Tasks</a>.
+            </p>
+          )}
+        </>
+      )}
+      {(enabled || dirty) && lightsOn && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">
+            {saved.active ? `Do not disturb is active until ${saved.until}.` : 'Every day · Router’s local time'}
+          </p>
+          <Button type="submit" size="sm" disabled={busy || !dirty}>
+            Save
+          </Button>
+        </div>
+      )}
+      {failed !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {failed}
+        </p>
+      )}
+    </form>
+  );
+}
 
 function LightsCard({
   lights,
@@ -38,6 +174,8 @@ function LightsCard({
 }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
+  // Do not disturb takes care of the night, so what depends on the lights waits until they are on
+  const fixed = !lights.on && lights.quietHours !== undefined;
   const save = (change: typeof setLights, next: boolean): void => {
     setBusy(true);
     setFailed(undefined);
@@ -60,6 +198,7 @@ function LightsCard({
           {...explain('Off keeps them dark, also after a restart. They still blink while the router starts.', [
             'system.@system[0].leds_off',
           ])}
+          status={fixed && 'Turn them on to change the settings below.'}
         >
           <Switch
             id="controls-lights"
@@ -70,16 +209,20 @@ function LightsCard({
             }}
           />
         </Field>
-        <p className="text-sm text-muted-foreground">
-          Dark only at night? <a href="#/schedules">Scheduled Tasks</a> can turn them off and on at set times.
-        </p>
+        {lights.quietHours !== undefined ? (
+          <QuietHoursFields key={String(lights.on)} saved={lights.quietHours} lightsOn={lights.on} onDone={onDone} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Dark only at night? <a href="#/schedules">Scheduled Tasks</a> can turn them off and on at set times.
+          </p>
+        )}
         {lights.connection !== null && (
           <>
             <Field id="controls-connection" label="Show the connection status">
               <Switch
                 id="controls-connection"
                 checked={lights.connection}
-                disabled={busy}
+                disabled={busy || fixed}
                 onCheckedChange={(next) => {
                   save(setConnection, next);
                 }}
@@ -188,8 +331,8 @@ export function ControlsPage(): ReactElement {
   // asked again right after a change, and every few seconds: a person can move the switch
   const { data, error } = usePoll(getControls, 5000, String(changes));
   const [last, setLast] = useState<Controls>();
-  const done = (): void => {
-    setLast(data);
+  const done = (updated?: Controls): void => {
+    setLast(updated ?? data);
     setChanges((n) => n + 1);
   };
   const now = data ?? last;
@@ -202,7 +345,15 @@ export function ControlsPage(): ReactElement {
         <div className="flex flex-col gap-5">
           {now.switch !== null && <SwitchCard state={now.switch} choices={now.choices} onDone={done} />}
           {now.lights !== null && <LightsCard lights={now.lights} onDone={done} />}
-          {now.fan !== null && <FanCard key={now.fan.temps.join(' ')} fan={now.fan} onSaved={done} />}
+          {now.fan !== null && (
+            <FanCard
+              key={now.fan.temps.join(' ')}
+              fan={now.fan}
+              onSaved={() => {
+                done();
+              }}
+            />
+          )}
           {now.switch === null && now.lights === null && now.fan === null && (
             <p className="text-sm text-muted-foreground">This router has no fan, lights, or switch that LinkWRT can set.</p>
           )}

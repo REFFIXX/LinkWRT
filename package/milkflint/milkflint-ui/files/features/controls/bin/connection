@@ -25,26 +25,38 @@ function tunnel() {
 }
 
 // what to show, in the words of controls.shown()
-function connection() {
-	const through = vpn.client_enabled() && !vpn.active();
-	if (through && tunnel())
-		return '0 1';
+function connection(night) {
+	const enabled = vpn.client_enabled(), direct = enabled && vpn.active();
+	if (enabled && !direct && tunnel())
+		return night ? '0 0' : '0 1';
 	if (!internet())
 		return '500 0';
 	// without the kill switch the devices go around it as soon as the router gives the server up
-	return through ? '0 500' : '1 0';
+	return enabled && (!direct || night) ? '0 500' : night ? '0 0' : '1 0';
 }
 
 let pair;
 signal('SIGTERM', () => {
 	// back to what the router shows after a start
-	if (pair && controls.show(pair, '0 0'))
+	if (controls.quiet_pair())
+		controls.case_update('stop');
+	else if (pair && controls.show(pair, '0 0'))
 		system('. /etc/diag.sh; set_state done');
 	exit(0);
 });
 while (true) {
 	pair = controls.case_lights();
-	if (pair && controls.shown(pair))
+	if (controls.quiet_pair()) {
+		controls.case_update('sync');
+		const quiet = controls.quiet_hours();
+		if (controls.lights_on()) {
+			if (quiet.active && quiet.blink)
+				controls.case_update('night', connection(true));
+			else if (!quiet.active && controls.connection_on() && controls.shown(pair))
+				controls.case_update('day', connection());
+		}
+	}
+	else if (pair && controls.shown(pair))
 		controls.show(pair, connection());
 	sleep(15000);
 }

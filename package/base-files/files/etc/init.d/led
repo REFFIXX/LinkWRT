@@ -3,6 +3,8 @@
 
 START=96
 
+. /lib/functions/leds.sh
+
 extra_command "turnon" "Put the LEDs into their default state"
 extra_command "turnoff" "Turn all LEDs off"
 extra_command "blink" "Blink all LEDs"
@@ -71,6 +73,7 @@ load_led() {
 	config_get brightness $1 brightness
 
 	[ "$2" ] && [ "$sysfs" != "$2" ] && return
+	[ "$3" = 1 ] && milkflint_case_led "$sysfs" && return
 
 	# execute application led trigger
 	[ -f "/usr/libexec/led-trigger/${trigger}" ] && {
@@ -186,32 +189,69 @@ load_led() {
 }
 
 turnoff() {
+	milkflint_led_lock led_turnoff_command
+}
+
+led_turnoff_command() {
+	led_turnoff
+	# A scheduled turnoff after quiet hours takes over, even before the next
+	# pass of LinkWRT's controller sees that the interval ended.
+	if milkflint_case_controls && ! milkflint_quiet_lights; then
+		rm -f /tmp/milkflint-case-led-quiet
+	fi
+}
+
+led_turnoff() {
 	for led in /sys/class/leds/*; do
 		[ -e "$led/brightness" ] || continue
+		[ "$1" = 1 ] && milkflint_case_led "${led##*/}" && continue
 		echo 0 > "$led/brightness"
 	done
 }
 
 turnon() {
-	turnoff
+	milkflint_led_lock led_turnon
+}
+
+led_turnon() {
+	local quiet
+	milkflint_quiet_lights && quiet=1
+	led_turnoff "$quiet"
 	. /etc/diag.sh
-	set_state done
-	start
+	if ! milkflint_case_controls; then
+		set_state done
+	elif [ "$quiet" != 1 ]; then
+		set_led_done
+	fi
+	led_start "" "$quiet"
 }
 
 blink() {
+	milkflint_led_lock led_blink
+}
+
+led_blink() {
+	local quiet
+	milkflint_quiet_lights && quiet=1
 	for led in /sys/class/leds/*; do
 		[ -e "$led/brightness" ] || continue
+		[ "$quiet" = 1 ] && milkflint_case_led "${led##*/}" && continue
 		echo 0 > "$led/brightness"
 		echo timer > "$led/trigger"
 	done
 }
 
 start() {
+	milkflint_led_lock led_start "$1"
+}
+
+led_start() {
+	local quiet="$2"
 	[ "$(uci -q get system.@system[-1].leds_off)" = '1' ] && {
-		turnoff
+		led_turnoff
 		exit 0
 	}
+	milkflint_quiet_lights && quiet=1
 	[ -e /sys/class/leds/ ] && {
 		[ -s /var/run/led.state ] && {
 			local led trigger brightness color
@@ -223,6 +263,7 @@ start() {
 					EOF
 				}
 				[ "$1" ] && [ "$1" != "$led" ] && continue
+				[ "$quiet" = 1 ] && milkflint_case_led "$led" && continue
 				[ -e "/sys/class/leds/$led/trigger" ] && \
 					echo "$trigger" > "/sys/class/leds/$led/trigger"
 
@@ -245,6 +286,6 @@ start() {
 		}
 
 		config_load system
-		config_foreach load_led led "$1"
+		config_foreach load_led led "$1" "$quiet"
 	}
 }

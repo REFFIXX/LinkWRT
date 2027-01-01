@@ -17,9 +17,20 @@ const switchSchema = z.object({
 });
 export type SideSwitch = z.output<typeof switchSchema>;
 
+const quietHoursSchema = z.object({
+  enabled: z.boolean(),
+  from: z.string(),
+  until: z.string(),
+  blink: z.boolean(),
+  active: z.boolean(),
+  legacyTasks: z.boolean().optional(),
+});
+export type QuietHours = z.output<typeof quietHoursSchema>;
+export type QuietHoursSettings = Pick<QuietHours, 'enabled' | 'from' | 'until' | 'blink'>;
+
 export const controlsSchema = z.object({
   fan: fanSchema.nullable(),
-  lights: z.object({ on: z.boolean(), connection: z.boolean().nullable() }).nullable(),
+  lights: z.object({ on: z.boolean(), connection: z.boolean().nullable(), quietHours: quietHoursSchema.optional() }).nullable(),
   switch: switchSchema.nullable(),
   choices: z.record(z.enum(ACTIONS), z.boolean()),
 });
@@ -42,6 +53,7 @@ async function change(method: string, args: Record<string, unknown>): Promise<Co
 
 export const setLights = (on: boolean): Promise<Controls> => change('lights', { on });
 export const setConnection = (on: boolean): Promise<Controls> => change('connection', { on });
+export const setQuietHours = (settings: QuietHoursSettings): Promise<Controls> => change('quiet_hours', settings);
 export const setSwitch = (action: Action | null, swap: boolean): Promise<Controls> =>
   change('switch', { action: action ?? '', swap });
 

@@ -6,9 +6,13 @@ import * as fan from '/usr/libexec/milkflint/fan.uc';
 
 function status() {
 	const s = controls.settings();
+	const quietHours = controls.quiet_status();
 	return {
 		fan: fan.status(),
-		lights: controls.lights() ? { on: controls.lights_on(), connection: controls.case_lights() ? controls.connection_on() : null } : null,
+		lights: controls.lights() ? {
+			on: controls.lights_on(), connection: controls.case_lights() ? controls.connection_on() : null,
+			...(quietHours ? { quietHours } : {})
+		} : null,
 		switch: controls.has_switch() ? { ...s, side: controls.side(), on: s.action ? controls.is_on(s.action) : null } : null,
 		choices: controls.choices()
 	};
@@ -23,6 +27,14 @@ return {
 				if (type(req.args.on) != 'bool')
 					return { error: 'input' };
 				return controls.set_lights(req.args.on) ? { ok: true, ...status() } : { error: 'write' };
+			}
+		},
+		quiet_hours: {
+			args: { enabled: false, from: '', until: '', blink: false },
+			call: function(req) {
+				const args = req.args;
+				const result = controls.set_quiet_hours(args.enabled, args.from, args.until, args.blink);
+				return result.ok ? { ok: true, ...status() } : result;
 			}
 		},
 		connection: {

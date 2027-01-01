@@ -12,7 +12,7 @@ apk-pins/uci-defaults                                          94a81fdc088e  not
 banip/init                                                     5bcb521209c0  its owner's until the page is saved (milkflint.theirs)
 banip/uci-defaults                                             64dba08b8bbd  not packed; it changes banIP's own config
 cloudflared/init                                               cf725e22968f  does nothing without a token of the page
-controls/init                                                  a9f5e110c939  rebinds gpio-keys once for a missing switch position, also restarting the timer of a held reset button; its lights that show the connection are never on here
+controls/init                                                  e4aa289965d5  the switch keeps its existing boot path; quiet hours are only for the MT3000 firmware, outside the add-on
 controls/uci-defaults                                          998eb33ccf59  turns on our init script, which asks for the switch position even without a job
 dashboard/init                                                 4bb99a8e7c1a  reads only
 dashboard/uci-defaults                                         d13303ad2d72  not packed

@@ -48,5 +48,21 @@ set_led_state() {
 }
 
 set_state() {
-	[ -n "$boot" -o -n "$failsafe" -o -n "$running" -o -n "$upgrade" ] && set_led_state "$1"
+	[ -n "$boot" -o -n "$failsafe" -o -n "$running" -o -n "$upgrade" ] || return
+	if [ "$1" = done ]; then
+		milkflint_led_lock set_led_done
+	else
+		milkflint_led_lock set_led_state "$1"
+	fi
+}
+
+set_led_done() {
+	[ -n "$boot" -o -n "$failsafe" -o -n "$running" -o -n "$upgrade" ] || return
+	if milkflint_quiet_lights ||
+		{ milkflint_case_controls && [ "$(uci -q get system.@system[-1].leds_off)" = 1 ]; }; then
+		led_off "$boot"
+		led_off "$running"
+	else
+		set_led_state done
+	fi
 }

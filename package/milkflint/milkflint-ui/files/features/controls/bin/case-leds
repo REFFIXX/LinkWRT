@@ -1,0 +1,45 @@
+#!/usr/bin/ucode
+// Applies the two MT3000 lights under the same lock used by OpenWrt's led service.
+'use strict';
+
+import { access, unlink, writefile } from 'fs';
+import * as controls from '/usr/libexec/milkflint/controls.uc';
+
+const mode = ARGV[0], wanted = ARGV[1];
+const pair = controls.quiet_pair();
+if (!pair)
+	exit(1);
+const quiet = controls.quiet_hours();
+if (mode == 'quiet')
+	exit(quiet.active ? 0 : 1);
+
+const dark = '/tmp/milkflint-case-led-quiet';
+const was_quiet = access(dark);
+const on = controls.lights_on();
+const now = controls.case_state(pair);
+// Another blink pace is used for boot, recovery and upgrades.
+if (now == 'maintenance')
+	exit(0);
+if (!now)
+	exit(1);
+if (quiet.active) {
+	let next = '0 0';
+	if (on && quiet.blink) {
+		if (mode == 'night' && wanted in [ '0 0', '500 0', '0 500' ])
+			next = wanted;
+		else if (was_quiet && now in [ '500 0', '0 500' ])
+			next = now;
+	}
+	if ((!was_quiet && writefile(dark, '') == null) || !controls.show(pair, next, true))
+		exit(1);
+}
+else if (was_quiet) {
+	// These are the board's two default lights. If a light has a custom job,
+	// quiet_pair() is absent and OpenWrt keeps control of it.
+	if ((on && !controls.show(pair, '1 0', true)) || !unlink(dark))
+		exit(1);
+}
+else if (on && mode == 'day' && controls.connection_on() && wanted in [ '1 0', '0 1', '500 0', '0 500' ])
+	controls.show(pair, wanted);
+else if (on && mode == 'stop' && now != '0 0')
+	controls.show(pair, '1 0');

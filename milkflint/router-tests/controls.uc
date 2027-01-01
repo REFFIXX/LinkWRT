@@ -107,14 +107,30 @@ system('/usr/libexec/milkflint/side-switch now');
 check('with the sides swapped it is off', !controls.is_on('vpn'));
 
 // The lights that show the connection: one look of the script, with lights and requests of our own.
+const quiet = (enabled, from, until, blink, now) => controls.quiet_hours({
+	get: (_, __, option) => ({ quiet_enabled: enabled, quiet_from: from, quiet_until: until, quiet_blink: blink })[option]
+}, now);
+check('quiet hours are off until chosen', !quiet(null, null, null, null, 0).active);
+check('quiet hours cross midnight and include the start only', !quiet('1', '23:00', '07:00', '1', 1379).active &&
+	quiet('1', '23:00', '07:00', '1', 1380).active && quiet('1', '23:00', '07:00', '1', 0).active &&
+	!quiet('1', '23:00', '07:00', '1', 420).active);
+check('quiet hours also work in the same day', quiet('1', '10:00', '12:00', null, 600).active &&
+	!quiet('1', '10:00', '12:00', null, 720).active);
+check('an invalid or empty quiet schedule stays off', !quiet('1', '23:00', '23:00', '1', 0).active &&
+	!quiet('1', '24:00', '07:00', '1', 0).active && !quiet('1', null, '07:00', '1', 0).active);
 check('the choice is kept', controls.set_connection(true) && controls.connection_on() && controls.set_connection(false) && !controls.connection_on());
 const leds = map([ 'white:system', 'blue:run' ], (name) => `${sys}/class/leds/${name}`);
 check('one light alone cannot show the connection', !controls.case_lights(sys));
 system(`mkdir -p ${leds[0]} ${sys}/bin /tmp/milkflint`);
 check('a white and a blue one can', join(' ', controls.case_lights(sys)) == join(' ', leds));
-for (let file in [ 'connection', 'controls.uc' ]) {
+for (let file in [ 'connection', 'controls.uc', 'case-leds' ]) {
 	let text = readfile(`/usr/libexec/milkflint/${file}`);
-	for (let from, to in { "'/sys'": `'${sys}'`, '/usr/libexec/milkflint/controls.uc': `${sys}/controls.uc`, '/etc/diag.sh': `${sys}/diag.sh` })
+	for (let from, to in {
+		"'/sys'": `'${sys}'`, '/usr/libexec/milkflint/controls.uc': `${sys}/controls.uc`,
+		'/usr/libexec/milkflint/case-leds': `${sys}/case-leds`, '/etc/diag.sh': `${sys}/diag.sh`,
+		'/tmp/sysinfo/board_name': `${sys}/board`, '/tmp/milkflint-case-led-quiet': `${sys}/quiet`,
+		'/tmp/milkflint-case-led.lock': `${sys}/quiet.lock`, 'controls.quiet_hours()': 'controls.quiet_hours(null, 0)'
+	})
 		text = replace(text, from, to);
 	writefile(`${sys}/${file}`, text);
 }
@@ -125,16 +141,19 @@ const put = (led, trigger, value) => {
 	writefile(led + '/trigger', trigger == 'timer' ? 'none [timer]\n' : '[none] timer\n');
 	writefile(led + (trigger == 'timer' ? '/delay_on' : '/brightness'), `${value}\n`);
 };
-const look = (tunnel, direct, ping, stop) => {
-	unlink(`${sys}/asked`);
-	writefile('/tmp/milkflint/netquality.json', sprintf('%J', { targets: { internet: ping == 'home' ? '192.0.2.5' : '1.1.1.1' }, samples: [ { t: time() - (ping == 'old' ? 60 : 0), internet: ping ? 9 : null } ] }));
-	system(`PATH=${sys}/bin:$PATH TUNNEL=${tunnel ? 0 : 28} DIRECT=${direct ? 0 : 28} ucode ${sys}/connection & sleep 1; kill ${stop ?? '-KILL'} $!; wait $! 2>/dev/null`);
+const settle = () => {
 	// what the kernel makes of a new trigger
 	for (let led in leds) {
 		const trigger = readfile(led + '/trigger');
 		if (index(trigger, '[') < 0)
 			put(led, trigger, trigger == 'timer' ? 500 : readfile(led + '/brightness'));
 	}
+};
+const look = (tunnel, direct, ping, stop) => {
+	unlink(`${sys}/asked`);
+	writefile('/tmp/milkflint/netquality.json', sprintf('%J', { targets: { internet: ping == 'home' ? '192.0.2.5' : '1.1.1.1' }, samples: [ { t: time() - (ping == 'old' ? 60 : 0), internet: ping ? 9 : null } ] }));
+	system(`PATH=${sys}/bin:$PATH TUNNEL=${tunnel ? 0 : 28} DIRECT=${direct ? 0 : 28} ucode ${sys}/connection & sleep 1; kill ${stop ?? '-KILL'} $!; wait $! 2>/dev/null`);
+	settle();
 	return controls.shown(leds);
 };
 const asked = () => access(`${sys}/asked`);
@@ -174,6 +193,70 @@ put(leds[1], 'timer', 500);
 check('a stop gives the lights back', look(false, true, true, '-TERM') == '1 0');
 writefile('/etc/config/system', "config led\n\toption sysfs 'blue:run'\n");
 check('a light with a job of its own is not used', !controls.case_lights(sys));
+
+writefile('/etc/config/system', "config system 'system'\n");
+writefile(`${sys}/board`, 'glinet,gl-mt3000\n');
+writefile(`${sys}/class/leds/mt76-phy0/brightness`, '1\n');
+const set_quiet = (from, until, blink) => {
+	const c = cursor();
+	c.set('milkflint', 'controls', 'quiet_enabled', '1');
+	c.set('milkflint', 'controls', 'quiet_from', from);
+	c.set('milkflint', 'controls', 'quiet_until', until);
+	c.set('milkflint', 'controls', 'quiet_blink', blink ? '1' : '0');
+	c.commit('milkflint');
+};
+const apply = (mode, value) => {
+	const result = system([ 'ucode', `${sys}/case-leds`, mode, value ?? '' ]);
+	settle();
+	return result == 0 ? controls.shown(leds, true) : null;
+};
+set_quiet('23:00', '07:00', false);
+put(leds[0], 'none', 1);
+put(leds[1], 'none', 0);
+check('quiet hours turn off the case lights, even with a late daytime result', apply('day', '0 1') == '0 0' &&
+	readfile(`${sys}/class/leds/mt76-phy0/brightness`) == '1\n');
+put(leds[0], 'timer', 500);
+put(leds[1], 'timer', 500);
+check('quiet hours turn off both lights after an ordinary blink command', apply('sync') == '0 0');
+put(leds[1], 'timer', 200);
+check('quiet hours preserve the firmware upgrade blink', apply('sync') == null && trim(readfile(leds[1] + '/delay_on')) == '200');
+put(leds[1], 'none', 0);
+writefile(leds[1] + '/trigger', '');
+check('a case light whose state cannot be read is reported as an error',
+	system([ 'ucode', `${sys}/case-leds`, 'sync' ]) != 0);
+put(leds[1], 'none', 0);
+vpn(false, false);
+check('quiet hours without alerts do not probe the network', !look(false, false, false) && !asked());
+set_quiet('23:00', '07:00', true);
+check('an outage can make a dark case blink white', look(false, false, false) == '500 0');
+vpn(true, false);
+writefile('/tmp/milkflint-vpn-fallthrough', '1\n');
+check('night alerts show a VPN failure even after a direct fallback', look(true, true, true) == '0 500');
+unlink('/tmp/milkflint-vpn-fallthrough');
+check('the lights go dark after recovery', !look(true, true, true));
+writefile('/etc/config/system', "config system 'system'\n\toption leds_off '1'\n");
+check('manual off wins over a night alert', apply('night', '0 500') == '0 0');
+set_quiet('01:00', '07:00', true);
+check('after quiet hours, manual off still wins', apply('sync') == '0 0');
+writefile('/etc/config/system', "config system 'system'\n");
+set_quiet('23:00', '07:00', false);
+check('the schedule owns a dark case again', apply('sync') == '0 0');
+set_quiet('01:00', '07:00', false);
+check('leaving quiet hours with lights allowed brings back the normal white light', apply('sync') == '1 0');
+put(leds[0], 'none', 0);
+check('stopping the daytime display preserves a previous scheduled turnoff', apply('stop') == '0 0');
+// The service goes on for the quiet hours then, so that no stop gives the white light back.
+const without_display = (blue) => {
+	set_quiet('01:00', '07:00', false);
+	controls.set_connection(true);
+	put(leds[0], 'none', 0);
+	put(leds[1], blue ? 'none' : 'timer', blue ? 1 : 500);
+	const result = system([ 'ucode', '-e', `import * as controls from "${sys}/controls.uc"; exit(controls.set_connection(false) ? 0 : 1)` ]);
+	settle();
+	return result == 0 ? controls.shown(leds, true) : null;
+};
+check('without the daytime display a blue light becomes white again, with a schedule too', without_display(true) == '1 0');
+check('and so does one that blinks', without_display(false) == '1 0');
 
 for (let config, text in before)
 	if (text != null)
