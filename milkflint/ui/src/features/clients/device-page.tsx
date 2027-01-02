@@ -30,6 +30,7 @@ import { loadClient } from '../vpn-client/api';
 import { summary, toChanges } from '../vpn-client/model';
 import { bySite } from './blocked';
 import type { ClientsData, Device } from './api';
+import { CopyButton } from './copy-button';
 import { formatFirstSeen } from './first-seen';
 import { type Limit, limitChanges, limitError, limitOf } from './limits';
 import { connectionText, deviceLabel, placeLabel } from './model';
@@ -334,7 +335,24 @@ export function DevicePage({
     <>
       <PageHeader
         title={deviceLabel(device.name)}
-        status={<span className="font-mono break-all">{device.mac}</span>}
+        status={
+          <>
+            <span className="flex flex-wrap items-center gap-1">
+              {device.ip === undefined ? (
+                'No IP address yet'
+              ) : (
+                <>
+                  <span className="font-mono">{device.ip}</span>
+                  <CopyButton text={device.ip} what="the IP address" />
+                </>
+              )}
+            </span>
+            <span className="flex flex-wrap items-center gap-1">
+              <span className="font-mono break-all">{device.mac}</span>
+              <CopyButton text={device.mac} what="the MAC address" />
+            </span>
+          </>
+        }
         actions={
           <>
             <Button variant="outline" asChild>
@@ -356,9 +374,6 @@ export function DevicePage({
           <CardContent>
             <InfoRow label="Connected by">{connectionText(device, data.vlanLabels)}</InfoRow>
             {device.network !== undefined && <InfoRow label="Network">{placeLabel(device.network, data.vlanLabels)}</InfoRow>}
-            <InfoRow label="Address">
-              {device.ip === undefined ? 'None yet' : <span className="font-mono">{device.ip}</span>}
-            </InfoRow>
             {wifi !== undefined && (
               <>
                 <InfoRow label="Signal">

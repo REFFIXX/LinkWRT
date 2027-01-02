@@ -1,6 +1,7 @@
 // A device's own page, and Smart Queue's measurement: what a press sends to the router.
 import 'virtual:milkflint-themes.css';
 import '@/styles.css';
+import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react';
@@ -8,23 +9,38 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import type * as Api from '@/features/clients/api';
 import { ClientsPage } from '@/features/clients/page';
 import { MeasureCard } from '@/features/sqm/measure-card';
+import { announce } from '@/lib/announce';
 import type * as Uci from '@/lib/api/uci';
 
 const mac = '02:00:00:00:00:01';
+const ip = '192.0.2.20';
 interface Router {
+  ap: boolean;
+  name: string;
+  ip: string | undefined;
   staged: unknown[];
   calls: { object: string; method: string; params: unknown }[];
   paused: Record<string, number>;
   measured: unknown[];
 }
-const router = vi.hoisted((): Router => ({ staged: [], calls: [], paused: {}, measured: [] }));
+const router = vi.hoisted((): Router => ({
+  ap: false,
+  name: '',
+  ip: undefined,
+  staged: [],
+  calls: [],
+  paused: {},
+  measured: [],
+}));
 
+vi.mock('@/lib/announce', () => ({ announce: vi.fn() }));
+vi.mock('@/lib/router-mode', () => ({ useRouterMode: () => (router.ap ? 'ap' : 'router') }));
 vi.mock('@/features/clients/api', async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
   loadClients: () =>
     Promise.resolve({
       data: {
-        devices: [{ mac, name: 'laptop', ip: '192.168.1.20', online: true, network: 'lan' }],
+        devices: [{ mac, name: router.name, ip: router.ip, online: true, network: router.ip === undefined ? undefined : 'lan' }],
         subnets: [],
         vlanLabels: {},
         routerIp: '192.168.1.1',
@@ -84,6 +100,9 @@ vi.mock('@/lib/ubus', async (importOriginal) => ({
 }));
 
 beforeEach(() => {
+  router.ap = false;
+  router.name = 'laptop';
+  router.ip = ip;
   router.staged = [];
   router.calls = [];
   router.paused = {};
@@ -91,6 +110,9 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
   window.location.hash = '';
 });
 
@@ -116,6 +138,106 @@ test('it fits a wide screen', async () => {
   await page.viewport(1280, 900);
   const screen = await draw();
   await expect.element(screen.getByText('ads.example')).toBeInTheDocument();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+});
+
+test.each([false, true])('the two buttons copy what the page shows (access point: %s)', async (ap) => {
+  router.ap = ap;
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const screen = await draw();
+  for (const [what, value] of [
+    ['MAC', mac],
+    ['IP', ip],
+  ] as const) {
+    const name = `Copy the ${what} address`;
+    const button = screen.getByRole('button', { name });
+    await expect.element(button).toHaveAttribute('title', name);
+    await expect.element(screen.getByText(value, { exact: true })).toBeVisible();
+    await button.click();
+    expect(write).toHaveBeenLastCalledWith(value);
+  }
+  expect(write).toHaveBeenCalledTimes(2);
+});
+
+test.each([1100, 360])('the IP address is at the top, above the MAC address, and only there (width %i)', async (width) => {
+  await page.viewport(width, 812);
+  const screen = await draw();
+  const shown = screen.getByText(ip, { exact: true });
+  await expect.element(shown).toBeVisible();
+  expect(shown.elements()).toHaveLength(1);
+  const address = shown.element().getBoundingClientRect();
+  const hardware = screen.getByText(mac, { exact: true }).element().getBoundingClientRect();
+  expect(address.top).toBeGreaterThan(screen.getByRole('heading', { level: 1 }).element().getBoundingClientRect().top);
+  expect(address.bottom).toBeLessThanOrEqual(hardware.top);
+  expect(address.left).toBe(hardware.left);
+});
+
+test('without an address only the MAC can be copied', async () => {
+  router.ip = undefined;
+  const screen = await draw();
+  await expect.element(screen.getByText('No IP address yet')).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Copy the MAC address' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Copy the / }).elements()).toHaveLength(1);
+});
+
+test('each press starts the two seconds again, and leaving clears the timer', async () => {
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const screen = await draw();
+  const copy = screen.getByRole('button', { name: 'Copy the MAC address' });
+  await expect.element(copy).toBeVisible();
+  const button = copy.element() as HTMLButtonElement;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const press = async (): Promise<void> => {
+    await act(async () => {
+      button.click();
+      await Promise.resolve();
+    });
+  };
+  await press();
+  expect(button.querySelector('.lucide-check')).not.toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  await press();
+  expect(write).toHaveBeenCalledTimes(2);
+  await act(() => vi.advanceTimersByTimeAsync(1999));
+  expect(button.querySelector('.lucide-check')).not.toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(button.querySelector('.lucide-copy')).not.toBeNull();
+  await press();
+  await cleanup();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test.each([true, false])('a refusal says so, and the next copy works (secure: %s)', async (secure) => {
+  vi.spyOn(window, 'isSecureContext', 'get').mockReturnValue(secure);
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error()).mockResolvedValue();
+  vi.spyOn(document, 'execCommand').mockReturnValueOnce(false).mockReturnValue(true);
+  const screen = await draw();
+  const copy = screen.getByRole('button', { name: 'Copy the IP address' });
+  await copy.click();
+  await expect.element(copy).toHaveTextContent('Not copied');
+  expect(copy.element().querySelector('.lucide-check')).toBeNull();
+  expect(announce).toHaveBeenLastCalledWith('Not copied');
+  await copy.click();
+  await expect.element(copy).not.toHaveTextContent('Not copied');
+  expect(copy.element().querySelector('.lucide-check')).not.toBeNull();
+  expect(announce).toHaveBeenLastCalledWith('Copied');
+});
+
+test('a long name and both copy buttons fit on a phone, also after a refusal', async () => {
+  await page.viewport(360, 812);
+  router.name = 'a very long name for the laptop in the other room';
+  router.ip = '203.0.113.123';
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error());
+  const screen = await draw();
+  for (const name of ['Copy the MAC address', 'Copy the IP address']) {
+    const copy = screen.getByRole('button', { name });
+    await expect.element(copy).toBeVisible();
+    expect(copy.element().getBoundingClientRect().height).toBe(24);
+    await copy.click();
+    await expect.element(copy).toHaveTextContent('Not copied');
+    const row = copy.element().parentElement;
+    expect(row?.scrollWidth).toBe(row?.clientWidth);
+  }
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 });
 
