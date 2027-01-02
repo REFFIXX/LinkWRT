@@ -309,6 +309,10 @@ export interface WifiData {
   countries: Country[];
   /** The Multi-Link network (a new one, off, when there's none). */
   mlo: MloForm;
+  /** Radios kept on by another enabled wifi-iface (Guest, IoT, Internet over Wi-Fi, mesh). */
+  otherRadios: string[];
+  /** Radios kept on by another enabled AP or mesh on the home network (lan). */
+  otherHomeRadios: string[];
 }
 
 export interface RadioCountry {
@@ -520,8 +524,11 @@ function setAndUnset(config: string, section: string, options: Record<string, st
  * What saving a band's network and radio settings writes: its on/off,
  * channel and mode always (so the network starts as shown), the rest only
  * where it changed, so options set in LuCI stay as they are. radioNeeded:
- * the Multi-Link network links this band, so its radio stays on while the
- * band's own network is off (only the network's wifi-iface turns off).
+ * the Multi-Link network or another enabled wifi-iface (Guest, IoT,
+ * Internet over Wi-Fi, mesh) uses this band, so its radio stays on while
+ * the band's own network is off (only the network's wifi-iface turns off).
+ * If the band's network stays off and nothing else here needs it, leave
+ * the radio's on/off state alone.
  */
 export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = false): Change[] {
   const changes: Change[] = [];
@@ -530,7 +537,7 @@ export function networkChanges(f: RadioForm, before: RadioForm, radioNeeded = fa
     config: 'wireless',
     section: f.radio,
     values: {
-      disabled: f.enabled || radioNeeded ? '0' : '1',
+      ...((f.enabled || radioNeeded || before.enabled) && { disabled: f.enabled || radioNeeded ? '0' : '1' }),
       ...(f.band !== before.band && { band: f.band }),
       channel: f.channel,
       htmode: f.modePrefix === 'NOHT' ? 'NOHT' : `${f.modePrefix}${f.width}`,
@@ -722,19 +729,25 @@ export interface Impact {
 /**
  * The bands a Networks & Radios save drops devices from. Every change to a
  * band's settings restarts its radio, and a new country restarts every band;
- * a band that was off has no devices to drop.
+ * a band that was off has no devices to drop unless another enabled interface
+ * (Guest, IoT, sta, mesh) keeps its radio on (`otherRadios`).
  */
 export function networkImpacts(
   forms: readonly RadioForm[],
   saved: readonly RadioForm[],
   countryChanged: boolean,
   options: Readonly<Record<string, Pick<RadioOptions, 'dfs' | 'cacMs'>>>,
+  otherRadios: readonly string[] = [],
 ): Impact[] {
   return forms.flatMap((f, i): Impact[] => {
     const before = saved[i];
-    if (before?.enabled !== true) return [];
-    // the band as it is now: that is where its devices are
+    if (before === undefined) return [];
     const was = { band: before.band, ...(before.twin !== undefined && { twin: before.twin }) };
+    if (!before.enabled) {
+      if (!otherRadios.includes(f.radio) || (!countryChanged && !networkChanged(f, before))) return [];
+      const radarS = radarCheckSeconds({ ...f, enabled: true }, options[f.radio]);
+      return [{ ...was, ...(f.band !== before.band ? { kind: 'band', to: f.band } : { kind: 'restart' }), changed: [], radarS }];
+    }
     if (!f.enabled) return [{ ...was, kind: 'off', changed: [], radarS: 0 }];
     const changed: Impact['changed'] = [];
     if (f.iface !== undefined) {
@@ -761,17 +774,20 @@ export function driverImpacts(
   forms: readonly RadioForm[],
   saved: readonly RadioForm[],
   options: Readonly<Record<string, Pick<RadioOptions, 'dfs' | 'cacMs'>>>,
+  otherRadios: readonly string[] = [],
 ): Impact[] {
   return forms.flatMap((f, i): Impact[] => {
     const before = saved[i];
-    if (before?.enabled !== true || driverChanges(f, before).length === 0) return [];
+    if (before === undefined || driverChanges(f, before).length === 0) return [];
+    const shared = !before.enabled && otherRadios.includes(f.radio);
+    if (!before.enabled && !shared) return [];
     return [
       {
         band: f.band,
         ...(f.twin !== undefined && { twin: f.twin }),
         kind: 'restart',
         changed: [],
-        radarS: radarCheckSeconds(f, options[f.radio]),
+        radarS: radarCheckSeconds(shared ? { ...f, enabled: true } : f, options[f.radio]),
       },
     ];
   });

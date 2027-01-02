@@ -2,7 +2,7 @@
 // for what it shows: Networks & Radios their channels, powers and countries,
 // the Wi-Fi driver page spatial reuse and TWT now (queries to the Wi-Fi
 // firmware); both what a radar check would take, for the warning beside Save.
-import { bool, getConfig, type Section, str } from '@/lib/api/uci';
+import { bool, getConfig, list, type Section, str } from '@/lib/api/uci';
 import {
   type Country,
   getCountries,
@@ -57,8 +57,6 @@ export function wirelessForms(sections: readonly Section[], milkflint: readonly 
   // the guest network's access points have a page of their own (Guest Wi-Fi)
   const ifaces = sections.filter((s) => s['.type'] === 'wifi-iface' && !isGuestIface(s));
   const aps = ifaces.filter((i) => (str(i, 'mode') ?? 'ap') === 'ap');
-  // the Multi-Link network has a card of its own (mloOf): never a band's network
-  const mloAps = aps.filter(isMloIface);
 
   // Radios that are off and have no access point (unused, or lent to
   // something else) aren't Wi-Fi networks to manage here; one only the
@@ -86,10 +84,9 @@ export function wirelessForms(sections: readonly Section[], milkflint: readonly 
       ),
       // OpenWrt 25.12 ships the radio on and its access point off, so
       // either one being disabled means nothing is broadcasting. A radio
-      // with no network of its own that's on for the Multi-Link network
-      // alone has its own network off.
-      enabled:
-        !bool(r, 'disabled') && (iface === undefined ? !mloAps.some((i) => ifaceOnRadio(i, name)) : !bool(iface, 'disabled')),
+      // with no network of its own (only Multi-Link, Guest, IoT or Internet
+      // over Wi-Fi uses it) has its own network off.
+      enabled: !bool(r, 'disabled') && iface !== undefined && !bool(iface, 'disabled'),
       channel: str(r, 'channel') ?? 'auto',
       modePrefix: m?.[1] ?? 'HE',
       width: m?.[2] ?? '',
@@ -119,6 +116,37 @@ export function wirelessForms(sections: readonly Section[], milkflint: readonly 
   return { forms, mlo: mloOf(ifaces, forms) };
 }
 
+function otherIfacesOn(sections: readonly Section[], forms: readonly RadioForm[], keep: (s: Section) => boolean): string[] {
+  const off = new Set(sections.filter((s) => s['.type'] === 'wifi-device' && bool(s, 'disabled')).map((s) => s['.name']));
+  const ifaces = sections.filter(
+    (s) =>
+      s['.type'] === 'wifi-iface' && !bool(s, 'disabled') && !(isMloIface(s) && (str(s, 'mode') ?? 'ap') === 'ap') && keep(s),
+  );
+  return forms
+    .filter((f) => !off.has(f.radio) && ifaces.some((s) => s['.name'] !== f.iface && ifaceOnRadio(s, f.radio)))
+    .map((f) => f.radio);
+}
+
+/**
+ * Radios kept on by another enabled wifi-iface (Guest, IoT, Internet over
+ * Wi-Fi, mesh, etc.) besides each band's own network and the Multi-Link
+ * network. Reads the raw wireless sections because `ifaces` leaves out guests.
+ */
+export function otherRadiosInUse(sections: readonly Section[], forms: readonly RadioForm[]): string[] {
+  return otherIfacesOn(sections, forms, () => true);
+}
+
+/**
+ * Radios kept on by another enabled AP or mesh on the home network (lan)
+ * besides each band's own network and the Multi-Link network.
+ */
+export function otherHomeRadiosInUse(sections: readonly Section[], forms: readonly RadioForm[]): string[] {
+  return otherIfacesOn(sections, forms, (s) => {
+    const mode = str(s, 'mode') ?? 'ap';
+    return (mode === 'ap' || mode === 'mesh') && list(s, 'network').includes('lan');
+  });
+}
+
 export async function loadWifi(part: WifiPart): Promise<WifiData> {
   const networks = part === 'networks';
   const [sections, status, milkflint, router] = await Promise.all([
@@ -129,6 +157,8 @@ export async function loadWifi(part: WifiPart): Promise<WifiData> {
   ]);
   const radios = sections.filter((s) => s['.type'] === 'wifi-device');
   const { forms, mlo } = wirelessForms(sections, milkflint);
+  const otherRadios = otherRadiosInUse(sections, forms);
+  const otherHomeRadios = otherHomeRadiosInUse(sections, forms);
   // the Multi-Link network's interface is on several radios: ask each radio by one of its own
   const mloSections = new Set(sections.filter((s) => s['.type'] === 'wifi-iface' && isMloIface(s)).map((s) => s['.name']));
 
@@ -183,7 +213,19 @@ export async function loadWifi(part: WifiPart): Promise<WifiData> {
     radios.map((r) => ({ band: str(r, 'band') ?? '', code: str(r, 'country') ?? '' })),
   );
   if (!networks) {
-    return { forms, milkflint, options, radios: radios.map((r) => r['.name']), country, fill, mixed, countries: [], mlo };
+    return {
+      forms,
+      milkflint,
+      options,
+      radios: radios.map((r) => r['.name']),
+      country,
+      fill,
+      mixed,
+      countries: [],
+      mlo,
+      otherRadios,
+      otherHomeRadios,
+    };
   }
 
   // countries: ask any radio, by an interface or by its phy (no interface while Wi-Fi is off)
@@ -209,5 +251,7 @@ export async function loadWifi(part: WifiPart): Promise<WifiData> {
     mixed,
     countries: countries.length > 0 ? countries : fallbackCountries,
     mlo,
+    otherRadios,
+    otherHomeRadios,
   };
 }

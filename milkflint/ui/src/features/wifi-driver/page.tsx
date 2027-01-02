@@ -44,7 +44,7 @@ export function WifiDriverPage(): ReactElement {
   const forms = useMemo(() => saved.map((f) => edits[f.radio] ?? f), [saved, edits]);
   const dirty = forms.some((f, i) => driverChanged(f, saved[i]));
   const invalid = forms.some((f) => Object.keys(validateDriver(f)).length > 0);
-  const warnings = data === undefined ? [] : impactLines(driverImpacts(forms, saved, data.options));
+  const warnings = data === undefined ? [] : impactLines(driverImpacts(forms, saved, data.options, data.otherRadios));
 
   const save = (): void => {
     if (data === undefined) return;
@@ -58,7 +58,9 @@ export function WifiDriverPage(): ReactElement {
       0,
       ...forms.map((f, i) => {
         const before = saved[i];
-        return before !== undefined && driverChanges(f, before).length > 0 ? radarCheckSeconds(f, data.options[f.radio]) : 0;
+        return before !== undefined && driverChanges(f, before).length > 0
+          ? radarCheckSeconds(data.otherRadios.includes(f.radio) ? { ...f, enabled: true } : f, data.options[f.radio])
+          : 0;
       }),
     );
     const note = radarNote(radarS);

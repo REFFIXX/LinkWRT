@@ -89,11 +89,12 @@ function statusLine(mlo: MloForm, saved: MloForm, savedBands: readonly string[])
 }
 
 /** What a band's row says under its name: its channel, and what its own network has to do with the link. */
-function bandLine(b: RadioForm, picked: boolean): string {
+function bandLine(b: RadioForm, picked: boolean, otherActive: boolean): string {
   const channel = b.channel === 'auto' ? 'Channel: Auto' : `Channel ${b.channel}`;
   if (b.enabled) return `${channel} · its own network is on`;
-  return picked
-    ? `${channel} · its own network is off; Multi-Link keeps the radio on`
+  if (picked) return `${channel} · its own network is off; Multi-Link keeps the radio on`;
+  return otherActive
+    ? `${channel} · its own network is off; another network keeps the radio on`
     : `${channel} · its own network is off, so is the radio`;
 }
 
@@ -213,11 +214,13 @@ function BandRow({
   band,
   live,
   picked,
+  otherActive,
   onPick,
 }: {
   band: RadioForm;
   live: LiveBand | undefined;
   picked: boolean;
+  otherActive: boolean;
   onPick: (picked: boolean) => void;
 }): ReactElement {
   const name = radioLabel(band);
@@ -238,7 +241,7 @@ function BandRow({
             picked && autoChannelRisk(band) ? 'text-foreground' : 'text-muted-foreground',
           )}
         >
-          {bandLine(band, picked)}
+          {bandLine(band, picked, otherActive)}
         </span>
       </div>
       <Switch id={id} checked={picked} onCheckedChange={onPick} aria-label={`Link ${name}`} aria-describedby={`${id}-state`} />
@@ -257,7 +260,15 @@ function Part({ title, hint, children }: { title: string; hint: ReactNode; child
   );
 }
 
-export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: set }: MloCardProps): ReactElement | null {
+export function MloCard({
+  mlo,
+  saved,
+  bands: unordered,
+  live,
+  otherRadios = [],
+  errors,
+  onChange: set,
+}: MloCardProps): ReactElement | null {
   // so too while the router has not said what it is
   const device = useDevice();
   const stalls = device === undefined || device.quirks.includes('auto-channel-6g-stalls');
@@ -382,6 +393,7 @@ export function MloCard({ mlo, saved, bands: unordered, live, errors, onChange: 
                         band={b}
                         live={liveOf(b.radio)}
                         picked={mlo.radios.includes(b.radio)}
+                        otherActive={otherRadios.includes(b.radio)}
                         onPick={(v) => {
                           set('radios', withRadio(mlo.radios, bands, b.radio, v));
                         }}

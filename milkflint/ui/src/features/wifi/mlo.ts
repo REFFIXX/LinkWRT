@@ -155,10 +155,15 @@ export function mloRadiosNeeded(m: MloForm, forms: readonly RadioForm[]): string
 /**
  * What saving the MLO network writes: its section, the radios it needs
  * turned on, and the radios it no longer needs turned off where their
- * band's own network is off (M2), so nothing else on them (a guest network)
- * stays on air while the page says the band is off.
+ * band's own network is off and nothing else (Guest, IoT, Internet over
+ * Wi-Fi, or another enabled network) uses them (M2, M8).
  */
-export function mloChanges(m: MloForm, before: MloForm, forms: readonly RadioForm[]): Change[] {
+export function mloChanges(
+  m: MloForm,
+  before: MloForm,
+  forms: readonly RadioForm[],
+  otherRadios: readonly string[] = [],
+): Change[] {
   if (!mloChanged(m, before)) return [];
   const radios = ordered(m.radios, forms);
   const changes: Change[] = [];
@@ -215,7 +220,7 @@ export function mloChanges(m: MloForm, before: MloForm, forms: readonly RadioFor
     changes.push({ op: 'set', config: 'wireless', section: radio, values: { disabled: '0' } });
     if (f?.iface !== undefined) changes.push({ op: 'set', config: 'wireless', section: f.iface, values: { disabled: '1' } });
   }
-  for (const radio of mloRadiosReleased(m, before, forms)) {
+  for (const radio of mloRadiosReleased(m, before, forms, otherRadios)) {
     changes.push({ op: 'set', config: 'wireless', section: radio, values: { disabled: '1' } });
   }
   return changes;
@@ -223,11 +228,18 @@ export function mloChanges(m: MloForm, before: MloForm, forms: readonly RadioFor
 
 /**
  * The radios the saved MLO network kept on that `m` no longer needs, whose
- * band's own network is off: a save turns them off (M2).
+ * band's own network is off and nothing else uses: a save turns them off (M2, M8).
  */
-function mloRadiosReleased(m: MloForm, before: MloForm, forms: readonly RadioForm[]): string[] {
+function mloRadiosReleased(
+  m: MloForm,
+  before: MloForm,
+  forms: readonly RadioForm[],
+  otherRadios: readonly string[] = [],
+): string[] {
   const needed = mloRadiosNeeded(m, forms);
-  return mloRadiosNeeded(before, forms).filter((r) => !needed.includes(r) && forms.find((f) => f.radio === r)?.enabled === false);
+  return mloRadiosNeeded(before, forms).filter(
+    (r) => !needed.includes(r) && forms.find((f) => f.radio === r)?.enabled === false && !otherRadios.includes(r),
+  );
 }
 
 /**
@@ -245,6 +257,7 @@ export function mloImpacts(
   countryChanged: boolean,
   options: Readonly<Record<string, Pick<RadioOptions, 'dfs' | 'cacMs'>>>,
   bandImpacts: readonly Impact[],
+  otherRadios: readonly string[] = [],
 ): Impact[] {
   const impacts: Impact[] = [];
   // as they are now, the names bandImpacts has too
@@ -252,9 +265,9 @@ export function mloImpacts(
     const s = saved.find((x) => x.radio === f.radio) ?? f;
     return { ...f, band: s.band, twin: s.twin };
   });
-  const written = mloChanges(m, before, forms).length > 0;
-  // a radio it no longer needs goes off, with anything else on it (a guest network)
-  const released = written ? mloRadiosReleased(m, before, forms) : [];
+  const written = mloChanges(m, before, forms, otherRadios).length > 0;
+  // a radio it no longer needs goes off unless another network (Guest, IoT, Internet over Wi-Fi) keeps it on (M8)
+  const released = written ? mloRadiosReleased(m, before, forms, otherRadios) : [];
   for (const f of now) {
     if (released.includes(f.radio) && !bandImpacts.some((im) => im.band === f.band && im.twin === f.twin)) {
       impacts.push({ band: f.band, ...(f.twin !== undefined && { twin: f.twin }), kind: 'off', changed: [], radarS: 0 });
@@ -263,15 +276,17 @@ export function mloImpacts(
   if (written) {
     const radios = new Set([...linked(before.radios, saved), ...linked(m.radios, forms)]);
     for (const f of now) {
-      // a band that was off has no devices to drop; one turning off says so itself
-      if (!radios.has(f.radio) || !f.enabled || saved.find((s) => s.radio === f.radio)?.enabled !== true) continue;
+      // a band that was off has no devices to drop unless another network uses its radio; one turning off says so itself
+      const wasOn = saved.find((s) => s.radio === f.radio)?.enabled === true;
+      const otherActive = !f.enabled && otherRadios.includes(f.radio);
+      if (!radios.has(f.radio) || !((f.enabled && wasOn) || otherActive)) continue;
       if (bandImpacts.some((im) => im.band === f.band && im.twin === f.twin)) continue;
       impacts.push({
         band: f.band,
         ...(f.twin !== undefined && { twin: f.twin }),
         kind: 'restart',
         changed: [],
-        radarS: radarCheckSeconds(f, options[f.radio]),
+        radarS: radarCheckSeconds(otherActive ? { ...f, enabled: true } : f, options[f.radio]),
       });
     }
   }
@@ -304,6 +319,8 @@ export interface MloCardProps {
   bands: readonly RadioForm[];
   /** Each band's live state, for whether its links are on air; undefined while loading. */
   live: readonly LiveBand[] | undefined;
+  /** Radios kept on by another enabled network (Guest, IoT, Internet over Wi-Fi, mesh, etc.). */
+  otherRadios?: readonly string[];
   errors: MloErrors;
   onChange: <K extends keyof MloForm>(key: K, value: MloForm[K]) => void;
 }

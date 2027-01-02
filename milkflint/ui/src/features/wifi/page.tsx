@@ -17,13 +17,14 @@ import { Button } from '@/components/ui/button';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { usePoll } from '@/hooks/use-poll';
+import { getConfig } from '@/lib/api/uci';
 import { getRegulatory } from '@/lib/api/wireless';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { BandCard } from './band-card';
 import { CountryCard } from './country';
 import { useWifiLive } from './live';
-import { loadWifi } from './load';
-import { MLO_MIN_LINKS, mloChanged, mloChanges, type MloForm, mloImpacts, mloRadiosNeeded, mloSaveErrors } from './mlo';
+import { loadWifi, otherRadiosInUse } from './load';
+import { MLO_MIN_LINKS, mloChanged, mloChanges, type MloForm, mloImpacts, mloOf, mloRadiosNeeded, mloSaveErrors } from './mlo';
 import { MloCard } from './mlo-card';
 import {
   radioLabel,
@@ -50,12 +51,22 @@ const RADAR_CARD = 'wifi-radar';
  * WPA2/WPA3, and a 6 GHz network left as OWE becomes WPA3, so saving asks
  * for a password first.
  */
-function WifiOffNotice({ forms, onTurnOn }: { forms: readonly RadioForm[]; onTurnOn: () => void }): ReactElement {
-  const turningOn = forms.every((f) => f.enabled);
+function WifiOffNotice({
+  forms,
+  otherRadiosOn,
+  onTurnOn,
+}: {
+  forms: readonly RadioForm[];
+  otherRadiosOn: boolean;
+  onTurnOn: () => void;
+}): ReactElement {
+  const turningOn = forms.some((f) => f.iface !== undefined) && forms.every((f) => f.iface === undefined || f.enabled);
   return (
     <Alert variant="info">
       <WifiOffIcon />
-      <AlertTitle>{turningOn ? 'Wi-Fi turns on when you save' : 'Wi-Fi is off'}</AlertTitle>
+      <AlertTitle>
+        {turningOn ? 'Wi-Fi turns on when you save' : otherRadiosOn ? 'Your Wi-Fi network is off' : 'Wi-Fi is off'}
+      </AlertTitle>
       <AlertDescription className="gap-3">
         {turningOn ? (
           <p>Every band is on below. Check each one’s network name and password, then save.</p>
@@ -86,14 +97,17 @@ export function WifiPage(): ReactElement {
   const [countryEdit, setCountryEdit] = useState<string>();
   const [countryConfirmed, setCountryConfirmed] = useState(false);
   const [mloEdit, setMloEdit] = useState<MloForm>();
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string>();
   const onApplied = useCallback(() => {
     setEdits({});
     setCountryEdit(undefined);
     setCountryConfirmed(false);
     setMloEdit(undefined);
+    setCheckError(undefined);
     reload();
   }, [reload]);
-  const { state, apply } = useApply(onApplied);
+  const { state, apply, reset } = useApply(onApplied);
 
   const saved = useMemo(() => [...(data?.forms ?? [])].sort((a, b) => bandOrder(a.band) - bandOrder(b.band)), [data]);
   const forms = useMemo(() => {
@@ -121,18 +135,29 @@ export function WifiPage(): ReactElement {
   const invalid = forms.some((f) => Object.keys(validateNetwork(f)).length > 0) || Object.keys(mloErrors).length > 0;
 
   // what the save does to devices, said beside Save before it's pressed
-  const bandImpacts = data === undefined ? [] : networkImpacts(forms, saved, countryDirty, data.options);
+  const bandImpacts = data === undefined ? [] : networkImpacts(forms, saved, countryDirty, data.options, data.otherRadios);
   const impacts =
     data === undefined || mlo === undefined || savedMlo === undefined
       ? bandImpacts
-      : [...bandImpacts, ...mloImpacts(mlo, savedMlo, forms, saved, countryDirty, data.options, bandImpacts)];
-  // the Multi-Link network on is Wi-Fi on too
-  const allOff =
+      : [...bandImpacts, ...mloImpacts(mlo, savedMlo, forms, saved, countryDirty, data.options, bandImpacts, data.otherRadios)];
+  // the Multi-Link network on is Wi-Fi on too; Guest, IoT or Internet over Wi-Fi keeps its radio on
+  const allOwnOff =
     forms.length > 0 &&
     forms.every((f) => !f.enabled) &&
     mlo?.enabled !== true &&
     (saved.some((f) => f.enabled) || savedMlo?.enabled === true);
+  const otherRadiosOn = (data?.otherRadios.length ?? 0) > 0;
+  const otherHomeOn = (data?.otherHomeRadios.length ?? 0) > 0;
+  const allOff = allOwnOff && !otherRadiosOn;
+  const cableOnly = allOwnOff && !otherHomeOn;
   const warnings = impactLines(impacts, allOff);
+  if (allOwnOff && !allOff) {
+    warnings.push(
+      cableOnly
+        ? 'Radios used by other Wi-Fi networks stay on. A cable still reaches the router.'
+        : 'Radios used by other Wi-Fi networks stay on.',
+    );
+  }
   if (
     saved.some((f) => f.enabled && f.band === '2g') &&
     !allOff &&
@@ -153,14 +178,40 @@ export function WifiPage(): ReactElement {
           }
         : {
             title: `Turn off ${turningOff.join(' and ')}?`,
-            description: `Devices on ${turningOff.join(' and ')} lose Wi-Fi when you save, this one too if it’s connected there. It then reaches the router over another band or a cable.`,
+            description: `Devices on ${turningOff.join(' and ')} lose Wi-Fi when you save, this one too if it’s connected there. ${
+              allOwnOff
+                ? cableOnly
+                  ? 'Radios used by other Wi-Fi networks stay on. Then only a cable reaches the router.'
+                  : 'Radios used by other Wi-Fi networks stay on.'
+                : 'It then reaches the router over another band or a cable.'
+            }`,
             action: `Turn off ${turningOff.join(' and ')}`,
           };
 
-  const save = (): void => {
-    if (data === undefined || mlo === undefined) return;
-    // a band the Multi-Link network links keeps its radio on while its own network is off
-    const needed = mloRadiosNeeded(mlo, forms);
+  const save = async (): Promise<void> => {
+    if (data === undefined || mlo === undefined || checking) return;
+    // Re-read wireless settings so an uplink (or guest) started after load keeps its radio on
+    setCheckError(undefined);
+    setChecking(true);
+    let latest: Awaited<ReturnType<typeof getConfig>>;
+    try {
+      latest = await getConfig('wireless');
+    } catch (err) {
+      setChecking(false);
+      setCheckError(errorMessage(err));
+      return;
+    }
+    setChecking(false);
+    // a band the Multi-Link network or another wifi-iface (Guest, IoT, Internet over Wi-Fi, mesh) uses keeps its radio on
+    const latestMlo = mloOf(latest, forms);
+    const effectiveMlo =
+      mloEdit === undefined
+        ? latestMlo
+        : mloEdit.enabled === data.mlo.enabled
+          ? { ...mloEdit, enabled: latestMlo.enabled }
+          : mloEdit;
+    const latestOther = otherRadiosInUse(latest, forms);
+    const needed = [...mloRadiosNeeded(effectiveMlo, forms), ...latestOther];
     const changes = forms.flatMap((f, i) => {
       const before = saved[i];
       return before === undefined || !networkChanged(f, before) ? [] : networkChanges(f, before, needed.includes(f.radio));
@@ -177,7 +228,7 @@ export function WifiPage(): ReactElement {
           : { op: 'set', config: 'milkflint', section: 'wifi', values: { country_chosen: '1' } },
       );
     }
-    const mloWrites = mloChanges(mlo, data.mlo, forms);
+    const mloWrites = mloChanges(mlo, data.mlo, forms, latestOther);
     changes.push(...mloWrites);
     // the radios a changed Multi-Link network is on, before or after, restart with it
     const mloRestarts = mloWrites.length === 0 ? [] : [...data.mlo.radios, ...mlo.radios];
@@ -187,7 +238,7 @@ export function WifiPage(): ReactElement {
       0,
       ...forms.map((f, i) =>
         countryDirty || networkChanged(f, saved[i]) || mloRestarts.includes(f.radio)
-          ? radarCheckSeconds(f, data.options[f.radio])
+          ? radarCheckSeconds(needed.includes(f.radio) ? { ...f, enabled: true } : f, data.options[f.radio])
           : 0,
       ),
     );
@@ -207,22 +258,30 @@ export function WifiPage(): ReactElement {
     <>
       <PageHeader title="Networks & Radios" description="Your Wi-Fi network on each band: its name, password and radio." />
       <div className="flex flex-col gap-4">
-        {data !== undefined && data.forms.length > 0 && data.forms.every((f) => !f.enabled) && !data.mlo.enabled && (
-          <WifiOffNotice
-            forms={forms}
-            onTurnOn={() => {
-              setEdits(
-                Object.fromEntries(
-                  forms.map((f) => [
-                    f.radio,
-                    { ...f, enabled: true, encryption: encryptionWhenEnablingAll(f.band, f.encryption) },
-                  ]),
-                ),
-              );
-            }}
-          />
-        )}
-        <ApplyStatus state={state} />
+        {data !== undefined &&
+          data.forms.some((f) => f.iface !== undefined) &&
+          data.forms.every((f) => !f.enabled) &&
+          !data.mlo.enabled && (
+            <WifiOffNotice
+              forms={forms}
+              otherRadiosOn={otherRadiosOn}
+              onTurnOn={() => {
+                setEdits(
+                  Object.fromEntries(
+                    forms
+                      .filter((f) => f.iface !== undefined)
+                      .map((f) => [
+                        f.radio,
+                        { ...f, enabled: true, encryption: encryptionWhenEnablingAll(f.band, f.encryption) },
+                      ]),
+                  ),
+                );
+              }}
+            />
+          )}
+        <ApplyStatus
+          state={checking ? { phase: 'applying' } : checkError !== undefined ? { phase: 'failed', message: checkError } : state}
+        />
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading && data === undefined ? (
@@ -294,6 +353,7 @@ export function WifiPage(): ReactElement {
                 saved={savedMlo}
                 bands={forms}
                 live={live}
+                otherRadios={data?.otherRadios ?? []}
                 errors={mloErrors}
                 onChange={(key, value) => {
                   setMloEdit((m) => ({ ...(m ?? savedMlo), [key]: value }));
@@ -307,16 +367,20 @@ export function WifiPage(): ReactElement {
       <SaveArea
         canTry
         visible={dirty}
-        busy={state.phase === 'applying'}
+        busy={checking || state.phase === 'applying'}
         invalid={invalid}
         warnings={warnings}
         confirm={confirm}
-        onSave={save}
+        onSave={() => {
+          void save();
+        }}
         onRevert={() => {
           setEdits({});
           setCountryEdit(undefined);
           setCountryConfirmed(false);
           setMloEdit(undefined);
+          setCheckError(undefined);
+          reset();
         }}
       />
     </>
