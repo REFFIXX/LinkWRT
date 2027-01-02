@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { airtimeBandDefaults } from '../src/features/wifi/airtime.ts';
 import { mloLinkState, mloSectionsOf } from '../src/features/wifi/live.ts';
-import { wirelessForms } from '../src/features/wifi/load.ts';
+import { wirelessForms, otherHomeRadiosInUse, otherRadiosInUse } from '../src/features/wifi/load.ts';
 import {
   MLO_SECTION,
   mloChanges,
@@ -18,7 +18,7 @@ import {
   mloSecurity,
   validateMlo,
 } from '../src/features/wifi/mlo.ts';
-import { impactLines, networkChanges, networkImpacts, type RadioForm } from '../src/features/wifi/model.ts';
+import { driverImpacts, impactLines, networkChanges, networkImpacts, type RadioForm } from '../src/features/wifi/model.ts';
 import { MURU_DEFAULTS } from '../src/features/wifi/muru.ts';
 import { twtOf } from '../src/features/wifi/twt.ts';
 import type { Change, Section } from '../src/lib/api/uci.ts';
@@ -198,6 +198,118 @@ test('keep-radio-on: a band’s own network off keeps the radio the MLO network 
   assert.deepEqual(mloRadiosNeeded(saved({ enabled: false }), three()), []);
 });
 
+test('otherRadiosInUse: detects Guest, IoT, sta, mesh, and device lists; ignores disabled, other radios, own, and MLO', () => {
+  const sections: Section[] = [
+    ...radios(),
+    ...bandIfaces(),
+    // Guest AP on radio0
+    iface('guest_radio0', { device: 'radio0', network: 'guest', ssid: 'guest-wifi' }),
+    // IoT AP on radio1
+    iface('iot_radio1', { device: 'radio1', network: 'guest2', ssid: 'iot-wifi' }),
+    // Disabled AP on radio2 must not count
+    iface('guest_radio2', { device: 'radio2', network: 'guest', ssid: 'guest-wifi', disabled: '1' }),
+    // MLO AP across radio1 and radio2 must not count
+    iface(MLO_SECTION, { device: ['radio1', 'radio2'], mlo: '1', ssid: 'home-7' }),
+  ];
+  const { forms } = wirelessForms(sections, []);
+  assert.deepEqual(otherRadiosInUse(sections, forms), ['radio0', 'radio1']);
+
+  // Internet over Wi-Fi (sta) on radio0 keeps radio0 on
+  const withSta: Section[] = [
+    ...radios(),
+    ...bandIfaces(),
+    iface('wwan_sta', { device: 'radio0', mode: 'sta', network: 'wwan', ssid: 'hotel' }),
+  ];
+  assert.deepEqual(otherRadiosInUse(withSta, wirelessForms(withSta, []).forms), ['radio0']);
+
+  // Mesh on a device list keeps every listed radio on
+  const withMesh: Section[] = [
+    ...radios(),
+    ...bandIfaces(),
+    iface('mesh0', { device: ['radio1', 'radio2'], mode: 'mesh', network: 'lan', mesh_id: 'home-mesh' }),
+  ];
+  assert.deepEqual(otherRadiosInUse(withMesh, wirelessForms(withMesh, []).forms), ['radio1', 'radio2']);
+
+  // MLO client (sta) is not managed by the MLO card, so it must keep its radios on
+  const withMloSta: Section[] = [
+    ...radios(),
+    ...bandIfaces(),
+    iface('mlo_sta', { device: ['radio0', 'radio1'], mlo: '1', mode: 'sta', network: 'wwan', ssid: 'hotel-7' }),
+  ];
+  assert.deepEqual(otherRadiosInUse(withMloSta, wirelessForms(withMloSta, []).forms), ['radio0', 'radio1']);
+
+  // Nothing else on any radio
+  const plain: Section[] = [...radios(), ...bandIfaces()];
+  assert.deepEqual(otherRadiosInUse(plain, wirelessForms(plain, []).forms), []);
+});
+
+test('otherHomeRadiosInUse: counts only enabled AP (or unset mode) or mesh on lan; ignores guest, sta, disabled, own, and MLO AP', () => {
+  const sections: Section[] = [
+    ...radios(),
+    ...bandIfaces(),
+    // Guest AP on radio0 (not lan)
+    iface('guest_radio0', { device: 'radio0', network: 'guest', ssid: 'guest-wifi' }),
+    // sta on lan on radio0 (not ap/mesh)
+    iface('sta_lan', { device: 'radio0', mode: 'sta', network: 'lan', ssid: 'uplink' }),
+    // Extra AP on lan (mode unset -> ap) on radio1
+    { '.type': 'wifi-iface', '.name': 'extra_ap', device: 'radio1', network: ['guest', 'lan'], ssid: 'extra-home' },
+    // Mesh on lan on radio2
+    iface('mesh_lan', { device: 'radio2', mode: 'mesh', network: 'lan', mesh_id: 'home-mesh' }),
+    // Disabled AP on lan on radio0
+    iface('disabled_lan', { device: 'radio0', network: 'lan', ssid: 'off', disabled: '1' }),
+    // MLO AP on lan across radio0 and radio1 must not count
+    iface(MLO_SECTION, { device: ['radio0', 'radio1'], mlo: '1', network: 'lan', ssid: 'home-7' }),
+  ];
+  const { forms } = wirelessForms(sections, []);
+  assert.deepEqual(otherRadiosInUse(sections, forms), ['radio0', 'radio1', 'radio2']);
+  assert.deepEqual(otherHomeRadiosInUse(sections, forms), ['radio1', 'radio2']);
+});
+
+test('otherRadiosInUse: a disabled radio with an enabled Guest entry is not kept on and renaming its off own network leaves disabled alone', () => {
+  const sections: Section[] = [
+    device('radio0', '2g', { disabled: '1' }),
+    ...bandIfaces().filter((s) => s['.name'] === 'default_radio0'),
+    iface('guest_radio0', { device: 'radio0', network: 'guest', ssid: 'guest-wifi' }),
+  ];
+  const { forms } = wirelessForms(sections, []);
+  const before = forms.find((f) => f.radio === 'radio0');
+  assert.ok(before !== undefined);
+  assert.equal(before.enabled, false);
+  const needed = otherRadiosInUse(sections, forms);
+  const radioNeeded = needed.includes('radio0');
+  assert.deepEqual(needed, []);
+  const changes = networkChanges({ ...before, ssid: 'renamed' }, before, radioNeeded);
+  assert.equal(setOn(changes, 'radio0')['disabled'], undefined);
+});
+
+test('wirelessForms: a radio with Internet over Wi-Fi (sta) and no own network has its own network off', () => {
+  const sections: Section[] = [
+    device('radio0', '2g'),
+    device('radio1', '5g'),
+    iface('default_radio1', { device: 'radio1', ssid: 'home' }),
+    iface('wwan_sta', { device: 'radio0', mode: 'sta', network: 'wwan', ssid: 'hotel' }),
+  ];
+  const { forms } = wirelessForms(sections, []);
+  const two = forms.find((f) => f.radio === 'radio0');
+  assert.ok(two !== undefined);
+  assert.equal(two.iface, undefined);
+  assert.equal(two.enabled, false);
+  assert.deepEqual(otherRadiosInUse(sections, forms), ['radio0']);
+});
+
+test('networkChanges: renaming a band’s disabled network leaves its radio state alone', () => {
+  const before = band('radio0', '2g', { enabled: false });
+  const renamed = { ...before, ssid: 'new name' };
+  const changes = networkChanges(renamed, before);
+  assert.equal(setOn(changes, 'default_radio0')['disabled'], '1');
+  assert.equal(setOn(changes, 'default_radio0')['ssid'], 'new name');
+  assert.equal(setOn(changes, 'radio0')['disabled'], undefined);
+
+  const enabled = networkChanges({ ...renamed, enabled: true }, before);
+  assert.equal(setOn(enabled, 'radio0')['disabled'], '0');
+  assert.equal(setOn(enabled, 'default_radio0')['disabled'], '0');
+});
+
 test('mloChanges: a new one turned on adds LinkWRT’s section, WPA3 only', () => {
   const before = mloOf([], three());
   const m = { ...before, enabled: true, ssid: 'home-7', key: 'seven links' };
@@ -323,6 +435,97 @@ test('mloChanges: a radio it no longer needs goes off where its band’s own net
   );
   // a band whose own network is on keeps its radio
   assert.deepEqual(setOn(mloChanges(saved({ enabled: false }), saved(), three()), 'radio2'), {});
+});
+
+test('mloChanges & mloImpacts: keeps a radio on while Guest, IoT, or Internet over Wi-Fi (sta) uses it (M8)', () => {
+  // Both 5 GHz and 6 GHz have their own networks off; Multi-Link was keeping them on
+  const offOwn = three().map((f) => (f.band === '2g' ? f : { ...f, enabled: false }));
+  const dfsOptions = {
+    radio0: { dfs: [], cacMs: {} },
+    radio1: { dfs: [5260, 5280, 5300, 5320], cacMs: { 5260: 60_000 } },
+    radio2: { dfs: [], cacMs: {} },
+  };
+  const dfsOffOwn = offOwn.map((f) => (f.radio === 'radio1' ? { ...f, channel: '52', width: '80' } : f));
+
+  const offIfaces = (): Section[] => [
+    iface('default_radio0', { device: 'radio0', ssid: 'home', encryption: 'sae-mixed', key: 'correct horse' }),
+    iface('default_radio1', { device: 'radio1', ssid: 'home', encryption: 'sae-mixed', key: 'correct horse', disabled: '1' }),
+    iface('default_radio2', { device: 'radio2', ssid: 'home', encryption: 'sae', key: 'correct horse', disabled: '1' }),
+  ];
+
+  // Guest on radio1 -> turning off MLO keeps radio1 on, turns radio2 off, warns restart (with DFS radarS) for 5g and off for 6g & mlo
+  const withGuest: Section[] = [
+    ...radios(),
+    ...offIfaces(),
+    iface('guest_radio1', { device: 'radio1', network: 'guest', ssid: 'guest-wifi' }),
+  ];
+  const guestOther = otherRadiosInUse(withGuest, dfsOffOwn);
+  assert.deepEqual(guestOther, ['radio1']);
+  const guestOff = mloChanges(saved({ enabled: false }), saved(), dfsOffOwn, guestOther);
+  assert.equal(setOn(guestOff, 'radio1')['disabled'], undefined);
+  assert.deepEqual(setOn(guestOff, 'radio2'), { disabled: '1' });
+  assert.deepEqual(mloImpacts(saved({ enabled: false }), saved(), dfsOffOwn, dfsOffOwn, false, dfsOptions, [], guestOther), [
+    { band: '6g', kind: 'off', changed: [], radarS: 0 },
+    { band: '5g', kind: 'restart', changed: [], radarS: 60 },
+    { band: 'mlo', kind: 'off', changed: [], radarS: 0 },
+  ]);
+
+  // IoT on radio1 -> turning off MLO keeps radio1 on
+  const withIot: Section[] = [
+    ...radios(),
+    ...offIfaces(),
+    iface('iot_radio1', { device: 'radio1', network: 'guest2', ssid: 'iot-wifi' }),
+  ];
+  const iotOther = otherRadiosInUse(withIot, offOwn);
+  assert.deepEqual(iotOther, ['radio1']);
+  assert.equal(setOn(mloChanges(saved({ enabled: false }), saved(), offOwn, iotOther), 'radio1')['disabled'], undefined);
+
+  // Internet over Wi-Fi (sta) on radio2 -> turning off MLO keeps radio2 on
+  const withSta: Section[] = [
+    ...radios(),
+    ...offIfaces(),
+    iface('wwan_sta', { device: 'radio2', mode: 'sta', network: 'wwan', ssid: 'hotel-wifi' }),
+  ];
+  const staOther = otherRadiosInUse(withSta, offOwn);
+  assert.deepEqual(staOther, ['radio2']);
+  const staOff = mloChanges(saved({ enabled: false }), saved(), offOwn, staOther);
+  assert.equal(setOn(staOff, 'radio2')['disabled'], undefined);
+  assert.deepEqual(setOn(staOff, 'radio1'), { disabled: '1' });
+
+  // One band removed from Multi-Link: removed band with Guest stays on, removed band with nothing else turns off
+  const moved = saved({ radios: ['radio0', 'radio1'] }); // removes radio2
+  const movedWithSta = mloChanges(moved, saved(), offOwn, staOther);
+  assert.equal(setOn(movedWithSta, 'radio2')['disabled'], undefined);
+  assert.deepEqual(
+    mloImpacts(moved, saved(), offOwn, offOwn, false, options, [], staOther).map((im) => [im.band, im.kind]),
+    [
+      ['2g', 'restart'],
+      ['6g', 'restart'],
+      ['mlo', 'restart'],
+    ],
+  );
+  const movedWithoutOther = mloChanges(moved, saved(), offOwn, []);
+  assert.deepEqual(setOn(movedWithoutOther, 'radio2'), { disabled: '1' });
+  assert.deepEqual(
+    mloImpacts(moved, saved(), offOwn, offOwn, false, options, [], [])
+      .filter((im) => im.kind === 'off')
+      .map((im) => im.band),
+    ['6g'],
+  );
+
+  // Radio already off (disabled: '1') even with enabled Guest -> otherRadiosInUse excludes it, turning off MLO never writes disabled: '0'
+  const offRadioSections: Section[] = [
+    device('radio0', '2g'),
+    device('radio1', '5g', { disabled: '1' }),
+    device('radio2', '6g'),
+    ...offIfaces(),
+    iface('guest_radio1', { device: 'radio1', network: 'guest', ssid: 'guest-wifi' }),
+  ];
+  const offRadioOther = otherRadiosInUse(offRadioSections, offOwn);
+  assert.deepEqual(offRadioOther, []);
+  const offRadioChanges = mloChanges(saved({ enabled: false }), saved(), offOwn, offRadioOther);
+  assert.equal(setOn(offRadioChanges, 'radio1')['disabled'], '1');
+  assert.notEqual(setOn(offRadioChanges, 'radio1')['disabled'], '0');
 });
 
 test('mloChanges: a radio the page doesn’t show stays in device when the bands change', () => {
@@ -466,4 +669,54 @@ test('live: the MLO interface is told apart from a band’s own network', () => 
   // one link left (the other radio off): known by its name
   assert.deepEqual([...mloSectionsOf({ radio1: radio([{ section: 'cfg1', ifname: 'ap-mld0' }]) })], ['cfg1']);
   assert.deepEqual([...mloSectionsOf({ radio1: radio([{ section: 'own', ifname: 'phy0.1-ap0' }]) })], []);
+});
+
+test('networkImpacts: warns when a radio kept on by otherRadios restarts even if its own network is off', () => {
+  const off5 = band('radio1', '5g', { enabled: false, channel: '36', width: '80' });
+  const saved = [off5];
+  const dfsOptions = { radio1: { dfs: [5260, 5280, 5300, 5320], cacMs: { 5260: 60_000 } } };
+
+  // Channel change on a radio in otherRadios -> restart (with radarS computed as enabled: true)
+  const chChanged = [{ ...off5, channel: '52' }];
+  assert.deepEqual(networkImpacts(chChanged, saved, false, dfsOptions, ['radio1']), [
+    { band: '5g', kind: 'restart', changed: [], radarS: 60 },
+  ]);
+
+  // Band change on a radio in otherRadios -> band with changed: []
+  const bandChanged = [{ ...off5, band: '2g', channel: '6' }];
+  assert.deepEqual(networkImpacts(bandChanged, saved, false, dfsOptions, ['radio1']), [
+    { band: '5g', kind: 'band', to: '2g', changed: [], radarS: 0 },
+  ]);
+
+  // Country change on a radio in otherRadios -> restart (with radarS computed as enabled: true)
+  const dfsCh = band('radio1', '5g', { enabled: false, channel: '52', width: '80' });
+  assert.deepEqual(networkImpacts([dfsCh], [dfsCh], true, dfsOptions, ['radio1']), [
+    { band: '5g', kind: 'restart', changed: [], radarS: 60 },
+  ]);
+
+  // No change and no country change -> []
+  assert.deepEqual(networkImpacts(saved, saved, false, dfsOptions, ['radio1']), []);
+
+  // Radio NOT in otherRadios -> still []
+  assert.deepEqual(networkImpacts(chChanged, saved, false, dfsOptions), []);
+  assert.deepEqual(networkImpacts(chChanged, saved, true, dfsOptions, ['radio0']), []);
+});
+
+test('driverImpacts: warns when a radio kept on by otherRadios restarts even if its own network is off', () => {
+  const off5 = band('radio1', '5g', { enabled: false, channel: '52', width: '80' });
+  const saved = [off5];
+  const dfsOptions = { radio1: { dfs: [5260, 5280, 5300, 5320], cacMs: { 5260: 60_000 } } };
+  const changed = [{ ...off5, muru: { ...off5.muru, mimoDl: !off5.muru.mimoDl } }];
+
+  // Driver change on a radio in otherRadios -> restart (with radarS computed as enabled: true)
+  assert.deepEqual(driverImpacts(changed, saved, dfsOptions, ['radio1']), [
+    { band: '5g', kind: 'restart', changed: [], radarS: 60 },
+  ]);
+
+  // No driver change -> []
+  assert.deepEqual(driverImpacts(saved, saved, dfsOptions, ['radio1']), []);
+
+  // Radio NOT in otherRadios -> still []
+  assert.deepEqual(driverImpacts(changed, saved, dfsOptions), []);
+  assert.deepEqual(driverImpacts(changed, saved, dfsOptions, ['radio0']), []);
 });

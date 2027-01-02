@@ -74,4 +74,32 @@ check() {
 	want "a guest gets an address" 'guest udhcpc -i eth0 -n -q -t 3 -s /bin/true'
 	never "a guest cannot open the router's page" 'guest curl -s -m 4 http://192.168.9.1/'
 	never "a guest cannot reach a device at home" "guest ping -c 1 -W 2 $HOME_IP"
+
+	# #153: turning off the own network while leaving its radio on keeps Guest on the air.
+	local radio own_was radio_was own_ssid
+	radio=$(uci show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p' | head -n 1)
+	own_ssid=$(uci -q get "wireless.default_$radio.ssid")
+	if [ -n "$radio" ] && [ -n "$own_ssid" ]; then
+		own_was=$(uci -q get "wireless.default_$radio.disabled")
+		radio_was=$(uci -q get "wireless.$radio.disabled")
+		restore_own() {
+			if [ -n "$own_was" ]; then uci -q set "wireless.default_$radio.disabled=$own_was"; else uci -q delete "wireless.default_$radio.disabled"; fi
+			if [ -n "$radio_was" ]; then uci -q set "wireless.$radio.disabled=$radio_was"; else uci -q delete "wireless.$radio.disabled"; fi
+			uci commit wireless
+			wifi reload
+		}
+		trap restore_own EXIT
+		trap 'trap - EXIT; restore_own; exit 1' INT TERM
+		uci -q set "wireless.$radio.disabled=0"
+		uci -q set "wireless.default_$radio.disabled=1"
+		uci commit wireless
+		wifi reload
+		want "own network stops when disabled" '! iw dev | grep -Fq -- "ssid $own_ssid"' 90
+		want "guest stays on the air with own network off" "iw dev | grep -q 'ssid VM Guest'" 90
+		restore_own
+		trap - EXIT INT TERM
+		[ "$own_was" = 1 ] || [ "$radio_was" = 1 ] || want "own network is back on the air" 'iw dev | grep -Fq -- "ssid $own_ssid"' 90
+	else
+		not_ok "no own wifi network found for #153"
+	fi
 }

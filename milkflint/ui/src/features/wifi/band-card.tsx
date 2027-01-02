@@ -64,6 +64,7 @@ function StatusLine({
     case 'off':
       // its radio is on for the Multi-Link network's link: the band isn't off
       if (!form.enabled && live.mlo !== undefined) return 'Its own network is off; the radio carries Multi-Link.';
+      if (form.iface === undefined) return 'No network of its own on this band.';
       return form.enabled ? 'Off: it turns on when you save.' : 'Off: turn it on with the switch.';
     case 'failed':
       return (
@@ -344,6 +345,7 @@ export function BandCard({
           )}
           <Switch
             checked={form.enabled}
+            disabled={iface === undefined}
             onCheckedChange={(v) => {
               set('enabled', v);
             }}
