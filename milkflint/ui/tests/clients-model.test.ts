@@ -12,6 +12,8 @@ import {
   isCleared,
   matches,
   nameError,
+  portNameOf,
+  portText,
   startName,
   reservedIp,
   reserveError,
@@ -21,6 +23,37 @@ import { applied, section } from './uci-fixture.ts';
 
 const MAC = 'aa:bb:cc:dd:ee:ff';
 const IP = '192.168.1.50';
+
+test('the name on the case, also under a VLAN', () => {
+  const ports = [
+    { role: 'lan', device: 'lan2' },
+    { role: 'wan', device: 'eth1', label: 'WAN' },
+    { role: 'lan', device: 'eth2', label: 'WAN/LAN 1', case: 1 },
+    { role: 'lan', device: 'eth3' },
+  ];
+  const wan = { interface: 'wan', up: true, proto: 'dhcp', device: 'eth3' };
+  assert.equal(portNameOf('lan2.44', ports, wan), 'LAN 2');
+  const printed = portNameOf('eth1', ports, wan);
+  const plain = portNameOf('eth1', [{ role: 'wan', device: 'eth1' }, ...ports.slice(1)], wan);
+  assert.equal(portText(printed, 'LAN'), 'port WAN');
+  assert.equal(portText(plain, 'LAN'), undefined);
+  assert.equal(portNameOf('eth2', ports, wan), 'WAN/LAN 1');
+  assert.equal(portNameOf('lan2', [], wan), undefined);
+  assert.equal(portText('LAN', 'LAN'), undefined);
+  assert.equal(portText('LAN', undefined), 'LAN port');
+  assert.equal(portText('Port 3', 'LAN'), 'Port 3');
+  assert.equal(portText(undefined, 'LAN'), undefined);
+});
+
+test('the port comes after the network, with LAN only once', () => {
+  const wired = { port: 'lan2', rate: 1000, name: 'LAN 2' };
+  const d = { online: true, wifi: undefined, network: 'lan', wired };
+  assert.equal(connectionText(d), 'Wired · LAN port 2');
+  assert.equal(connectionText({ ...d, network: 'guest' }), 'Wired · Guest · LAN port 2');
+  assert.equal(connectionText({ ...d, wired: { ...wired, name: 'LAN' } }), 'Wired · LAN');
+  assert.equal(connectionText({ ...d, wired: { ...wired, name: 'WAN/LAN 1' } }), 'Wired · LAN · port WAN/LAN 1');
+  assert.equal(connectionText({ ...d, online: false }), 'Offline · LAN');
+});
 
 test('naming a device twice never reserves its address', () => {
   // first save: a name and no reservation

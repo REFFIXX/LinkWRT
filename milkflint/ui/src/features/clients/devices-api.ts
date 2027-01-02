@@ -15,6 +15,7 @@ const reply = z
     now: z.number().optional(),
     retain: z.number().optional(),
     devices: z.array(sighting).optional(),
+    seen: z.record(z.string(), z.number().nonnegative()).optional(),
     error: z.string().optional(),
   })
   .loose();
@@ -28,10 +29,10 @@ function toStore(devices: z.output<typeof sighting>[] | undefined): FirstSeenSto
 }
 
 /** Refresh last-seen for online MACs and return the whole store (after 30-day forget). */
-export async function syncFirstSeen(seen: readonly string[]): Promise<FirstSeenStore> {
+export async function syncFirstSeen(seen: readonly string[]): Promise<{ store: FirstSeenStore; seen: Record<string, number> }> {
   const r = await call('milkflint.devices', 'sync', { seen: [...seen] }, reply).catch(() => undefined);
-  if (r?.error !== undefined || r === undefined) return {};
-  return toStore(r.devices);
+  if (r?.error !== undefined || r === undefined) return { store: {}, seen: {} };
+  return { store: toStore(r.devices), seen: r.seen ?? {} };
 }
 
 /** The port of each wired device by MAC, with its link in bit/s. Empty when the router can't tell. */

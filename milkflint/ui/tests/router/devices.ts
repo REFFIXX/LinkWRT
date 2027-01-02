@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadClients } from '@/features/clients/api';
+import { getWiredPorts } from '@/features/clients/devices-api';
 import { editChanges, nameError, startName } from '@/features/clients/model';
 import { MAC, startRouter, until } from './router.ts';
 
@@ -20,12 +21,22 @@ test('two devices that only talk to each other are both online', async () => {
   assert.equal(phone.online, true);
   assert.equal(phone.network, 'lan');
   assert.ok((await listed()).includes(MAC.laptop));
+  const ports = await getWiredPorts();
+  assert.equal(ports.get(MAC.phone)?.port, 'lan1');
+  assert.equal(ports.get(MAC.laptop)?.port, 'lan2');
 });
+
+let writtenAt: number;
 
 test('its address is there once it has talked to the router', async () => {
   assert.ok(router.online('phone'));
+  writtenAt = Date.now();
+  router.sh(`mkdir -p /tmp/milkflint
+    up=$(cut -d. -f1 /proc/uptime)
+    echo "{\\"at\\":$up,\\"devices\\":{\\"${MAC.phone}\\":$((up - 100))}}" > /tmp/milkflint/seen.json`);
   const phone = (await loadClients()).data.devices.find((d) => d.mac === MAC.phone);
   assert.equal(phone?.ip, '192.168.1.101');
+  assert.equal(phone.seen, undefined);
 });
 
 test('a device that calls itself LG_Smart_Fridge2_open can be saved, and the DNS server knows the name', async () => {
@@ -49,6 +60,9 @@ test('the cable out: it is not online any more', async () => {
   // a packet that was on its way can keep it in the list for a second more
   for (let i = 0; i < 10 && (await listed()).includes(MAC.phone); i++) await pause(1000);
   assert.equal((await listed()).includes(MAC.phone), false);
+  const phone = (await loadClients()).data.devices.find((d) => d.mac === MAC.phone);
+  assert.ok(phone?.seen !== undefined);
+  assert.ok(Math.abs(phone.seen - (writtenAt - 100_000)) < 5000);
 });
 
 test('Live Traffic has the name that another server at home gave', async (t) => {

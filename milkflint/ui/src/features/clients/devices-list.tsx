@@ -13,7 +13,7 @@ import { rowClick } from '../firewall/forms';
 import { RowButton } from '../firewall/table-parts';
 import type { Device } from './api';
 import { DEVICE_ICONS } from './icons';
-import { connectionText, deviceLabel, reservedIp } from './model';
+import { connectionText, deviceLabel, placeLabel, portText, reservedIp, seenText } from './model';
 import { nextSort, type Sort, type SortKey } from './order';
 import { displaySpeed } from './speed';
 
@@ -117,13 +117,26 @@ function Name({ d }: { d: Device }): ReactElement {
 
 /** Online on Wi-Fi or a cable, or offline, in words with a dot. */
 function Connection({ d, vlanLabels }: { d: Device; vlanLabels?: Readonly<Record<string, string>> | undefined }): ReactElement {
+  const port = portText(d.wired?.name, placeLabel(d.network, vlanLabels));
+  const seen = seenText(d.seen);
   return (
     <span className={cn('flex min-w-0 items-center gap-2', !d.online && 'text-muted-foreground')}>
       <span
         aria-hidden="true"
         className={cn('size-2 shrink-0 rounded-full', d.online ? 'bg-success' : 'border border-muted-foreground')}
       />
-      <span className="truncate">{connectionText(d, vlanLabels)}</span>
+      <span
+        className="wrap-anywhere lg:truncate"
+        title={port === undefined ? undefined : 'The port it is in, or that the switch before it is in'}
+      >
+        {connectionText(d, vlanLabels)}
+        {seen !== undefined && (
+          // a narrow table keeps its room for the names
+          <span className="lg:max-xl:block">
+            <span className="lg:max-xl:hidden"> · </span>seen {seen}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

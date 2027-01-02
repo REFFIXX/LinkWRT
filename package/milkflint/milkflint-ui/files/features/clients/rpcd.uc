@@ -10,6 +10,7 @@
 
 import { access, basename, glob, mkdir, readfile, rename, stat, writefile } from 'fs';
 import { is_ap, look } from '/usr/libexec/milkflint/lan-names.uc';
+import * as heard from '/usr/libexec/milkflint/seen.uc';
 
 const DIR = '/etc/milkflint';
 const FILE = `${DIR}/devices.json`;
@@ -97,7 +98,9 @@ function sync(req) {
 		if (err != null)
 			return err;
 	}
-	return { now, retain: RETAIN, devices: list_of(kept) };
+	// with the fraction, or the minute on the page goes back and forth
+	const up = clock(true);
+	return { now, retain: RETAIN, devices: list_of(kept), seen: heard.ages(heard.FILE, up[0] + up[1] / 1000000000.0) };
 }
 
 function forget(req) {
@@ -154,13 +157,10 @@ function ports() {
 				continue;
 			at[hex(trim(readfile(`${port}/port_no`) ?? '0x0'))] = { port: name, speed: +trim(readfile(`${dev}/speed`)) };
 		}
-		// struct __fdb_entry, 16 bytes: the address, the port, whether it is our own, the age, and the rest of the port
 		const fdb = readfile(replace(dir, /brif$/s, 'brforward')) ?? '';
-		for (let i = 0; i + 16 <= length(fdb); i += 16) {
-			const link = at[ord(fdb, i + 6) + 256 * ord(fdb, i + 12)];
-			if (link && !ord(fdb, i + 7))
-				out[sprintf('%02x:%02x:%02x:%02x:%02x:%02x', ord(fdb, i), ord(fdb, i + 1), ord(fdb, i + 2), ord(fdb, i + 3), ord(fdb, i + 4), ord(fdb, i + 5))] = link;
-		}
+		for (let entry in heard.learned(fdb))
+			if (at[entry.port])
+				out[entry.mac] = at[entry.port];
 	}
 	return { devices: out };
 }

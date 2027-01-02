@@ -18,8 +18,37 @@ import { GoLink } from '@/components/page-kit';
 import type { ClientsData, Device } from './api';
 import { formatFirstSeen } from './first-seen';
 import { DEVICE_ICONS, iconChanges } from './icons';
-import { connectionText, deviceLabel, editChanges, nameError, placeLabel, reservedIp, reserveError, startName } from './model';
+import {
+  connectionText,
+  deviceLabel,
+  editChanges,
+  nameError,
+  placeLabel,
+  portText,
+  reservedIp,
+  reserveError,
+  seenText,
+  startName,
+} from './model';
 import { formatLiveSpeed } from './speed';
+
+export function DeviceFacts({ device }: { device: Device }): ReactElement {
+  const port = portText(device.wired?.name, undefined);
+  const seen = seenText(device.seen);
+  return (
+    <>
+      {device.wired !== undefined && (
+        <InfoRow label="Link speed">
+          {formatBitrate(device.wired.rate)} on {port ?? <span className="font-mono">{device.wired.port}</span>}
+        </InfoRow>
+      )}
+      {(device.firstSeen !== undefined || seen === undefined) && (
+        <InfoRow label="First seen">{formatFirstSeen(device.firstSeen) ?? 'Not recorded yet'}</InfoRow>
+      )}
+      {seen !== undefined && <InfoRow label="Last seen">{seen}</InfoRow>}
+    </>
+  );
+}
 
 export function DeviceSheet({
   device,
@@ -86,12 +115,7 @@ export function DeviceSheet({
           </InfoRow>
         )}
         <InfoRow label="Address">{device.ip === undefined ? 'None yet' : <span className="font-mono">{device.ip}</span>}</InfoRow>
-        {device.wired !== undefined && (
-          <InfoRow label="Link speed">
-            {formatBitrate(device.wired.rate)} on <span className="font-mono">{device.wired.port}</span>
-          </InfoRow>
-        )}
-        <InfoRow label="First seen">{formatFirstSeen(device.firstSeen) ?? 'Not recorded yet'}</InfoRow>
+        <DeviceFacts device={device} />
         {(device.down !== undefined || device.up !== undefined) && (
           <InfoRow label="Live speed">{formatLiveSpeed(device.down, device.up, formatBitrate) ?? '—'}</InfoRow>
         )}

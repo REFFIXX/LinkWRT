@@ -30,7 +30,7 @@ import { loadClient } from '../vpn-client/api';
 import { summary, toChanges } from '../vpn-client/model';
 import { bySite } from './blocked';
 import type { ClientsData, Device } from './api';
-import { formatFirstSeen } from './first-seen';
+import { DeviceFacts } from './device-sheet';
 import { type Limit, limitChanges, limitError, limitOf } from './limits';
 import { connectionText, deviceLabel, placeLabel } from './model';
 import { formatLiveSpeed } from './speed';
@@ -368,12 +368,7 @@ export function DevicePage({
                 <InfoRow label="Connected for">{wifi.connected === undefined ? '—' : formatDuration(wifi.connected)}</InfoRow>
               </>
             )}
-            {device.wired !== undefined && (
-              <InfoRow label="Link speed">
-                {formatBitrate(device.wired.rate)} on <span className="font-mono">{device.wired.port}</span>
-              </InfoRow>
-            )}
-            <InfoRow label="First seen">{formatFirstSeen(device.firstSeen) ?? 'Not recorded yet'}</InfoRow>
+            <DeviceFacts device={device} />
           </CardContent>
         </Card>
       </div>

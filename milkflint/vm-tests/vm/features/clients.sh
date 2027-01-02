@@ -16,7 +16,21 @@ on() {
 # bytes a second, and 0 if it failed
 down() { at_home curl -s -m 20 -o /dev/null -w '%{speed_download}' "http://$WEB/big" | cut -d . -f 1; }
 up() { at_home curl -s -m 20 -o /dev/null -w '%{speed_upload}' --data-binary @/tmp/isp/big "http://$WEB/cgi-bin/__up" | cut -d . -f 1; }
+last_seen() {
+	local file=/tmp/milkflint/seen.json other=02:00:00:00:00:ff now then
+	want "the router has been up for 100 seconds" '[ "$(cut -d. -f1 /proc/uptime)" -ge 100 ]' 110
+	want "the client answers the router" 'ping -c 1 -W 2 "$HOME_IP"'
+	/etc/init.d/milkflint-watch stop
+	never "watch has stopped" 'pgrep -f "^/usr/bin/ucode /usr/libexec/milkflint/watch$"'
+	now=$(cut -d. -f1 /proc/uptime)
+	then=$((now - 100))
+	echo "{\"at\":$now,\"devices\":{\"$other\":$then}}" >"$file"
+	/etc/init.d/milkflint-watch start
+	want "watch hears the client and remembers the other device" \
+		"[ \"\$(jsonfilter -i $file -e '@.devices[\"$other\"]')\" = $then ] && [ \"\$(jsonfilter -i $file -e '@.devices[\"$HOME_MAC\"]')\" -ge $now ]"
+}
 check() {
+	[ -x /usr/libexec/milkflint/seen.uc ] && last_seen
 	# the cable to the home client is new after each start (network.sh)
 	/etc/init.d/milkflint-device-limits restart
 	is milkflint.limit_021122334450.down 8000

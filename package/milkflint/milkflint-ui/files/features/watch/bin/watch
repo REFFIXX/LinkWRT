@@ -5,11 +5,12 @@
 // nlbwmon, Network Quality, banIP, AdGuard Home, and hostapd.
 'use strict';
 
-import { access, lsdir, mkdir, popen, readfile, unlink } from 'fs';
+import { access, glob, lsdir, mkdir, popen, readfile, unlink } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 import * as lan from '/usr/libexec/milkflint/lan-names.uc';
 import * as w from '/usr/libexec/milkflint/watch.uc';
+import * as seen from '/usr/libexec/milkflint/seen.uc';
 import * as releases from '/usr/libexec/milkflint/releases.uc';
 import * as notify from '/usr/libexec/milkflint/notifications.uc';
 
@@ -42,8 +43,33 @@ function ask(object, method, args) {
 // a stop: its last save is whole, and the init script copies it
 signal('SIGTERM', () => exit(0));
 
-while (time() < CLOCK_SET)
+function stations() {
+	const answers = [];
+	for (let ap in split(trim(output("ubus list 'hostapd.*'")), '\n'))
+		if (match(ap, /^hostapd\.[A-Za-z0-9_.-]+$/s))
+			push(answers, ask(ap, 'get_clients'));
+	return answers;
+}
+
+let looked_at = null;
+function look() {
+	const up = clock(true)[0];
+	if (!seen.due(looked_at, up))
+		return;
+	const tables = [];
+	for (let path in glob('/sys/class/net/*/brforward'))
+		push(tables, readfile(path) ?? '');
+	const last = seen.load(seen.FILE, up);
+	seen.note(last, seen.heard(tables, stations()), up);
+	w.save(seen.FILE, last);
+	looked_at = up;
+}
+
+mkdir('/tmp/milkflint', 0o755);
+while (time() < CLOCK_SET) {
+	look();
 	sleep(TICK * 1000);
+}
 
 const booted_at = time();
 let state = w.load(w.RAM, time()) ?? w.load(w.SAVED, time());
@@ -238,13 +264,12 @@ function collect(now) {
 	week.radar += w.grown(last.radar, radar);
 	last.radar = radar;
 
-	for (let ap in split(trim(output("ubus list 'hostapd.*'")), '\n'))
-		if (match(ap, /^hostapd\.[A-Za-z0-9_.-]+$/s))
-			for (let mac, s in ask(ap, 'get_clients')?.clients ?? {})
-				if (type(s.signal) == 'int' && s.signal < 0 && w.mac_ok(lc(mac))) {
-					const old = week.signal[lc(mac)] ?? [ 0, 0 ];
-					week.signal[lc(mac)] = [ old[0] + s.signal, old[1] + 1 ];
-				}
+	for (let answer in stations())
+		for (let mac, s in answer?.clients ?? {})
+			if (type(s.signal) == 'int' && s.signal < 0 && w.mac_ok(lc(mac))) {
+				const old = week.signal[lc(mac)] ?? [ 0, 0 ];
+				week.signal[lc(mac)] = [ old[0] + s.signal, old[1] + 1 ];
+			}
 	dirty = true;
 }
 
@@ -305,9 +330,9 @@ function firmware(now) {
 	}
 }
 
-mkdir('/tmp/milkflint', 0o755);
 mkdir(w.EVENTS, 0o700);
 while (true) {
+	look();
 	const now = time();
 	// off: the alerts go on, and nothing of the week is kept
 	if (!w.enabled())

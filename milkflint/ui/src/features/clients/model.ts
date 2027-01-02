@@ -3,8 +3,10 @@
 // them: how many are online and how, and what's wrong with an edit. And a
 // device's name, the same on every page that lists devices (All devices,
 // Data usage, Home).
-import { inAnySubnet, inSubnet, type Ipv4Subnet } from '@/lib/api/network';
+import { type BuiltinPort, inAnySubnet, inSubnet, type Ipv4Subnet, type NetworkInterface } from '@/lib/api/network';
 import { type Change, type Section, str } from '@/lib/api/uci';
+import { LOCALE } from '@/lib/locale';
+import { portLabel, portList, portUnder } from '../dashboard/ports';
 import type { Device } from './api';
 
 /** What a device without a name is called, wherever devices are listed; its address goes beside or under it. */
@@ -97,9 +99,30 @@ export function placeLabel(name: string | undefined, vlanLabels?: Readonly<Recor
   return name;
 }
 
+export function portNameOf(port: string, builtin: readonly BuiltinPort[], wan: NetworkInterface | undefined): string | undefined {
+  const device = portUnder(port, {});
+  const p = portList(builtin, {}, wan).find((p) => p.device === device);
+  if (p === undefined) return undefined;
+  if (p.role === 'lan' && p.label === 'WAN') return p.label;
+  const label = portLabel(p);
+  return label === device ? undefined : label;
+}
+
+export function portText(label: string | undefined, place: string | undefined): string | undefined {
+  if (label === undefined || label === '') return undefined;
+  if (label === 'LAN') return place === 'LAN' ? undefined : 'LAN port';
+  if (/^LAN \d+$/.test(label)) return label.replace('LAN ', 'LAN port ');
+  return /^Port /i.test(label) ? label : `port ${label}`;
+}
+
+export function seenText(seen: number | undefined): string | undefined {
+  if (seen === undefined) return undefined;
+  return new Date(seen).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
+}
+
 /** How it's connected now, in a few words: "5 GHz · Home · LAN", "Wired · Guest", "Offline". */
 export function connectionText(
-  d: Pick<Device, 'online' | 'wifi' | 'network'>,
+  d: Pick<Device, 'online' | 'wifi' | 'network' | 'wired'>,
   vlanLabels?: Readonly<Record<string, string>>,
 ): string {
   const place = placeLabel(d.network, vlanLabels);
@@ -107,7 +130,9 @@ export function connectionText(
     return [d.wifi.band ?? 'Wi-Fi', d.wifi.ssid, place, d.wifi.node].filter((x) => x !== undefined && x !== '').join(' · ');
   }
   if (!d.online) return place === undefined ? 'Offline' : `Offline · ${place}`;
-  return place === undefined ? 'Wired' : `Wired · ${place}`;
+  const port = portText(d.wired?.name, place);
+  const network = place === 'LAN' && port?.startsWith('LAN port ') === true ? undefined : place;
+  return ['Wired', network, port].filter((x) => x !== undefined).join(' · ');
 }
 
 /** Whether a device matches what's typed in the search: its name, address, MAC, Wi-Fi network, LAN or mesh node. */

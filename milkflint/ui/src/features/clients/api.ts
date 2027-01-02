@@ -4,6 +4,7 @@
 // milkflint.devices; live speed from Wi-Fi station byte counters between polls
 // (the same math as Home).
 import {
+  getBuiltinPorts,
   getHostHints,
   getInterfaces,
   getLeases,
@@ -21,10 +22,10 @@ import {
 import { getConfig, list, type Section, str } from '@/lib/api/uci';
 import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
 import { getWiredPorts, syncFirstSeen } from './devices-api';
-import { macKey, type FirstSeenStore } from './first-seen';
+import { macKey } from './first-seen';
 import { iconsOf } from './icons';
 import { getMeshLinks } from './mesh';
-import { isCleared } from './model';
+import { isCleared, portNameOf } from './model';
 import { trafficRate } from './speed';
 
 export interface Device {
@@ -49,7 +50,9 @@ export interface Device {
       }
     | undefined;
   /** The port of a wired device, and its link in bit/s; behind a switch, the link to that switch. */
-  wired?: { port: string; rate: number } | undefined;
+  wired?: { port: string; rate: number; name?: string | undefined } | undefined;
+  /** When the router last heard an offline device, in milliseconds since the epoch. */
+  seen?: number | undefined;
   /** Interface this address sits on: lan, guest, iot. Undefined with no address. */
   network: string | undefined;
   online: boolean;
@@ -102,7 +105,7 @@ function uciSubnets(network: readonly Section[]): Ipv4Subnet[] {
 }
 
 export async function loadClients(prev?: ClientsCounters): Promise<{ data: ClientsData; counters: ClientsCounters }> {
-  const [leases, hints, neighbors, aps, dhcp, network, milkflint, interfaces, mesh, ports] = await Promise.all([
+  const [leases, hints, neighbors, aps, dhcp, network, milkflint, interfaces, mesh, ports, builtin] = await Promise.all([
     getLeases().catch(() => []),
     getHostHints().catch(() => ({})),
     getNeighbors().catch(() => []),
@@ -113,6 +116,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     getInterfaces().catch(() => []),
     getMeshLinks(),
     getWiredPorts(),
+    getBuiltinPorts().catch(() => []),
   ]);
   const icons = iconsOf(milkflint);
   const vlanLabels: Record<string, string> = {};
@@ -245,7 +249,11 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     }
   }
 
-  for (const d of devices.values()) if (d.wifi === undefined && d.online) d.wired = ports.get(d.mac);
+  const wan = interfaces.find((i) => i.interface === 'wan');
+  for (const d of devices.values()) {
+    const link = ports.get(d.mac);
+    if (link !== undefined && d.wifi === undefined && d.online) d.wired = { ...link, name: portNameOf(link.port, builtin, wan) };
+  }
 
   const now = performance.now();
   const seconds = prev === undefined ? 0 : (now - prev.at) / 1000;
@@ -260,9 +268,12 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
   }
 
   const onlineMacs = [...devices.values()].filter((d) => d.online).map((d) => d.mac);
-  const firstSeen: FirstSeenStore = await syncFirstSeen(onlineMacs).catch(() => ({}));
+  const { store: firstSeen, seen } = await syncFirstSeen(onlineMacs);
+  const receivedAt = Date.now();
   for (const d of devices.values()) {
     d.firstSeen = firstSeen[d.mac]?.firstSeen;
+    const age = seen[d.mac];
+    if (!d.online && age !== undefined) d.seen = receivedAt - age * 1000;
     d.icon = icons.get(d.mac);
   }
 

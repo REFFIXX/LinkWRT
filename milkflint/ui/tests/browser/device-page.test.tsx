@@ -11,6 +11,7 @@ import { MeasureCard } from '@/features/sqm/measure-card';
 import type * as Uci from '@/lib/api/uci';
 
 const mac = '02:00:00:00:00:01';
+let device: Partial<Api.Device>;
 interface Router {
   staged: unknown[];
   calls: { object: string; method: string; params: unknown }[];
@@ -24,7 +25,7 @@ vi.mock('@/features/clients/api', async (importOriginal) => ({
   loadClients: () =>
     Promise.resolve({
       data: {
-        devices: [{ mac, name: 'laptop', ip: '192.168.1.20', online: true, network: 'lan' }],
+        devices: [{ mac, name: 'laptop', ip: '192.0.2.20', online: true, network: 'lan', ...device }],
         subnets: [],
         vlanLabels: {},
         routerIp: '192.168.1.1',
@@ -84,6 +85,7 @@ vi.mock('@/lib/ubus', async (importOriginal) => ({
 }));
 
 beforeEach(() => {
+  device = {};
   router.staged = [];
   router.calls = [];
   router.paused = {};
@@ -110,6 +112,21 @@ test('a device has its data, blocked sites and state on one page, on a phone too
   await expect.element(screen.getByText(/^2\.8 GB down, /)).toBeInTheDocument();
   expect(router.calls.find((c) => c.method === 'querylog')?.params).toMatchObject({ mac });
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+});
+
+test('the link on a single LAN port', async () => {
+  device = { wired: { port: 'lan', name: 'LAN', rate: 1_000_000_000 } };
+  const screen = await draw();
+  await expect.element(screen.getByText('1 Gbit/s on LAN port')).toBeVisible();
+  expect(screen.getByText('Last seen').query()).toBeNull();
+});
+
+test('first and last seen when the device is offline', async () => {
+  device = { online: false, firstSeen: Date.now() / 1000 - 86400, seen: new Date(2026, 11, 29, 13, 15).getTime() };
+  const screen = await draw();
+  await expect.element(screen.getByText('First seen')).toBeVisible();
+  await expect.element(screen.getByText('Last seen')).toBeVisible();
+  await expect.element(screen.getByText('Dec 29, 2026, 13:15')).toBeVisible();
 });
 
 test('it fits a wide screen', async () => {

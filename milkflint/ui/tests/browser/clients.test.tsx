@@ -17,7 +17,7 @@ let devices: Device[] = [];
 
 vi.mock('@/features/clients/devices-api', () => ({
   forgetDevices: forget,
-  syncFirstSeen: () => Promise.resolve({}),
+  syncFirstSeen: () => Promise.resolve({ store: {}, seen: {} }),
 }));
 vi.mock('@/features/clients/api', async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
@@ -65,6 +65,97 @@ test('offline devices have their own group, and Clear takes only the ones withou
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   await offline.getByRole('button', { name: 'Clear 1 device' }).click();
   expect(forget).toHaveBeenCalledWith(['02:00:00:00:00:02']);
+});
+
+// the table and the list for a phone are both there, and one is hidden
+const shown = (text: string): boolean =>
+  [...document.querySelectorAll('span')].some((e) => e.textContent.trim() === text && e.getClientRects().length > 0);
+
+test('the port and the last time in the list and the sheet', async () => {
+  const wired = { port: 'lan2', name: 'LAN 2', rate: 10_000_000_000 };
+  devices = [
+    device('02:00:00:00:00:01', 'nas', { online: true, wired }),
+    device('02:00:00:00:00:02', 'tablet', { seen: new Date(2026, 11, 29, 10, 15).getTime() }),
+    device('02:00:00:00:00:03', 'printer'),
+  ];
+  const screen = await render(
+    <TooltipProvider>
+      <ClientsPage />
+    </TooltipProvider>,
+  );
+  const title = 'The port it is in, or that the switch before it is in';
+  for (const width of [1280, 375]) {
+    await page.viewport(width, 900);
+    await expect.poll(() => shown('Wired · LAN port 2')).toBe(true);
+    expect(shown('Offline · LAN · seen Dec 29, 2026, 10:15')).toBe(true);
+    expect(shown('Offline · LAN')).toBe(true);
+    expect(document.querySelector(`[title="${title}"]`)?.textContent).toBe('Wired · LAN port 2');
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  }
+  await screen.getByRole('button', { name: 'Edit nas' }).click();
+  await expect.element(screen.getByText('10 Gbit/s on LAN port 2')).toBeVisible();
+  await expect.element(screen.getByText('First seen')).toBeVisible();
+  expect(screen.getByText('Last seen').query()).toBeNull();
+  await screen.getByRole('button', { name: 'Cancel' }).click();
+  await screen.getByRole('button', { name: 'Edit tablet' }).click();
+  await expect.element(screen.getByText('Last seen')).toBeVisible();
+  await expect.element(screen.getByText('Dec 29, 2026, 10:15', { exact: true })).toBeVisible();
+  expect(screen.getByText('First seen').query()).toBeNull();
+});
+
+test('the connection fits with the longest VLAN label', async () => {
+  const wired = { port: 'lan2.44', name: 'LAN 2', rate: 10_000_000_000 };
+  devices = [device('02:00:00:00:00:04', 'tv', { online: true, network: 'W'.repeat(48), wired })];
+  await render(
+    <TooltipProvider>
+      <ClientsPage />
+    </TooltipProvider>,
+  );
+  for (const width of [1280, 375]) {
+    await page.viewport(width, 900);
+    await expect.poll(() => shown(`Wired · ${'W'.repeat(48)} · LAN port 2`)).toBe(true);
+    // the card cuts off what does not fit, so the page is never too wide
+    const text = [...document.querySelectorAll('tr span, li span')].filter((e) => e.textContent.includes('WWW'));
+    for (const e of text.filter((e) => e.getClientRects().length > 0))
+      if (width === 375)
+        expect(e.getBoundingClientRect().right).toBeLessThanOrEqual(e.closest('li')?.getBoundingClientRect().right ?? 0);
+  }
+});
+
+test('in a narrow table the last time leaves room for the name', async () => {
+  await page.viewport(1100, 900);
+  devices = [device('02:00:00:00:00:02', 'tablet in the living room', { seen: new Date(2026, 11, 29, 10, 15).getTime() })];
+  const screen = await render(
+    <TooltipProvider>
+      {/* as wide as beside the menu */}
+      <div style={{ width: 788 }}>
+        <ClientsPage />
+      </div>
+    </TooltipProvider>,
+  );
+  await expect.poll(() => shown('Offline · LAN · seen Dec 29, 2026, 10:15')).toBe(true);
+  const name = screen.getByRole('table').getByText('tablet in the living room').element();
+  expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+});
+
+test('in the table the connection stays on one line', async () => {
+  await page.viewport(1100, 900);
+  const wifi = { band: '2.4 GHz', ssid: 'LinkWRT', signal: -55, snr: 37, connected: 1200 } as Device['wifi'];
+  devices = [device('02:00:00:00:00:05', 'phone', { online: true, ip: '192.0.2.20', wifi })];
+  await render(
+    <TooltipProvider>
+      {/* as wide as beside the menu */}
+      <div style={{ width: 788 }}>
+        <ClientsPage />
+      </div>
+    </TooltipProvider>,
+  );
+  const text = (): HTMLElement | undefined =>
+    [...document.querySelectorAll<HTMLElement>('table span')].find(
+      (e) => e.textContent === '2.4 GHz · LinkWRT · LAN' && e.title === '',
+    );
+  await expect.poll(() => text()?.offsetHeight).toBeGreaterThan(0);
+  expect(text()?.lastElementChild?.getClientRects()[0]?.height).toBeLessThan(30);
 });
 
 test('a clear that the router refuses says so', async () => {
@@ -129,9 +220,6 @@ test('a wired device shows the speed of its link, and one on Wi-Fi both what it 
     device('02:00:00:00:00:02', 'phone', { online: true, ip: '192.168.1.21', wifi, down: 8_500_000, up: 104_000 }),
     device('02:00:00:00:00:03', 'tv', { online: true, ip: '192.168.1.22' }),
   ];
-  // the table and the list for a phone are both there, and one is hidden
-  const shown = (text: string): boolean =>
-    [...document.querySelectorAll('span')].some((e) => e.textContent.trim() === text && e.getClientRects().length > 0);
   await page.viewport(1280, 800);
   await render(
     <TooltipProvider>

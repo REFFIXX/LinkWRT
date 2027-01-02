@@ -19,6 +19,12 @@ const order = (sort: Sort): string =>
     .map((d) => d.mac)
     .join('');
 
+test('offline on the same network, by name however long ago', () => {
+  const a = device('a', { online: false, seen: 1_700_000_000_000 });
+  const b = device('b', { online: false, seen: 1_700_000_060_000 });
+  assert.deepEqual(sortDevices([b, a], { key: 'connection', desc: false }), [a, b]);
+});
+
 test('each column sorts both ways, and a device without the value is last both ways', () => {
   // addresses by number, not by letter: .3, .20, .100
   assert.equal(order(FIRST_SORT), 'cbad');
