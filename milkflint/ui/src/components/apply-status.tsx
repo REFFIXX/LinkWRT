@@ -8,6 +8,9 @@ import { cn } from '@/lib/utils';
 /** How long "Saved and applied" stays before it goes. Errors and moves stay until dismissed. */
 const DONE_MS = 6000;
 
+/** Where a toast stands: at the bottom, beside where Save was pressed. */
+export const toastPlace = 'pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex justify-end sm:inset-x-6';
+
 export function Toast({
   tone,
   icon,
@@ -161,7 +164,7 @@ export function ApplyStatus({ state }: { state: ApplyState }): ReactElement | nu
       break;
   }
   return (
-    <div data-apply-status="" className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex justify-end sm:inset-x-6">
+    <div data-apply-status="" className={toastPlace}>
       {toast}
     </div>
   );

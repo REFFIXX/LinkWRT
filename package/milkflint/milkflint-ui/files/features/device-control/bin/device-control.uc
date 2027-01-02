@@ -274,7 +274,7 @@ function weekdays(v) {
 	return { days, invert };
 }
 
-function internet_zones(c) {
+export function internet_zones(c) {
 	const out = {};
 	c.foreach('firewall', 'zone', (z) => {
 		const nets = as_list(z.network);
@@ -282,7 +282,7 @@ function internet_zones(c) {
 			out[z.name] = true;
 	});
 	return out;
-}
+};
 
 const PLAIN = { name: true, enabled: true, src: true, dest: true, src_mac: true, proto: true, target: true,
 	family: true, log: true, start_time: true, stop_time: true, weekdays: true, ipset: true };

@@ -1175,6 +1175,8 @@ function milkflintStub(object, method, params = {}) {
       };
     case 'milkflint neighbors':
       return { neighbors: [] };
+    case 'milkflint.devices wake':
+      return { ok: true, networks: ['lan'] };
     case 'milkflint.devices sync':
     case 'milkflint.devices get':
       return { now: NOW(), retain: 30 * 24 * 3600, devices: [] };

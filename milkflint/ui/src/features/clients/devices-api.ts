@@ -1,7 +1,23 @@
-// milkflint.devices: first-seen / last-seen persisted on the router.
+// milkflint.devices: first-seen / last-seen persisted on the router, and Wake on LAN.
 import { z } from 'zod';
 import { call } from '@/lib/ubus';
 import { macKey, type FirstSeenStore } from './first-seen';
+
+export async function wakeDevice(mac: string): Promise<string[]> {
+  const r = await call(
+    'milkflint.devices',
+    'wake',
+    { mac },
+    z.discriminatedUnion('ok', [
+      z.object({ ok: z.literal(true), networks: z.array(z.string()).min(1) }),
+      z.object({ ok: z.literal(false), error: z.string() }),
+    ]),
+  );
+  if (r.ok) return r.networks;
+  if (r.error === 'busy') throw new Error('Wait a moment and try again.');
+  if (r.error === 'none') throw new Error('No home network to send it on. A zone with masquerading counts as internet.');
+  throw new Error('The router could not send the packet.');
+}
 
 const sighting = z.object({
   mac: z.string(),

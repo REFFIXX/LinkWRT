@@ -3,7 +3,7 @@
 // them: how many are online and how, and what's wrong with an edit. And a
 // device's name, the same on every page that lists devices (All devices,
 // Data usage, Home).
-import { inAnySubnet, inSubnet, type Ipv4Subnet } from '@/lib/api/network';
+import { inAnySubnet, inSubnet, type Ipv4Subnet, isPrivateMac } from '@/lib/api/network';
 import { type Change, type Section, str } from '@/lib/api/uci';
 import type { Device } from './api';
 
@@ -79,6 +79,10 @@ export function deviceCounts(devices: readonly Pick<Device, 'online' | 'wifi'>[]
     wired: online - wifi,
     bands: [...bands].map(([band, count]) => ({ band, count })).sort((a, b) => rank(a.band) - rank(b.band)),
   };
+}
+
+export function canWake(d: Pick<Device, 'mac' | 'wifi'>): boolean {
+  return d.wifi === undefined && !isPrivateMac(d.mac);
 }
 
 /** Friendly label for a device's network: LAN, Guest, Guest 2, custom VLAN label, or raw interface name. */

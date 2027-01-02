@@ -155,6 +155,7 @@ export function ClientsPage(): ReactElement {
           device={device}
           data={data}
           router={mode !== 'ap'}
+          hideWake={editingDevice !== undefined || state.phase === 'applying'}
           onSaved={refresh}
           onEdit={() => {
             setEditing(mac);

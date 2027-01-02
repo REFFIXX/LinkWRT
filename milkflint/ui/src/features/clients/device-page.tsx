@@ -32,9 +32,10 @@ import { bySite } from './blocked';
 import type { ClientsData, Device } from './api';
 import { formatFirstSeen } from './first-seen';
 import { type Limit, limitChanges, limitError, limitOf } from './limits';
-import { connectionText, deviceLabel, placeLabel } from './model';
+import { canWake, connectionText, deviceLabel, placeLabel } from './model';
 import { formatLiveSpeed } from './speed';
 import { throughVpn, withVpn } from './vpn-share';
+import { WakeButton } from './wake';
 
 type Save = ReturnType<typeof useApply>['apply'];
 
@@ -257,7 +258,19 @@ const loadUsed = async (mac: string): Promise<{ down: number; up: number }> => {
   return { down: mine.reduce((n, r) => n + r.rx, 0), up: mine.reduce((n, r) => n + r.tx, 0) };
 };
 
-function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply: Save }): ReactElement {
+function Shared({
+  device,
+  vlanLabels,
+  hideWake,
+  busy,
+  apply,
+}: {
+  device: Device;
+  vlanLabels: ClientsData['vlanLabels'];
+  hideWake: boolean;
+  busy: boolean;
+  apply: Save;
+}): ReactElement {
   const { mac } = device;
   const used = useLoad(useCallback(() => loadUsed(mac), [mac]));
   const blocked = useLoad(useCallback(() => fetchBlockedLog({ mac, limit: 100 }), [mac]));
@@ -267,7 +280,12 @@ function Shared({ device, busy, apply }: { device: Device; busy: boolean; apply:
       <Answer columns={3} label="This device in short">
         <AnswerCell
           title="Now"
-          value={<Badge variant={device.online ? 'success' : 'outline'}>{device.online ? 'Online' : 'Offline'}</Badge>}
+          value={
+            <>
+              <Badge variant={device.online ? 'success' : 'outline'}>{device.online ? 'Online' : 'Offline'}</Badge>
+              {canWake(device) && <WakeButton device={device} vlanLabels={vlanLabels} hidden={hideWake || busy} />}
+            </>
+          }
         >
           {formatLiveSpeed(device.down, device.up, formatBitrate) ??
             (device.online ? 'No live speed for this device' : 'Not connected')}
@@ -318,6 +336,7 @@ export function DevicePage({
   device,
   data,
   router,
+  hideWake,
   onEdit,
   onSaved,
 }: {
@@ -325,6 +344,7 @@ export function DevicePage({
   data: ClientsData;
   /** router mode: this router gives the device its internet */
   router: boolean;
+  hideWake: boolean;
   onEdit: () => void;
   onSaved: () => void;
 }): ReactElement {
@@ -350,7 +370,16 @@ export function DevicePage({
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />
-        {router && <Shared key={device.mac} device={device} busy={state.phase === 'applying'} apply={apply} />}
+        {router && (
+          <Shared
+            key={device.mac}
+            device={device}
+            vlanLabels={data.vlanLabels}
+            hideWake={hideWake}
+            busy={state.phase === 'applying'}
+            apply={apply}
+          />
+        )}
         <Card>
           <CardHeading title="Connection" />
           <CardContent>

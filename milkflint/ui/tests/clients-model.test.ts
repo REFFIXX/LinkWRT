@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Device } from '../src/features/clients/api.ts';
 import {
   canClear,
+  canWake,
   connectionText,
   deviceCounts,
   deviceLabel,
@@ -76,6 +77,14 @@ const wifi = (band: string | undefined, ssid = 'home', node?: string): Device['w
   txBytes: undefined,
   rxBytes: undefined,
   node,
+});
+
+test('Wake on LAN is offered on a cable and offline, except for a private address', () => {
+  const mac = 'bc:24:11:00:00:01';
+  assert.equal(canWake(device({ mac, online: true })), true);
+  assert.equal(canWake(device({ mac, online: false })), true);
+  assert.equal(canWake(device({ mac, wifi: wifi('5 GHz') })), false);
+  assert.equal(canWake(device({ mac: MAC })), false);
 });
 
 test('the answer counts online devices, on Wi-Fi by band (lowest first) and wired', () => {

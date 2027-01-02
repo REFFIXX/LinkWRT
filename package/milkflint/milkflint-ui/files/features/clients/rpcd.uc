@@ -9,7 +9,10 @@
 'use strict';
 
 import { access, basename, glob, mkdir, readfile, rename, stat, writefile } from 'fs';
+import { connect } from 'ubus';
+import { cursor } from 'uci';
 import { is_ap, look } from '/usr/libexec/milkflint/lan-names.uc';
+import { is_ethernet, wake } from '/usr/libexec/milkflint/wake.uc';
 
 const DIR = '/etc/milkflint';
 const FILE = `${DIR}/devices.json`;
@@ -173,6 +176,15 @@ function names() {
 return {
 	'milkflint.devices': {
 		names: { call: names },
+		wake: {
+			args: { mac: '' },
+			call: function(req) {
+				const bus = connect();
+				const interfaces = bus?.call('network.interface', 'dump', {})?.interface;
+				bus?.disconnect();
+				return wake(req.args.mac, cursor(), interfaces, is_ethernet);
+			}
+		},
 		ports: { call: ports },
 		get: { call: get },
 		sync: { args: { seen: [] }, call: sync },
